@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-28 · Paso 41 — Biblioteca base de ejercicios y alimentos (migración 27)
+- **data:** `migracion_27_biblioteca_base.sql` agrega 256 ejercicios (43 de halterofilia, 40 variantes de fuerza, el resto de musculación por grupo muscular y funcionales) con tipo, descripción corta y músculos (850 filas en `exercise_muscles`), y 205 alimentos al catálogo `foods` (básicos de nutrición deportiva y comida colombiana, por 100 g). `on conflict do nothing`: no pisa nada y se puede repetir. Sin cambios de código ni de esquema; sin sentencias destructivas. Valores nutricionales aproximados (editables desde `/admin/alimentos`).
+
 ## 2026-11-28 · Paso 40 — Admin compacto (solo presentación)
 - **style:** En escritorio (`lg:`), `Alimentos`, `Ejercicios` y `Usuarios` pasan a dos columnas: formulario de «Nuevo …» fijo a la izquierda (en Alimentos y Ejercicios siempre visible y se vacía tras guardar o cancelar) y lista compacta a la derecha (filas de una línea, filtros en una sola fila, botones más bajos). En celular se conserva el botón que abre el formulario. `FormEjercicio` usa ids únicos por formulario; `EditarAtleta` en 2 columnas; check-ins de la ficha en 2 columnas. Sin SQL ni cambios de lógica.
 

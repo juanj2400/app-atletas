@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Paso 46 — Tres opciones por comida (alternativas) y elección del atleta
+- **feat (entrenador):** Cada comida puede tener hasta **3 opciones**. La opción 1 es la principal: define las kcal y macros de la comida y es la que suma el día. Las opciones 2 y 3 (alternativas) usan otros alimentos y el cálculo automático (`calcularGramosAlternativas`, `lib/dieta.js`) las ajusta a los macros que logra la opción 1. Cada alternativa muestra su diferencia en kcal y macros frente a la opción 1 y se avisa si queda fuera de ±5 % (solo un aviso; el entrenador decide). Botón «Copiar la opción 1 y cambiar alimentos» y «Quitar esta opción». Opciones plegadas por defecto (`Plegable`). Nuevo `EleccionesComidas`: qué opciones eligió el atleta en los últimos 7 días.
+- **feat (atleta):** En Nutrición, una comida con varias opciones muestra botones «Opción 1/2/3» con sus kcal; mirar una opción no la elige, el botón «Elegir la opción N para hoy» sí. Se puede cambiar de opinión (vale la última). Funciona sin señal: la elección entra a la cola offline (tipo `comida`) y sube sola (`lib/colaOffline.js`, `lib/eleccionesComidas.js`).
+- **db:** `migracion_31_comidas_alternativas.sql` — `meal_foods.opcion` (lo existente queda en la 1), unicidad `(meal_id, opcion, orden)` y `set_meal_plan` reemplazada (acepta `alternativas`; mismo formato si no hay). `migracion_32_elecciones_comidas.sql` — tabla `meal_choices` (solo inserción, RLS). **Aplicar SQL primero, la 31 y luego la 32.** Contienen un `drop constraint` y el `delete` interno de `set_meal_plan`; el SQL Editor puede avisar «Potential issue detected» (esperable).
+- **docs:** `AGENTS.md` (invariantes 18, 20 y nueva 23), `ARQUITECTURA` (6d), `REQUERIMIENTOS`, `supabase/sql/README.md`.
+
 ## 2026-11-29 · Paso 45 — % del RM y reps fijas también en rutinas normales
 - **db:** `migracion_30_porcentaje_tipo_halterofilia.sql` — reemplaza el CHECK de la 29 por el trigger `validar_porcentaje_rm`: el % del RM se admite en el bloque de halterofilia **o** en ejercicios con `tipo_ejercicio = 'halterofilia'`. `reiniciar_bloques_sin_hibrido` conserva % y RM en los ejercicios de tipo halterofilia al desactivar el híbrido. Sin borrado de datos. **Aplicar después de la 29 y antes del código.**
 - **feat:** el editor muestra el trabajo de halterofilia (reps fijas, series, % del RM, RM) en cualquier ejercicio de tipo halterofilia, aunque la rutina no sea híbrida. `porcentajeDe` ya no depende del bloque.

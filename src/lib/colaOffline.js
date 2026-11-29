@@ -4,6 +4,7 @@
 // Qué se encola (cada tipo = una tabla de Supabase):
 //   checkin -> daily_check_ins        serie  -> routine_logs
 //   cierre  -> exercise_closures      dia    -> routine_day_completions
+//   comida  -> meal_choices           (opción de comida elegida; solo inserción: cambiar de opción = fila nueva)
 //
 // Reglas que hacen segura la subida diferida:
 //   - El registro se guarda con TODOS sus datos finales: el `id` (series) y la fecha/hora
@@ -29,6 +30,7 @@ export const TABLAS = {
   serie: 'routine_logs',
   cierre: 'exercise_closures',
   dia: 'routine_day_completions',
+  comida: 'meal_choices',
 }
 
 // Clave única de cada registro: dos registros con la misma clave son "el mismo".
@@ -37,6 +39,8 @@ export const CLAVES = {
   serie: (p) => `serie:${p.sesion_id}:${p.routine_exercise_id}:${p.numero_serie}`,
   cierre: (p) => `cierre:${p.routine_exercise_id}:${p.fecha}`,
   dia: (p) => `dia:${p.routine_day_id}:${p.semana_inicio}`,
+  // Cada elección es un evento propio (el id lo genera el celular): elegir A, luego B, luego A son 3 filas.
+  comida: (p) => `comida:${p.id}`,
 }
 
 // ---------------------------------------------------------------------
@@ -75,6 +79,7 @@ export function mensajeRechazo(item, error) {
   if (item.tipo === 'checkin') {
     return `El check-in del ${formatearFechaCorta(item.fecha)} ya no se pudo subir: solo se aceptan check-ins de ayer, hoy o mañana.`
   }
+  if (item.tipo === 'comida') return 'No se pudo guardar tu elección de comida. Vuelve a elegirla.'
   if (error?.code === '42501' || error?.code === '23503') {
     return 'Tu entrenador cambió o desactivó la rutina, y este registro ya no aplica.'
   }

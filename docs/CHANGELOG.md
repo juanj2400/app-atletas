@@ -4,6 +4,19 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Paso 48 — Duplicar día y reordenar días en el editor de rutinas
+- **feat (entrenador):** botón **«Duplicar día»** en cada día del editor: crea una copia al **final** de la rutina con todos sus ejercicios y su configuración (bloque halterofilia/musculación, series, reps, RPE, descanso, progresión doble/escalera, % del RM y también peso inicial y RM de referencia, porque es el mismo atleta). Nombre automático «Día N · …» (`nombreParaCopia`, `lib/nombresDia.js`), sin pisar el día original ni los demás. Se bloquea mientras el día tenga cambios sin guardar (se copia lo guardado). Nuevos botones **↑/↓** para **reordenar días** (renumera 1..n; no atómico: varios `update` seguidos). El número dentro del nombre no se renumera solo al mover.
+- **db:** `migracion_34_duplicar_dia.sql` — RPC atómica `duplicate_routine_day(p_day_id, p_nombre)` (solo admin, `security definer`, bloqueo por rutina para no repetir `orden`). Sin sentencias destructivas. **Aplicar SQL primero (después de la 33).**
+- **docs:** `AGENTS.md` (invariante 24), `ARQUITECTURA`, `REQUERIMIENTOS`, `supabase/sql/README.md`.
+
+## 2026-11-29 · Paso 47 — Grupos prioritarios y volumen objetivo por rutina
+- **feat (entrenador):** en el editor de rutinas, tarjeta **«Grupos prioritarios y volumen objetivo»**: se marcan los grupos musculares prioritarios y se escribe sus series semanales objetivo. Cada grupo muestra en vivo el volumen acumulado de la rutina frente al objetivo (barra, «Faltan 2,5 series» / «Objetivo cumplido» / «Te pasas por 2 series») y el encabezado plegado resume el estado. Se actualiza al guardar ejercicios y al escribir objetivos. «Guardar objetivos» reemplaza todo de una vez. Usa `calcularVolumen` (directas ×1, indirectas ×0,5; supone cada día una vez por semana). Nuevos `lib/objetivosVolumen.js` (puro) y `admin/ObjetivosVolumen.jsx`. «Copiar a un atleta» copia también los objetivos.
+- **db:** `migracion_33_objetivos_volumen.sql` — tabla `routine_muscle_targets` (RLS: solo admin lee), RPC `set_routine_muscle_targets` (valida todo antes de borrar; tope 1–100 por grupo, criterio propio) y `duplicate_routine` reemplazada (misma base que la 29 + copia de objetivos). Contiene un `delete` dentro de la RPC: el SQL Editor puede avisar «Potential issue detected» (esperable). **Aplicar SQL primero.**
+- **docs:** `AGENTS.md` (invariante 24), `ARQUITECTURA`, `REQUERIMIENTOS`, `supabase/sql/README.md`.
+
+## 2026-11-29 · Check-in: la pregunta de calorías solo con plan nutricional vigente
+- **feat (atleta):** si el atleta no tiene plan nutricional vigente, el check-in no muestra ni exige «¿Cómo fueron tus calorías de ayer?» (ni los alimentos de ajuste) y se guarda sin `cumplimiento_calorias` (queda `null`; esos días no entran al balance de *Calorías de la semana*). Con plan vigente, el flujo es el de siempre. Si no se puede saber (sin señal y sin copia guardada, o error de lectura) se pregunta, por seguridad. `CheckIn.jsx` lee el plan con `cargarConCache` (clave `plan-activo`). Sin SQL.
+
 ## 2026-11-29 · Editor de rutinas: el día se pliega al guardar
 - **feat (entrenador):** al pulsar «Guardar día» y guardarse bien, el cuadro del día se **pliega solo** (si falla, queda abierto para reintentar). `Plegable` gana la prop opcional `cerrarSenal` (número que el padre sube para plegarlo; sin usarla, no cambia nada en las demás pantallas). Sin SQL.
 

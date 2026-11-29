@@ -24,6 +24,15 @@ const normalizar = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0
 // "Día 2" + "Pierna" -> "Día 2 · Pierna"  (mismo formato que el ejemplo del editor)
 export const nombreConNumero = (numero, texto) => `Día ${numero} · ${texto}`
 
+// Nombre para la COPIA de un día que se agrega al final de la rutina (`numero` = su posición nueva).
+// "Día 2 · Pierna" -> "Día 5 · Pierna"; "Día 2" -> "Día 5"; "Pierna" -> "Día 5 · Pierna".
+// Siempre cabe en MAX_LARGO_NOMBRE_DIA y nunca repite el número del original.
+export function nombreParaCopia(nombre, numero) {
+  const resto = String(nombre ?? '').replace(/^\s*d[ií]a\s*\d+\s*[·\-–:.]?\s*/i, '').trim()
+  const completo = resto ? nombreConNumero(numero, resto) : `Día ${numero}`
+  return completo.slice(0, MAX_LARGO_NOMBRE_DIA).trim()
+}
+
 // ¿El nombre actual es genérico ("Día 3", "dia", vacío)? Solo entonces se puede reemplazar sin preguntar.
 export const esNombreGenerico = (nombre) => /^\s*(d[ií]a)?\s*\d*\s*$/i.test(nombre ?? '')
 

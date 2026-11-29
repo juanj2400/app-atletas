@@ -14,6 +14,7 @@ import { MarcoAdmin } from '../components/MarcoApp'
 import SelectorEjercicio from './SelectorEjercicio'
 import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
+import ObjetivosVolumen from './ObjetivosVolumen'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
@@ -26,7 +27,7 @@ import {
 } from '../lib/progresion'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { DESCANSOS_RAPIDOS, textoDescanso, textoPrescripcion } from '../lib/rutinas'
-import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombreConNumero, sugerirTituloDia } from '../lib/nombresDia'
+import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombreConNumero, nombreParaCopia, sugerirTituloDia } from '../lib/nombresDia'
 
 const porOrden = (a, b) => a.orden - b.orden
 
@@ -523,7 +524,9 @@ const numeroDeNombre = (nombre) => {
 // ---------------------------------------------------------------------
 // Un día de la rutina con sus ejercicios (compacto por defecto)
 // ---------------------------------------------------------------------
-function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
+// `mover` (opcional): botones ↑/↓ del día { puedeSubir, puedeBajar, ocupado, subir, bajar }.
+// `alDuplicar`: pide al editor crear una copia de este día al final de la rutina (devuelve una promesa).
+function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover = null, alDuplicar }) {
   const [nombre, setNombre] = useState(dia.nombre)
   const [notas, setNotas] = useState(dia.notas ?? '')
   // Bloque en el que se está eligiendo un ejercicio nuevo ('musculacion' o 'halterofilia'); null = cerrado
@@ -554,6 +557,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
   const propuesta = textoSugerido ? conNumero(textoSugerido) : (respaldo ? conNumero(respaldo) : '')
   const [guardandoDia, setGuardandoDia] = useState(false)
   const [moviendo, setMoviendo] = useState(false)
+  const [duplicando, setDuplicando] = useState(false)
   // Sube en 1 cada vez que el día se guarda bien: el cuadro del día se pliega (ver `cerrarSenal` en Plegable).
   const [cierres, setCierres] = useState(0)
 
@@ -587,6 +591,14 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
     setMoviendo(false)
   }
 
+  // Duplica lo que está GUARDADO del día (no los cambios sin guardar), por eso se bloquea mientras haya cambios.
+  async function duplicarDia() {
+    if (sinGuardar || duplicando) return
+    setDuplicando(true)
+    await alDuplicar()
+    setDuplicando(false)
+  }
+
   function quitarDia() {
     if (!window.confirm(`¿Eliminar "${dia.nombre}" y todos sus ejercicios?`)) return
     aplicar(supabase.from('routine_days').delete().eq('id', dia.id).select('id'), 'Día eliminado.')
@@ -618,6 +630,12 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
         abiertoInicial={cantidad === 0}
         cerrarSenal={cierres}
         etiquetaAbrir="Abrir"
+        acciones={mover && (
+          <div className="flex shrink-0 gap-1">
+            <button type="button" aria-label={`Subir ${dia.nombre}`} disabled={!mover.puedeSubir || mover.ocupado} onClick={mover.subir} className={`${BOTON_SEC} min-w-11 px-0`}>↑</button>
+            <button type="button" aria-label={`Bajar ${dia.nombre}`} disabled={!mover.puedeBajar || mover.ocupado} onClick={mover.bajar} className={`${BOTON_SEC} min-w-11 px-0`}>↓</button>
+          </div>
+        )}
       >
         <label htmlFor={`dia-${dia.id}`} className="text-sm text-suave">Nombre del día</label>
         <SelectorNombreDia id={`pre-${dia.id}`} alElegir={(texto) => escribirNombre(conNumero(texto))} />
@@ -628,12 +646,16 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
           </button>
         )}
         <input value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas del día (opcional)" aria-label="Notas del día" className={CAMPO} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button type="button" onClick={guardarDia} disabled={!sinGuardar || guardandoDia || !nombre.trim()} className={BOTON_SEC}>
             {guardandoDia ? 'Guardando...' : sinGuardar ? 'Guardar día' : 'Día guardado'}
           </button>
+          <button type="button" onClick={duplicarDia} disabled={sinGuardar || duplicando} className={BOTON_SEC}>
+            {duplicando ? 'Duplicando...' : 'Duplicar día'}
+          </button>
           <button type="button" onClick={quitarDia} className={`${BOTON_SEC} text-alerta`}>Eliminar día</button>
         </div>
+        {sinGuardar && <p className="text-xs text-suave">Guarda el día para poder duplicarlo.</p>}
 
         {hibrido && cantidad > 0 && (
           <p className="text-sm text-suave">En la sesión: {textoBloques(dia.routine_exercises)}.</p>
@@ -782,6 +804,7 @@ export default function EditorRutina() {
   const [version, setVersion] = useState(0)
   const [nuevoDia, setNuevoDia] = useState('')
   const [destino, setDestino] = useState('')
+  const [moviendoDia, setMoviendoDia] = useState(false)
 
   const recargar = () => setVersion((v) => v + 1)
 
@@ -862,6 +885,39 @@ export default function EditorRutina() {
     ).then((ok) => { if (ok) setNuevoDia('') })
   }
 
+  // Copia un día (con todos sus ejercicios y su configuración) al FINAL de la rutina, de forma atómica (RPC, migración 34).
+  // El original y los demás días no se tocan. Se copia lo guardado en la base de datos.
+  async function duplicarDia(dia) {
+    setMensaje(null)
+    const nombre = nombreParaCopia(dia.nombre, rutina.routine_days.length + 1)
+    const res = await supabase.rpc('duplicate_routine_day', { p_day_id: dia.id, p_nombre: nombre })
+    if (res.error || !res.data) {
+      const propio = res.error && ['P0001', '42501'].includes(res.error.code)
+      return setMensaje({ tipo: 'error', texto: propio ? res.error.message : 'No se pudo duplicar el día. Inténtalo de nuevo.' })
+    }
+    setMensaje({ tipo: 'ok', texto: `Día duplicado como «${nombre}». Quedó al final de la lista: puedes editarlo o moverlo con ↑/↓.` })
+    recargar()
+  }
+
+  // Sube o baja un día. Se renumeran los días 1..n según el orden nuevo (solo se tocan los que cambian), así
+  // funciona aunque hubiera órdenes repetidos o con huecos. Son varios cambios seguidos, no uno solo atómico.
+  async function moverDia(indice, delta) {
+    const lista = rutina.routine_days
+    if (!lista[indice] || !lista[indice + delta] || moviendoDia) return
+    setMoviendoDia(true)
+    const nueva = [...lista]
+    ;[nueva[indice], nueva[indice + delta]] = [nueva[indice + delta], nueva[indice]]
+    const cambios = nueva.map((d, i) => ({ d, orden: i + 1 })).filter(({ d, orden }) => d.orden !== orden)
+    const resultados = await Promise.all(
+      cambios.map(({ d, orden }) => supabase.from('routine_days').update({ orden }).eq('id', d.id).select('id')),
+    )
+    const bien = resultados.every((r) => !fallo(r))
+    // Igual que con los ejercicios: se recarga siempre y el aviso de error va DESPUÉS de recargar.
+    await aplicar(Promise.resolve({ data: [{ id: lista[indice].id }], error: null }), null)
+    if (!bien) await aplicar(Promise.resolve({ data: null, error: true }), null)
+    setMoviendoDia(false)
+  }
+
   async function copiar() {
     if (!destino) return setMensaje({ tipo: 'error', texto: 'Elige a qué atleta copiarla.' })
     setMensaje(null)
@@ -931,10 +987,28 @@ export default function EditorRutina() {
 
         <ModoHibrido rutina={rutina} aplicar={aplicar} />
 
+        <ObjetivosVolumen rutina={rutina} />
+
         <h3 className="text-lg font-bold">Días y ejercicios</h3>
         {rutina.routine_days.length === 0 && <p className="text-suave">Empieza agregando el primer día.</p>}
         {rutina.routine_days.map((dia, i) => (
-          <DiaRutina key={dia.id} dia={dia} numero={i + 1} objetivo={rutina.objetivo} listaNegra={listaNegra} aplicar={aplicar} hibrido={Boolean(rutina.modo_hibrido)} />
+          <DiaRutina
+            key={dia.id}
+            dia={dia}
+            numero={i + 1}
+            objetivo={rutina.objetivo}
+            listaNegra={listaNegra}
+            aplicar={aplicar}
+            hibrido={Boolean(rutina.modo_hibrido)}
+            alDuplicar={() => duplicarDia(dia)}
+            mover={{
+              puedeSubir: i > 0,
+              puedeBajar: i < rutina.routine_days.length - 1,
+              ocupado: moviendoDia,
+              subir: () => moverDia(i, -1),
+              bajar: () => moverDia(i, 1),
+            }}
+          />
         ))}
 
         <form onSubmit={agregarDia} className={`${TARJETA} flex flex-col gap-3`}>

@@ -136,6 +136,9 @@ export function prescripcionDescarga(fila, meta) {
     series: meta.series,
     progresion_tipo: 'ninguna',
     escalera: null,
+    // La carga de descarga sale del peso de trabajo real: no se muestra el % del RM asignado.
+    porcentaje_rm: null,
+    rm_referencia_kg: null,
     reps_min: meta.reps,
     reps_max: meta.reps,
     rpe_objetivo: fila.rpe_objetivo == null ? meta.rpeMax : Math.min(Number(fila.rpe_objetivo), meta.rpeMax),

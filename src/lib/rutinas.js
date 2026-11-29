@@ -5,6 +5,7 @@
 // =====================================================================
 import { fechaLocalISO } from './fechas'
 import { normalizarEscalera, textoEscalera } from './progresion'
+import { textoPorcentaje } from './porcentajeRm'
 
 // "5-6", "5" o "—"
 export function textoReps(fila) {
@@ -24,6 +25,7 @@ export function textoDescanso(seg) {
 }
 
 // "4 × 5-6 reps · RPE 8 · descanso 2 min"
+// Halterofilia con porcentaje: "5 × 2 reps · al 75 % del RM (90 kg) · descanso 2 min"
 // En fuerza simple (escalera) el atleta NO ve la secuencia completa: solo las series y reps de su
 // meta actual (`meta`, de calcularMeta). Sin meta se muestra el primer paso; el entrenador ve el
 // resumen de la escalera (textoEscalera) en sus pantallas.
@@ -40,6 +42,7 @@ export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
   }
   return [
     base,
+    textoPorcentaje(fila),
     // Si el entrenador no pide RPE en este ejercicio, tampoco se muestra el objetivo.
     fila.pide_rpe !== false && fila.rpe_objetivo !== null && `RPE ${fila.rpe_objetivo}`,
     fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`,

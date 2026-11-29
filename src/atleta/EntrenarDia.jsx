@@ -15,6 +15,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { aNumero } from '../lib/numeros'
 import { fechaLocalISO, formatearFecha, formatearFechaCorta, inicioDeFechaISO, inicioSemanaISO, inicioSemanaSiguienteISO } from '../lib/fechas'
 import { calcularUltimaVez, inicioDeHoyISO, textoPrescripcion, textoSerie } from '../lib/rutinas'
+import { kgPorcentajeDe } from '../lib/porcentajeRm'
 import { textoMeta } from '../lib/progresion'
 import { metaDelDia, prescripcionDescarga, textoMetaDescarga } from '../lib/descarga'
 import { cargarDescargaVigente } from '../lib/cargarDescarga'
@@ -46,7 +47,8 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
 
   // Peso sugerido para la próxima serie: la última de hoy, si no la meta, si no la del
   // entrenamiento anterior, si no el peso sugerido por el entrenador.
-  const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? ''
+  // Halterofilia con % del RM y RM de referencia: los kilos del porcentaje mandan sobre "la última vez".
+  const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? ''
   const [peso, setPeso] = useState(String(pesoInicial))
   const [reps, setReps] = useState(String(meta?.reps ?? fila.reps_max ?? fila.reps_min ?? ''))
   const [rpe, setRpe] = useState('')
@@ -367,7 +369,7 @@ export default function EntrenarDia() {
             routines ( modo_hibrido ),
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, pide_rpe,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe,
               exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio )
             )
           `)

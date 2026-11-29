@@ -174,7 +174,7 @@ export default function CargasAtleta({ atletaId }) {
             id, orden, nombre,
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, peso_sugerido_kg,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg,
               exercises ( nombre )
             )
           )

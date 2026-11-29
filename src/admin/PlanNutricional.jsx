@@ -21,7 +21,8 @@ import ConfiguradorPlan from './ConfiguradorPlan'
 const COLUMNAS = 'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, origen, vigente_desde, vigente_hasta, notas, objetivo_fisico, intensidad, tipo_dieta, tmb_kcal, gasto_kcal, peso_base_kg'
 const etiqueta = (lista, valor) => lista.find((o) => o.valor === valor)?.etiqueta
 
-export default function PlanNutricional({ atletaId, fechaNacimiento = null, onCambio }) {
+// estaturaCm: la estatura vigente de la ficha (se edita en la cabecera); manda sobre la que se cargó aquí.
+export default function PlanNutricional({ atletaId, fechaNacimiento = null, estaturaCm, onCambio }) {
   const [planes, setPlanes] = useState([])
   const [perfil, setPerfil] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -100,7 +101,7 @@ export default function PlanNutricional({ atletaId, fechaNacimiento = null, onCa
             atletaId={atletaId}
             fechaNacimiento={fechaNacimiento}
             activo={activo}
-            perfil={perfil}
+            perfil={perfil && estaturaCm !== undefined ? { ...perfil, estatura_cm: estaturaCm } : perfil}
             onGuardado={alGuardar}
           />
 

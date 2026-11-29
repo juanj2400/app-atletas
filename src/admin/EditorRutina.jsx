@@ -17,6 +17,7 @@ import VolumenMuscular from './VolumenMuscular'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
+import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
 import {
   SISTEMAS_PROGRESION, SALTOS_PESO, OPCIONES_SERIES, OPCIONES_REPS, RANGO_ESCALERA_INICIAL,
@@ -104,16 +105,33 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
     rangoTocado: false,
     salto: Number(fila.incremento_kg) || 2.5,
     pesoInicial: String(fila.peso_inicial_kg ?? ''),
+    // Halterofilia (migración 29): % del RM y RM de referencia del atleta en este ejercicio.
+    porcentaje: String(fila.porcentaje_rm ?? ''),
+    rmRef: String(fila.rm_referencia_kg ?? ''),
   })
   const [error, setError] = useState('')
+  // En halterofilia la progresión automática (pensada para musculación) arranca oculta.
+  const [verProgresion, setVerProgresion] = useState(false)
   const cambiar = (campo, valor) => { setF((a) => ({ ...a, [campo]: valor })); setError('') }
+
+  // Modo del ejercicio según lo que hay en pantalla (cambia al instante al elegir bloque o progresión).
+  const esHalter = hibrido && f.bloque === 'halterofilia'
+  const esEscalera = f.progresion === 'escalera'
+  // Halterofilia: repeticiones FIJAS (mín. = máx.). Si la fila trae un rango antiguo, se avisa y no se pisa.
+  const textoRepsFijas = f.repsMin === f.repsMax ? f.repsMin : ''
+  const repsFijas = aNumero(textoRepsFijas)
+  const hayRangoAntiguo = (f.repsMin !== '' || f.repsMax !== '') && f.repsMin !== f.repsMax
+  const fijarReps = (texto) => { setF((a) => ({ ...a, repsMin: texto, repsMax: texto })); setError('') }
+  const resumenPorcentaje = esHalter ? resumenCargaPorcentaje(f.porcentaje, f.rmRef) : ''
+  const mostrarProgresion = !esHalter || verProgresion || f.progresion !== 'ninguna'
 
   const aviso = fila.exercises.restringido
     ? 'Ejercicio restringido'
     : listaNegra.has(fila.exercise_id) ? 'En la lista negra de este atleta' : null
 
   async function guardar() {
-    const series = aNumero(f.series)
+    // Fuerza simple: las series salen de la secuencia (más abajo). El campo "Series" no se muestra ni se exige.
+    const series = esEscalera ? null : aNumero(f.series)
     const repsMin = aNumero(f.repsMin)
     const repsMax = aNumero(f.repsMax)
     // Si no se pide RPE, el RPE objetivo no aplica (se guarda vacío).
@@ -122,7 +140,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
     const pesoInicial = aNumero(f.pesoInicial)
 
     if ([series, repsMin, repsMax, rpe, descanso, pesoInicial].some(Number.isNaN)) return setError('Revisa los números.')
-    if (series === null || !Number.isInteger(series) || series < 1 || series > 20) {
+    if (!esEscalera && (series === null || !Number.isInteger(series) || series < 1 || series > 20)) {
       return setError('Las series deben ser un número entero entre 1 y 20.')
     }
     for (const reps of [repsMin, repsMax]) {
@@ -142,23 +160,36 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
     }
     // Fuerza simple: la escalera sale del rango elegido (o se conserva la guardada si no se tocó).
     let escalera = f.escalera
-    if (f.progresion === 'escalera') {
+    // Series que se guardan: las escritas o, en fuerza simple, el máximo de la secuencia (es el mismo
+    // tope que usa el trigger limitar_series_por_ejercicio, así no queda un dato que se contradiga).
+    let seriesGuardadas = series
+    if (esEscalera) {
       if (f.rangoTocado) {
         const r = escaleraDeRango(f.rango)
         if (r.error) return setError(r.error)
         escalera = r.escalera
       }
-      if (normalizarEscalera(escalera).length < 2) return setError('La fuerza simple necesita al menos 2 pasos: elige el rango de series y repeticiones.')
+      const pasos = normalizarEscalera(escalera)
+      if (pasos.length < 2) return setError('La fuerza simple necesita al menos 2 pasos: elige el rango de series y repeticiones.')
+      seriesGuardadas = Math.max(...pasos.map((p) => p.series))
     }
     if (pesoInicial !== null && (pesoInicial < 0 || pesoInicial > 1000)) {
       return setError('El peso inicial debe estar entre 0 y 1.000 kg.')
     }
 
+    // Halterofilia: porcentaje del RM y RM de referencia (fuera de ese bloque no se guardan).
+    const trabajo = esHalter ? leerPorcentajeRm(f.porcentaje, f.rmRef) : { porcentaje: null, rm: null }
+    if (trabajo.error) return setError(trabajo.error)
+    if (trabajo.porcentaje !== null && f.progresion !== 'ninguna') {
+      return setError('El porcentaje del RM no se combina con la progresión automática: elige «Sin progresión automática» o quita el porcentaje.')
+    }
+
     // 1) Datos básicos del ejercicio. Va primero porque set_progresion revisa las reps ya guardadas.
     const base = await supabase.from('routine_exercises')
       .update({
-        series, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe,
+        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe,
         bloque: hibrido ? f.bloque : 'musculacion',
+        porcentaje_rm: trabajo.porcentaje, rm_referencia_kg: trabajo.rm,
         descanso_seg: descanso, notas: f.notas.trim() || null,
       })
       .eq('id', fila.id).select('id')
@@ -217,39 +248,91 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
         </div>
       )}
 
-      <div className="mt-3">
-        <label className={mini} htmlFor={`rr-${fila.id}`}>Rango de repeticiones de referencia</label>
-        <select
-          id={`rr-${fila.id}`}
-          value={claveRangoDe(aNumero(f.repsMin), aNumero(f.repsMax))}
-          onChange={(e) => {
-            const r = rangoDeClave(e.target.value)
-            if (r) { cambiar('repsMin', String(r.min)); cambiar('repsMax', String(r.max)) }
-          }}
-          className={CAMPO}
-        >
-          <option value="">Personalizado (escribe abajo)</option>
-          {GRUPOS_RANGOS_REPS.map((g) => (
-            <optgroup key={g.grupo} label={g.grupo}>
-              {g.rangos.map((r) => <option key={claveRango(r.min, r.max)} value={claveRango(r.min, r.max)}>{etiquetaRango(r)}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      </div>
+      {esHalter ? (
+        /* Halterofilia: repeticiones fijas por serie, series/rondas y porcentaje del RM, sin rangos de musculación. */
+        <div className="mt-3 flex flex-col gap-2 rounded-xl border border-primario p-3">
+          <p className="text-sm font-semibold">Trabajo de halterofilia</p>
+
+          <div role="group" aria-label="Repeticiones fijas por serie">
+            <p className={mini}>Repeticiones por serie (fijas)</p>
+            <div className="mt-1 grid grid-cols-6 gap-2">
+              {REPS_FIJAS_RAPIDAS.map((n) => (
+                <button key={n} type="button" aria-pressed={repsFijas === n} onClick={() => fijarReps(String(n))} className={claseToggle(repsFijas === n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <label className={`${mini} mt-2 block`} htmlFor={`rf-${fila.id}`}>Otra cantidad de repeticiones</label>
+            <input id={`rf-${fila.id}`} inputMode="numeric" value={textoRepsFijas} onChange={(e) => fijarReps(e.target.value)} className={CAMPO} />
+            {hayRangoAntiguo && (
+              <p role="status" className="mt-1 text-xs text-alerta">
+                Este ejercicio tiene un rango guardado ({f.repsMin || '—'}–{f.repsMax || '—'}). Elige las repeticiones fijas para reemplazarlo.
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {!esEscalera && (
+              <div>
+                <label className={mini} htmlFor={`s-${fila.id}`}>Series / rondas</label>
+                <input id={`s-${fila.id}`} inputMode="numeric" value={f.series} onChange={(e) => cambiar('series', e.target.value)} className={CAMPO} />
+              </div>
+            )}
+            <div>
+              <label className={mini} htmlFor={`pr-${fila.id}`}>% del RM (opcional)</label>
+              <input id={`pr-${fila.id}`} inputMode="decimal" placeholder="Ej: 75" value={f.porcentaje} onChange={(e) => cambiar('porcentaje', e.target.value)} className={CAMPO} />
+            </div>
+          </div>
+          <div>
+            <label className={mini} htmlFor={`rm-${fila.id}`}>RM de este atleta en el ejercicio (kg, opcional)</label>
+            <input id={`rm-${fila.id}`} inputMode="decimal" value={f.rmRef} onChange={(e) => cambiar('rmRef', e.target.value)} className={CAMPO} />
+          </div>
+          <p className="text-xs text-suave">
+            {resumenPorcentaje || 'Ej: 5 series × 2 reps al 75 %. Con el RM escrito, el atleta ve también los kilos. El RM es propio de cada atleta y no se copia con la rutina.'}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-3">
+          <label className={mini} htmlFor={`rr-${fila.id}`}>Rango de repeticiones de referencia</label>
+          <select
+            id={`rr-${fila.id}`}
+            value={claveRangoDe(aNumero(f.repsMin), aNumero(f.repsMax))}
+            onChange={(e) => {
+              const r = rangoDeClave(e.target.value)
+              if (r) { cambiar('repsMin', String(r.min)); cambiar('repsMax', String(r.max)) }
+            }}
+            className={CAMPO}
+          >
+            <option value="">Personalizado (escribe abajo)</option>
+            {GRUPOS_RANGOS_REPS.map((g) => (
+              <optgroup key={g.grupo} label={g.grupo}>
+                {g.rangos.map((r) => <option key={claveRango(r.min, r.max)} value={claveRango(r.min, r.max)}>{etiquetaRango(r)}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
-        <div>
-          <label className={mini} htmlFor={`s-${fila.id}`}>Series</label>
-          <input id={`s-${fila.id}`} inputMode="numeric" value={f.series} onChange={(e) => cambiar('series', e.target.value)} className={CAMPO} />
-        </div>
-        <div>
-          <label className={mini} htmlFor={`rmin-${fila.id}`}>Reps mín.</label>
-          <input id={`rmin-${fila.id}`} inputMode="numeric" value={f.repsMin} onChange={(e) => cambiar('repsMin', e.target.value)} className={CAMPO} />
-        </div>
-        <div>
-          <label className={mini} htmlFor={`rmax-${fila.id}`}>Reps máx.</label>
-          <input id={`rmax-${fila.id}`} inputMode="numeric" value={f.repsMax} onChange={(e) => cambiar('repsMax', e.target.value)} className={CAMPO} />
-        </div>
+        {/* Fuerza simple define las series en su secuencia: el campo "Series" sobra. */}
+        {!esHalter && !esEscalera && (
+          <div>
+            <label className={mini} htmlFor={`s-${fila.id}`}>Series</label>
+            <input id={`s-${fila.id}`} inputMode="numeric" value={f.series} onChange={(e) => cambiar('series', e.target.value)} className={CAMPO} />
+          </div>
+        )}
+        {!esHalter && (
+          <>
+            <div>
+              <label className={mini} htmlFor={`rmin-${fila.id}`}>Reps mín.</label>
+              <input id={`rmin-${fila.id}`} inputMode="numeric" value={f.repsMin} onChange={(e) => cambiar('repsMin', e.target.value)} className={CAMPO} />
+            </div>
+            <div>
+              <label className={mini} htmlFor={`rmax-${fila.id}`}>Reps máx.</label>
+              <input id={`rmax-${fila.id}`} inputMode="numeric" value={f.repsMax} onChange={(e) => cambiar('repsMax', e.target.value)} className={CAMPO} />
+            </div>
+          </>
+        )}
         <div>
           <label className={mini} htmlFor={`rpe-${fila.id}`}>RPE objetivo</label>
           <input id={`rpe-${fila.id}`} inputMode="decimal" value={f.rpe} disabled={!f.pideRpe} onChange={(e) => cambiar('rpe', e.target.value)} className={`${CAMPO} disabled:opacity-50`} />
@@ -278,7 +361,13 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
           <input id={`d-${fila.id}`} inputMode="numeric" value={f.descanso} onChange={(e) => cambiar('descanso', e.target.value)} className={CAMPO} />
         </div>
       </div>
-      <p className="mt-1 text-xs text-suave">Si las repeticiones son fijas, repite el mismo número en mín. y máx.</p>
+      {!esHalter && (
+        <p className="mt-1 text-xs text-suave">
+          {esEscalera
+            ? 'En fuerza simple las series salen de la secuencia que armas abajo.'
+            : 'Si las repeticiones son fijas, repite el mismo número en mín. y máx.'}
+        </p>
+      )}
 
       {/* El atleta solo ve y llena el campo RPE si aquí está en "Sí". */}
       <div className="mt-3">
@@ -294,6 +383,12 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
       </div>
 
       {/* Progresión automática: la meta de cada sesión se calcula con lo que el atleta anota. */}
+      {!mostrarProgresion && (
+        <button type="button" onClick={() => setVerProgresion(true)} className={`${BOTON_SEC} mt-3 w-full`}>
+          Usar progresión automática (opcional)
+        </button>
+      )}
+      {mostrarProgresion && (
       <div className="mt-3 flex flex-col gap-2 rounded-xl border border-borde p-3">
         <label className={mini} htmlFor={`pg-${fila.id}`}>Progresión de este ejercicio</label>
         <select
@@ -343,6 +438,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
           </div>
         )}
       </div>
+      )}
 
       <label className={`${mini} mt-2 block`} htmlFor={`n-${fila.id}`}>Notas</label>
       <input id={`n-${fila.id}`} value={f.notas} onChange={(e) => cambiar('notas', e.target.value)} className={CAMPO} />
@@ -531,7 +627,7 @@ function ModoHibrido({ rutina, aplicar }) {
   function cambiar(valor) {
     if (valor === hibrido) return
     if (!valor && enHalterofilia > 0 &&
-        !window.confirm(`Los ${enHalterofilia} ejercicios de halterofilia pasarán al bloque de musculación. ¿Continuar?`)) return
+        !window.confirm(`Los ${enHalterofilia} ejercicios de halterofilia pasarán al bloque de musculación y perderán su porcentaje del RM y su RM de referencia. ¿Continuar?`)) return
     aplicar(
       supabase.from('routines').update({ modo_hibrido: valor }).eq('id', rutina.id).select('id'),
       valor ? 'Modo híbrido activado: ahora puedes armar el bloque de halterofilia en cada día.' : 'Modo híbrido desactivado.'
@@ -619,7 +715,7 @@ export default function EditorRutina() {
             id, orden, nombre, notas,
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido )
             )
           )

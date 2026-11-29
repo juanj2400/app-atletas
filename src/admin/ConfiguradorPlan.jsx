@@ -128,6 +128,19 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
   const calculo = calcularPlan(argumentos())
   const completo = !calculo.error
 
+  // Si la estatura del perfil cambia con el formulario abierto (se edita en la cabecera de la ficha),
+  // se vuelve a precargar para no calcular con un dato viejo.
+  const estaturaPerfil = perfil?.estatura_cm ?? null
+  useEffect(() => {
+    setDatos((d) => ({ ...d, estatura: estaturaPerfil != null ? String(estaturaPerfil) : d.estatura }))
+  }, [estaturaPerfil])
+  const origenSexo = !perfil?.sexo ? 'Falta el sexo en el perfil: elígelo.'
+    : datos.sexo === perfil.sexo ? 'Sexo tomado del perfil.' : 'Sexo distinto al del perfil: se actualizará al guardar el plan.'
+  const origenEstatura = estaturaPerfil == null ? 'La estatura no está en el perfil: escríbela y se guardará con el plan.'
+    : datos.estatura === String(estaturaPerfil) ? 'Estatura tomada del perfil.' : 'Estatura distinta a la del perfil: se actualizará al guardar el plan.'
+  const estaturaEscrita = numeroONull(datos.estatura)
+  const estaturaInvalida = datos.estatura.trim() !== '' && (estaturaEscrita === null || estaturaEscrita < 100 || estaturaEscrita > 250)
+
   // Si el plan guardado usó un gasto distinto del estimado, se muestra como gasto ajustado a mano.
   useEffect(() => {
     if (activo?.gasto_kcal == null) return
@@ -287,6 +300,10 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
             <input id="cfg-estatura" inputMode="decimal" value={datos.estatura} onChange={(e) => cambiarDatos('estatura', e.target.value)} className={CAMPO} />
           </div>
         </div>
+        <p className="text-xs text-suave">{origenSexo} {origenEstatura} Puedes editarlos si cambiaron.</p>
+        {estaturaInvalida && (
+          <p role="alert" className="text-xs text-alerta">La estatura debe estar entre 100 y 250 cm; si no, no se guardará en el perfil.</p>
+        )}
         {pesoSugerido && datos.peso === String(pesoSugerido.peso) && (
           <p className="text-xs text-suave">
             Peso tomado de {pesoSugerido.origen === 'oficial' ? 'la última medición' : 'el último check-in'}; cámbialo si no es el actual.

@@ -258,7 +258,7 @@ export default function DetalleAtleta() {
               <>
                 <IndiceSecciones items={INDICE.cuerpo} onIr={irA} pestana="cuerpo" />
                 <div id="seccion-plan" className="scroll-mt-20">
-                  <PlanNutricional atletaId={atleta.id} fechaNacimiento={atleta.fecha_nacimiento} onCambio={() => setVersionPlan((v) => v + 1)} />
+                  <PlanNutricional atletaId={atleta.id} fechaNacimiento={atleta.fecha_nacimiento} estaturaCm={atleta.estatura_cm} onCambio={() => setVersionPlan((v) => v + 1)} />
                 </div>
                 <div id="seccion-comidas" className="scroll-mt-20">
                   <PlanComidas atletaId={atleta.id} versionPlan={versionPlan} onCambiosSinGuardar={marcarComidasSinGuardar} />

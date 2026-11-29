@@ -2,12 +2,12 @@
 > Última actualización: 2026-11-29 (paso 46) · Mantener al día según `AGENTS.md`.
 
 ## 1. Visión y Stack
-SPA (sin backend propio). El navegador habla directo con Supabase; la seguridad real reside en **PostgreSQL RLS**. Hosting en Netlify vía `git push`.
+SPA (sin backend propio). El navegador habla directo con Supabase; la seguridad real reside en **PostgreSQL RLS**. Hosting en Cloudflare vía `git push`.
 - **Frontend:** React ^19.3.1, Vite ^8.3.5, Tailwind CSS ^4.3.3 (`@tailwindcss/vite`, tema en `src/index.css` `@theme`, sin `tailwind.config.js`), `react-router-dom` ^7.18.5, `vite-plugin-pwa` ^2.0.0 (`registerType: 'prompt'`, `workbox-window`; el SW precachea la app y usa `index.html` como respaldo de navegación), `recharts` ^3.11.0 (carga perezosa). Node >= 20.19.
-- **Backend/Cloud:** `@supabase/supabase-js` ^2.118.0 (Auth, PostgREST, Postgres, Edge Functions Deno), Netlify (plan gratuito comercial), Gemini `gemini-3.8-flash` (capa gratuita, solo Edge Function, actualmente en pausa).
+- **Backend/Cloud:** `@supabase/supabase-js` ^2.118.0 (Auth, PostgREST, Postgres, Edge Functions Deno), Cloudflare (hosting estático), Gemini `gemini-3.8-flash` (capa gratuita, solo Edge Function, actualmente en pausa).
 
 ## 2. Estructura de Carpetas (`/`)
-- `AGENTS.md`, `README.md`, `index.html`, `vite.config.js`, `package.json`, `.env.example`, `public/_redirects` (`/* /index.html 200`).
+- `AGENTS.md`, `README.md`, `index.html`, `vite.config.js`, `package.json`, `.env.example`, `wrangler.jsonc` (assets de `dist/` con `not_found_handling: single-page-application`).
 - `docs/`: `REQUERIMIENTOS.md`, `ARQUITECTURA.md`, `CHANGELOG.md`.
 - `supabase/sql/`: `README.md`, `schema_supabase.sql`, `migracion_02` a `32` (la `10` de IA no está aplicada).
 - `supabase/functions/`:
@@ -79,10 +79,10 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 10. **Diseño UI:** Solo modo oscuro (`fondo: #0F1115`, `superficie: #181B22`, `hundido: #12151B`, `borde: #2A2F3A`, `texto: #E8EAEE`, `suave: #A3A9B5`, `primario: #2F5FE3`, `enlace: #7AA2FF`, `alerta: #F0A040`). Táctil >= 44px (`min-h-11`). Tokens nuevos: `elevada: #1E222B`, `borde-suave: #22262F`, `borde-campo: #5B6372` (contraste de campos, no bajar), `primario-fuerte: #4C7DF0`, `exito: #4CC38A`, `halterofilia: #B9A4F0`, `musculacion: #6CC5B8`; números con `tabular-nums` global. Anchos: celular una columna (atleta `max-w-md`, admin `max-w-3xl`); desde `md:` el contenido crece (`CONTENIDO_ATLETA` hasta `max-w-3xl`, `CONTENIDO_ADMIN` hasta `max-w-5xl`) y aparece la barra lateral de `components/MarcoApp.jsx` (logo, usuario/rol, navegación, «Cerrar sesión»); la barra inferior del atleta es `md:hidden`. `Encabezado` oculta usuario y «Salir» en `md:`. Pantallas sin sesión usan `PaginaCentrada` y `Logo`. Las gráficas leen los colores con `var(--color-*)` (`coloresGrafico.js`) y comparten estilo (`estiloGrafico.js`) y marco con alto responsive (`CajaGrafico`, sin importar Recharts). `CONTENIDO_ATLETA` llega a `max-w-5xl` en `lg:`.
 
 ## 6. Despliegue y Configuración Manual
-- **Env vars frontend (Netlify y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.
-- **Supabase Auth:** Desactivar registro libre; configurar Site URL y Redirect URLs (`https://<sitio>.netlify.app/restablecer`); SMTP propio (Brevo/Resend) para recuperación; contraseña mínima 8 chars.
+- **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.
+- **Supabase Auth:** Desactivar registro libre; configurar Site URL y Redirect URLs (`https://<tu-worker>.workers.dev/restablecer`); SMTP propio (Brevo/Resend) para recuperación; contraseña mínima 8 chars.
 - **Edge Function `admin-usuarios`:** Desplegar manual en Supabase con *Verify JWT* activo (usa vars internas `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
-- **Flujo de entrega:** Aplicar SQL en Supabase SQL Editor **antes** de subir código -> `git add . && git commit -m "tipo: desc" && git push` -> Netlify despliega automático.
+- **Flujo de entrega:** Aplicar SQL en Supabase SQL Editor **antes** de subir código -> `git add . && git commit -m "tipo: desc" && git push` -> Cloudflare compila (`npm run build`) y despliega (`npx wrangler deploy`) automático.
 
 ## 7. Deuda Técnica Relevante
 - Sin ESLint ni suite de tests automatizados en repo (se prueban funciones puras y SQL manualmente).

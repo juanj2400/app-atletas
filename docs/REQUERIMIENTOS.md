@@ -2,7 +2,7 @@
 > Última actualización: 2026-11-29 (paso 46) · Mantener al día según `AGENTS.md`.
 
 ## 1. Producto y Roles
-PWA privada, mobile-first y solo oscura para un entrenador (`admin`) y 15–30 atletas (`client`). Costo cero (Supabase, Netlify, Gemini AI Studio).
+PWA privada, mobile-first y solo oscura para un entrenador (`admin`) y 15–30 atletas (`client`). Costo cero (Supabase, Cloudflare, Gemini AI Studio).
 - **Atleta (`client`):** ve su perfil (edita solo nombre), crea 1 check-in diario (inmutable), lee sus mediciones, ve solo su rutina activa, gestiona sus series/cierres/días realizados, lee su plan nutricional, comidas y ciclos.
 - **Entrenador (`admin`):** gestión total de atletas (alta, edición, desactivación, contraseñas, fecha nacimiento), mediciones, rutinas, cargas, ciclos, lista negra, plan nutricional, comidas del día biblioteca de ejercicios y catálogo de alimentos.
 

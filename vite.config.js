@@ -8,7 +8,7 @@
 //    navegador descarga una sola vez el HTML + JS y luego todo ocurre en el
 //    celular; los datos vienen de Supabase. Vite es el camino más simple.
 //  - Vite arranca en milisegundos en desarrollo y genera una carpeta `dist/`
-//    de archivos estáticos que cualquier hosting (Netlify/Vercel) sirve gratis.
+//    de archivos estáticos que cualquier hosting (Cloudflare/Vercel) sirve gratis.
 // =====================================================================
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'

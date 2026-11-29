@@ -19,6 +19,6 @@
 - `src/components/` piezas reutilizables
 - `supabase/functions/generate-weekly-proposals/`  (Edge Function de IA, paso posterior)
 
-## Publicar (Netlify)
-Build command: `npm run build` · Publish directory: `dist`
-Variables de entorno: VITE_SUPABASE_URL y VITE_SUPABASE_KEY
+## Publicar (Cloudflare)
+Build command: `npm run build` · Deploy command: `npx wrangler deploy` (usa `wrangler.jsonc`, que sirve `dist/` y devuelve `index.html` en las rutas de React).
+Variables de **build** (Settings > Build > Variables and secrets): VITE_SUPABASE_URL y VITE_SUPABASE_KEY

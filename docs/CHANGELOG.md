@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Migración de hosting: Netlify → Cloudflare
+- **chore:** Se elimina `public/_redirects` (Cloudflare lo rechaza: «Infinite loop detected», código 100324). El SPA ahora lo resuelve `wrangler.jsonc` con `assets.not_found_handling = "single-page-application"`. Nuevo `wrangler.jsonc` en la raíz (sirve `dist/`).
+- **docs:** `AGENTS.md` (stack, flujo e invariante 6), `ARQUITECTURA`, `REQUERIMIENTOS`, `README`, comentarios de `vite.config.js` y `AvisoActualizacion.jsx`.
+- **Configuración fuera del repo:** variables de BUILD `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY` en Cloudflare; Redirect URL nueva en Supabase Auth. Sin SQL.
+
 ## 2026-11-29 · Paso 46 — Tres opciones por comida (alternativas) y elección del atleta
 - **feat (entrenador):** Cada comida puede tener hasta **3 opciones**. La opción 1 es la principal: define las kcal y macros de la comida y es la que suma el día. Las opciones 2 y 3 (alternativas) usan otros alimentos y el cálculo automático (`calcularGramosAlternativas`, `lib/dieta.js`) las ajusta a los macros que logra la opción 1. Cada alternativa muestra su diferencia en kcal y macros frente a la opción 1 y se avisa si queda fuera de ±5 % (solo un aviso; el entrenador decide). Botón «Copiar la opción 1 y cambiar alimentos» y «Quitar esta opción». Opciones plegadas por defecto (`Plegable`). Nuevo `EleccionesComidas`: qué opciones eligió el atleta en los últimos 7 días.
 - **feat (atleta):** En Nutrición, una comida con varias opciones muestra botones «Opción 1/2/3» con sus kcal; mirar una opción no la elige, el botón «Elegir la opción N para hoy» sí. Se puede cambiar de opinión (vale la última). Funciona sin señal: la elección entra a la cola offline (tipo `comida`) y sube sola (`lib/colaOffline.js`, `lib/eleccionesComidas.js`).

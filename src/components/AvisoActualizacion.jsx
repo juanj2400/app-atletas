@@ -1,7 +1,7 @@
 // =====================================================================
 // AvisoActualizacion — avisa cuando hay una versión nueva de la app.
 //
-// Cómo funciona: cada vez que publicas en Netlify, el navegador descarga la versión
+// Cómo funciona: cada vez que publicas en Cloudflare, el navegador descarga la versión
 // nueva en segundo plano pero la deja "en espera". Este aviso le pregunta al atleta
 // cuándo quiere cambiarse (así no pierde lo que esté escribiendo en medio de una serie).
 // Requiere `registerType: 'prompt'` en vite.config.js.

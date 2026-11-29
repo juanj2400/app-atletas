@@ -11,10 +11,18 @@
 //      al atleta CREAR el check-in, nunca modificarlo (migración 05).
 //   5) Al terminar, se marca como hecho y se redirige a "Entrenar".
 //   6) A las 12 a. m. cambia el día y vuelve a aparecer solo.
+//
+// Pregunta de calorías: solo se hace si el atleta tiene un plan nutricional VIGENTE
+// (`nutrition_plans.vigente_hasta is null`). Sin plan no hay contra qué comparar: no se muestra,
+// no se exige y el check-in se guarda con `cumplimiento_calorias` en null (la columna lo admite).
+// Si no se puede saber (sin señal y sin copia guardada, o error de lectura) se conserva el flujo
+// de siempre y se pregunta.
 // =====================================================================
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { supabase } from '../lib/supabase'
+import { cargarConCache } from '../lib/cacheOffline'
 import { aNumero } from '../lib/numeros'
 import { registrar } from '../lib/colaOffline'
 import { guardarCache } from '../lib/almacenLocal'
@@ -41,8 +49,26 @@ export default function CheckIn() {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const [recienGuardado, setRecienGuardado] = useState(false)
+  // null = averiguando | true = tiene plan vigente (o no se pudo saber) | false = sin plan vigente.
+  const [tienePlan, setTienePlan] = useState(null)
 
-  if (hecho === null) return <p className="text-suave">Cargando...</p>
+  // Solo se averigua cuando el check-in está pendiente. Con internet lee y guarda copia; sin él usa la copia.
+  useEffect(() => {
+    if (hecho !== false) return undefined
+    let cancelado = false
+    cargarConCache(perfil.id, 'plan-activo', async () => {
+      const { data, error } = await supabase
+        .from('nutrition_plans').select('id').eq('user_id', perfil.id).is('vigente_hasta', null).maybeSingle()
+      return error ? { error } : { tienePlan: Boolean(data) }
+    }).then((r) => {
+      if (cancelado) return
+      // Ante error o sin copia: se pregunta (flujo actual), nunca se omite por duda.
+      setTienePlan(r.error ? true : Boolean(r.tienePlan))
+    })
+    return () => { cancelado = true }
+  }, [perfil.id, hecho])
+
+  if (hecho === null || (hecho === false && tienePlan === null)) return <p className="text-suave">Cargando...</p>
 
   // Ya lo llenó: no se muestra más. `state` lleva un aviso de un solo uso a la pantalla siguiente.
   if (hecho) {
@@ -63,7 +89,8 @@ export default function CheckIn() {
     evento.preventDefault()
     const horas = Math.round(parseFloat(String(form.horas).replace(',', '.')) * 10) / 10
 
-    if (form.caloriasAyer === null || form.animo === null || form.recuperado === null || Number.isNaN(horas)) {
+    // La respuesta de calorías solo se exige si hay plan vigente.
+    if ((tienePlan && form.caloriasAyer === null) || form.animo === null || form.recuperado === null || Number.isNaN(horas)) {
       return setError('Responde todas las preguntas antes de guardar.')
     }
     if (horas < 0 || horas > 24) return setError('Las horas de sueño deben estar entre 0 y 24.')
@@ -85,13 +112,14 @@ export default function CheckIn() {
         user_id: perfil.id,
         fecha: hoy,
         // Solo se envía la columna nueva: un trigger de la base de datos mantiene al día el sí/no antiguo.
-        cumplimiento_calorias: form.caloriasAyer,
+        // Sin plan vigente no se envía (queda null).
+        ...(tienePlan ? { cumplimiento_calorias: form.caloriasAyer } : {}),
         horas_sueno: horas,
         peso_corporal_kg: peso === null ? null : Math.round(peso * 10) / 10, // 1 decimal, como la columna
         estado_animo: form.animo,
         se_siente_recuperado: form.recuperado,
         // Alimentos que explican el ajuste de calorías (solo con 'mas' o 'menos'). La base calcula las kcal.
-        ...(admiteAlimentos(form.caloriasAyer) && form.alimentos.length > 0
+        ...(tienePlan && admiteAlimentos(form.caloriasAyer) && form.alimentos.length > 0
           ? { alimentos_ajuste: aPayloadAjuste(form.alimentos) }
           : {}),
       },
@@ -119,6 +147,7 @@ export default function CheckIn() {
         </p>
       </div>
 
+      {tienePlan && (
       <fieldset className="rounded-2xl border border-borde bg-superficie p-4">
         <legend className="sr-only">Calorías de ayer</legend>
         <p className="font-semibold">¿Cómo fueron tus calorías de ayer?</p>
@@ -127,6 +156,7 @@ export default function CheckIn() {
           <AjusteCaloriasCheckIn tipo={form.caloriasAyer} items={form.alimentos} onChange={(lista) => actualizar('alimentos', lista)} />
         )}
       </fieldset>
+      )}
 
       <div className="rounded-2xl border border-borde bg-superficie p-4">
         <label htmlFor="horas" className="font-semibold">Horas dormidas</label>

@@ -8,15 +8,21 @@
 //   - `abiertoInicial` solo cuenta al montar el componente (los bloques nuevos pueden nacer abiertos).
 //   - El botón del encabezado lleva aria-expanded / aria-controls (accesibilidad).
 //   - `acciones` se dibuja a la derecha del encabezado y siempre es visible (ej.: botones subir/bajar).
+//   - `cerrarSenal` (opcional): un número que el padre sube en 1 cuando quiere PLEGAR el bloque
+//     (por ejemplo, justo después de guardar). Si no se usa, no cambia nada.
 // =====================================================================
 import { useId, useState } from 'react'
 
 export default function Plegable({
   titulo, resumen = null, aviso = null, acciones = null,
   abiertoInicial = false, etiquetaAbrir = 'Editar', etiquetaCerrar = 'Cerrar',
-  className = '', children,
+  cerrarSenal = 0, className = '', children,
 }) {
   const [abierto, setAbierto] = useState(abiertoInicial)
+  // Cada vez que cambia `cerrarSenal` se pliega (se ajusta durante el render, sin useEffect:
+  // así no se dispara solo al montar, tampoco en modo desarrollo/StrictMode).
+  const [senalVista, setSenalVista] = useState(cerrarSenal)
+  if (cerrarSenal !== senalVista) { setSenalVista(cerrarSenal); setAbierto(false) }
   const idCuerpo = useId()
   return (
     <div className={className}>

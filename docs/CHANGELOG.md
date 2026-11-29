@@ -4,6 +4,15 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Editor de rutinas: el día se pliega al guardar
+- **feat (entrenador):** al pulsar «Guardar día» y guardarse bien, el cuadro del día se **pliega solo** (si falla, queda abierto para reintentar). `Plegable` gana la prop opcional `cerrarSenal` (número que el padre sube para plegarlo; sin usarla, no cambia nada en las demás pantallas). Sin SQL.
+
+## 2026-11-29 · Editor de rutinas: RPE condicional, ejercicios plegados y «Guardar» con estado
+- **feat (entrenador):** (1) RPE: se pregunta primero «¿Usar RPE en este ejercicio?» (Sí/No, `pide_rpe`); con «No» se oculta el campo y con «Sí» aparece un **desplegable** de RPE objetivo (1–10 en pasos de 0,5, o «Sin objetivo»; un valor antiguo fuera de la lista se conserva). (2) Un ejercicio recién agregado **nace plegado** (antes nacía abierto); se añaden botones ↑/↓ para **reordenarlo** (intercambia `orden` con su vecino del mismo bloque: dos `update` seguidos, no atómicos). (3) «Guardar» (ejercicio), «Guardar día» y «Guardar datos» se **bloquean mientras guardan y quedan en «Guardado»** hasta que haya un cambio nuevo; un ejercicio plegado con cambios sin guardar muestra «Cambios sin guardar».
+- **refactor:** nuevo `src/lib/rpe.js` (puro). Se quita el `useRef` de «ejercicios conocidos» de `DiaRutina`.
+- **docs:** `REQUERIMIENTOS` (editor de rutinas) y `ARQUITECTURA` (lista de `lib/`). Sin SQL ni columnas nuevas.
+- **Pendiente de verificar en el navegador:** build, reordenar (sin restricción única de `orden` en la BD, verificado leyendo `migracion_04`) y que el botón se reactive al editar.
+
 ## 2026-11-29 · Migración de hosting: Netlify → Cloudflare
 - **chore:** Se elimina `public/_redirects` (Cloudflare lo rechaza: «Infinite loop detected», código 100324). El SPA ahora lo resuelve `wrangler.jsonc` con `assets.not_found_handling = "single-page-application"`. Nuevo `wrangler.jsonc` en la raíz (sirve `dist/`).
 - **docs:** `AGENTS.md` (stack, flujo e invariante 6), `ARQUITECTURA`, `REQUERIMIENTOS`, `README`, comentarios de `vite.config.js` y `AvisoActualizacion.jsx`.

@@ -6,7 +6,7 @@
 // en Supabase y después RECARGA la rutina completa. Es simple y siempre muestra
 // lo que de verdad quedó guardado en la base de datos.
 // =====================================================================
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
@@ -19,6 +19,7 @@ import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeCla
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
+import { etiquetaRpe, opcionesRpeCon, valorSelectRpe } from '../lib/rpe'
 import {
   SISTEMAS_PROGRESION, SALTOS_PESO, OPCIONES_SERIES, OPCIONES_REPS, RANGO_ESCALERA_INICIAL,
   escaleraDeRango, rangoDeEscalera, normalizarEscalera, formatearKg,
@@ -87,7 +88,9 @@ const fallo = (res) => res.error || !res.data || res.data.length === 0
 // ---------------------------------------------------------------------
 // Una fila de ejercicio dentro de un día
 // ---------------------------------------------------------------------
-function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = false }) {
+// `mover` (opcional) trae los botones de subir/bajar: { puedeSubir, puedeBajar, ocupado, subir, bajar }.
+// Todas las filas nacen plegadas (también la recién agregada): se abren con «Editar».
+function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   const [f, setF] = useState({
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
@@ -110,6 +113,11 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
     rmRef: String(fila.rm_referencia_kg ?? ''),
   })
   const [error, setError] = useState('')
+  // «Foto» de lo último guardado (al abrir la pantalla = lo que ya hay en la base de datos).
+  // Mientras el formulario sea igual a la foto, el botón queda en «Guardado» y bloqueado.
+  const [fotoGuardada, setFotoGuardada] = useState(() => JSON.stringify(f))
+  const [guardando, setGuardando] = useState(false)
+  const hayCambios = JSON.stringify(f) !== fotoGuardada
   // En halterofilia la progresión automática (pensada para musculación) arranca oculta.
   const [verProgresion, setVerProgresion] = useState(false)
   const cambiar = (campo, valor) => { setF((a) => ({ ...a, [campo]: valor })); setError('') }
@@ -130,7 +138,8 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
     ? 'Ejercicio restringido'
     : listaNegra.has(fila.exercise_id) ? 'En la lista negra de este atleta' : null
 
-  async function guardar() {
+  // Valida y envía. Devuelve true solo si TODO quedó guardado (si no, muestra el error y devuelve undefined).
+  async function enviar() {
     // Fuerza simple: las series salen de la secuencia (más abajo). El campo "Series" no se muestra ni se exige.
     const series = esEscalera ? null : aNumero(f.series)
     const repsMin = aNumero(f.repsMin)
@@ -211,7 +220,19 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
     }
 
     // Todo salió bien: se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina.
-    aplicar(Promise.resolve({ data: [{ id: fila.id }], error: null }), 'Ejercicio guardado.')
+    return aplicar(Promise.resolve({ data: [{ id: fila.id }], error: null }), 'Ejercicio guardado.')
+  }
+
+  // Botón «Guardar»: se bloquea mientras guarda y, al terminar, hasta que haya un cambio nuevo.
+  // La foto se toma ANTES de enviar: si el entrenador sigue escribiendo mientras se guarda,
+  // ese cambio nuevo vuelve a habilitar el botón.
+  async function guardar() {
+    if (guardando || !hayCambios) return
+    const foto = JSON.stringify(f)
+    setGuardando(true)
+    const ok = await enviar()
+    setGuardando(false)
+    if (ok) setFotoGuardada(foto)
   }
 
   function quitar() {
@@ -230,8 +251,13 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
           hibrido && (bloqueDe(fila) === 'halterofilia' ? 'Halterofilia' : 'Musculación'),
           textoPrescripcion(fila, null, { resumen: true }),
         ].filter(Boolean).join(' · ')}
-        aviso={aviso ? `Atención: ${aviso}` : null}
-        abiertoInicial={abiertoInicial}
+        aviso={[aviso && `Atención: ${aviso}`, hayCambios && 'Cambios sin guardar'].filter(Boolean).join(' · ') || null}
+        acciones={mover && (
+          <div className="flex shrink-0 gap-1">
+            <button type="button" aria-label={`Subir ${fila.exercises.nombre}`} disabled={!mover.puedeSubir || mover.ocupado} onClick={mover.subir} className={`${BOTON_SEC} min-w-11 px-0`}>↑</button>
+            <button type="button" aria-label={`Bajar ${fila.exercises.nombre}`} disabled={!mover.puedeBajar || mover.ocupado} onClick={mover.bajar} className={`${BOTON_SEC} min-w-11 px-0`}>↓</button>
+          </div>
+        )}
       >
 
       {/* Rutina híbrida: en qué bloque de la sesión va este ejercicio */}
@@ -334,11 +360,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
             </div>
           </>
         )}
-        <div>
-          <label className={mini} htmlFor={`rpe-${fila.id}`}>RPE objetivo</label>
-          <input id={`rpe-${fila.id}`} inputMode="decimal" value={f.rpe} disabled={!f.pideRpe} onChange={(e) => cambiar('rpe', e.target.value)} className={`${CAMPO} disabled:opacity-50`} />
-        </div>
-        <div className="col-span-2">
+        <div className="col-span-3">
           <label className={mini} htmlFor={`d-${fila.id}`}>Descanso (segundos)</label>
           {/* Opciones rápidas: rellenan el campo de abajo, que sigue editable para otros valores (0–900 s). */}
           <div role="group" aria-label="Descansos rápidos" className="mb-2 grid grid-cols-4 gap-2">
@@ -370,9 +392,10 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
         </p>
       )}
 
-      {/* El atleta solo ve y llena el campo RPE si aquí está en "Sí". */}
+      {/* RPE: primero se decide si se usa. El atleta solo ve y llena el campo RPE si aquí está en "Sí".
+          Con "No" no se muestra el desplegable (el objetivo se guarda vacío al pulsar Guardar). */}
       <div className="mt-3">
-        <p className={mini}>¿Pedir RPE al atleta en este ejercicio?</p>
+        <p className={mini}>¿Usar RPE en este ejercicio?</p>
         <div className="mt-1 grid grid-cols-2 gap-2">
           <button type="button" aria-pressed={f.pideRpe} onClick={() => cambiar('pideRpe', true)} className={claseToggle(f.pideRpe)}>
             Sí
@@ -381,6 +404,20 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
             No
           </button>
         </div>
+        {f.pideRpe && (
+          <div className="mt-2">
+            <label className={mini} htmlFor={`rpe-${fila.id}`}>RPE objetivo</label>
+            <select
+              id={`rpe-${fila.id}`}
+              value={valorSelectRpe(f.rpe)}
+              onChange={(e) => cambiar('rpe', e.target.value)}
+              className={CAMPO}
+            >
+              <option value="">Sin objetivo (el atleta solo anota su RPE)</option>
+              {opcionesRpeCon(f.rpe).map((n) => <option key={n} value={String(n)}>RPE {etiquetaRpe(n)}</option>)}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Progresión automática: la meta de cada sesión se calcula con lo que el atleta anota. */}
@@ -446,7 +483,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
 
       {error && <p role="alert" className="mt-2 text-sm text-alerta">{error}</p>}
       <div className="mt-3 flex gap-2">
-        <button type="button" onClick={guardar} className={BOTON}>Guardar</button>
+        <button type="button" onClick={guardar} disabled={!hayCambios || guardando} className={BOTON}>
+          {guardando ? 'Guardando...' : hayCambios ? 'Guardar' : 'Guardado'}
+        </button>
         <button type="button" onClick={quitar} className={`${BOTON_SEC} text-alerta`}>Quitar</button>
       </div>
       </Plegable>
@@ -509,20 +548,43 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
   }, [automatico, textoSugerido, numero])
   const escribirNombre = (valor) => { setNombre(valor); setAutomatico(false) }
 
-  // Los ejercicios que aparecen DESPUÉS de montar el día (recién agregados) nacen abiertos para ajustar
-  // series y reps; los que ya existían nacen plegados.
-  const conocidos = useRef(new Set(dia.routine_exercises.map((e) => e.id)))
-  useEffect(() => { dia.routine_exercises.forEach((e) => conocidos.current.add(e.id)) }, [dia.routine_exercises])
-
+  // «Guardar día» queda bloqueado mientras no haya cambios: al guardar, la rutina se recarga y `dia`
+  // trae lo nuevo, así que `sinGuardar` vuelve a false solo; vuelve a true en cuanto se edita algo.
   const sinGuardar = nombre.trim() !== dia.nombre || (notas.trim() || null) !== (dia.notas ?? null)
   const propuesta = textoSugerido ? conNumero(textoSugerido) : (respaldo ? conNumero(respaldo) : '')
+  const [guardandoDia, setGuardandoDia] = useState(false)
+  const [moviendo, setMoviendo] = useState(false)
+  // Sube en 1 cada vez que el día se guarda bien: el cuadro del día se pliega (ver `cerrarSenal` en Plegable).
+  const [cierres, setCierres] = useState(0)
 
-  function guardarDia() {
-    if (!nombre.trim()) return
-    aplicar(
+  async function guardarDia() {
+    if (!nombre.trim() || !sinGuardar || guardandoDia) return
+    setGuardandoDia(true)
+    const ok = await aplicar(
       supabase.from('routine_days').update({ nombre: nombre.trim(), notas: notas.trim() || null }).eq('id', dia.id).select('id'),
       'Día guardado.'
     )
+    setGuardandoDia(false)
+    if (ok) setCierres((c) => c + 1) // si falló, queda abierto para reintentar sin perder lo escrito
+  }
+
+  // Sube o baja un ejercicio intercambiando su `orden` con el vecino de la lista que se ve en pantalla
+  // (en rutina híbrida, el vecino del mismo bloque). Son dos cambios seguidos, no uno solo atómico.
+  async function moverEjercicio(lista, indice, delta) {
+    const a = lista[indice]
+    const b = lista[indice + delta]
+    if (!a || !b || moviendo) return
+    setMoviendo(true)
+    const resultados = await Promise.all([
+      supabase.from('routine_exercises').update({ orden: b.orden }).eq('id', a.id).select('id'),
+      supabase.from('routine_exercises').update({ orden: a.orden }).eq('id', b.id).select('id'),
+    ])
+    const bien = resultados.every((r) => !fallo(r))
+    // Siempre se recarga la rutina (así se ve lo que de verdad quedó guardado) y, si algo falló, se avisa
+    // DESPUÉS de recargar (recargar limpia el aviso anterior). Sin mensaje de éxito: el cambio ya se ve en la lista.
+    await aplicar(Promise.resolve({ data: [{ id: a.id }], error: null }), null)
+    if (!bien) await aplicar(Promise.resolve({ data: null, error: true }), null)
+    setMoviendo(false)
   }
 
   function quitarDia() {
@@ -535,7 +597,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
       supabase.from('routine_exercises')
         .insert({ day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque })
         .select('id'),
-      `${ejercicio.nombre} agregado. Ajusta series y repeticiones.`
+      `${ejercicio.nombre} agregado (3 series). Pulsa «Editar» en su tarjeta para ajustar series, repeticiones y RPE.`
     )
     if (ok) setEligiendo(null)
   }
@@ -554,6 +616,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
         resumen={resumenDia}
         aviso={sinGuardar ? 'Cambios del día sin guardar' : null}
         abiertoInicial={cantidad === 0}
+        cerrarSenal={cierres}
         etiquetaAbrir="Abrir"
       >
         <label htmlFor={`dia-${dia.id}`} className="text-sm text-suave">Nombre del día</label>
@@ -566,7 +629,9 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
         )}
         <input value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas del día (opcional)" aria-label="Notas del día" className={CAMPO} />
         <div className="flex gap-2">
-          <button type="button" onClick={guardarDia} className={BOTON_SEC}>Guardar día</button>
+          <button type="button" onClick={guardarDia} disabled={!sinGuardar || guardandoDia || !nombre.trim()} className={BOTON_SEC}>
+            {guardandoDia ? 'Guardando...' : sinGuardar ? 'Guardar día' : 'Día guardado'}
+          </button>
           <button type="button" onClick={quitarDia} className={`${BOTON_SEC} text-alerta`}>Eliminar día</button>
         </div>
 
@@ -590,14 +655,20 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
                 </p>
               )}
               <ul className="flex flex-col gap-3">
-                {filas.map((fila) => (
+                {filas.map((fila, i) => (
                   <FilaEjercicio
                     key={fila.id}
                     fila={fila}
                     listaNegra={listaNegra}
                     aplicar={aplicar}
                     hibrido={hibrido}
-                    abiertoInicial={!conocidos.current.has(fila.id)}
+                    mover={{
+                      puedeSubir: i > 0,
+                      puedeBajar: i < filas.length - 1,
+                      ocupado: moviendo,
+                      subir: () => moverEjercicio(filas, i, -1),
+                      bajar: () => moverEjercicio(filas, i, 1),
+                    }}
                   />
                 ))}
               </ul>
@@ -658,17 +729,25 @@ function FormDatos({ rutina, aplicar }) {
   const [objetivo, setObjetivo] = useState(rutina.objetivo ?? '')
   const [notas, setNotas] = useState(rutina.notas ?? '')
   const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  // Tras guardar, la rutina se recarga y `rutina` trae lo nuevo: `hayCambios` vuelve a false solo.
+  const hayCambios = nombre.trim() !== rutina.nombre
+    || (objetivo.trim() || null) !== (rutina.objetivo ?? null)
+    || (notas.trim() || null) !== (rutina.notas ?? null)
 
-  function guardar(evento) {
+  async function guardar(evento) {
     evento.preventDefault()
+    if (!hayCambios || guardando) return
     if (!nombre.trim()) return setError('La rutina necesita un nombre.')
     setError('')
-    aplicar(
+    setGuardando(true)
+    await aplicar(
       supabase.from('routines')
         .update({ nombre: nombre.trim(), objetivo: objetivo.trim() || null, notas: notas.trim() || null })
         .eq('id', rutina.id).select('id'),
       'Datos de la rutina guardados.'
     )
+    setGuardando(false)
   }
 
   return (
@@ -680,7 +759,9 @@ function FormDatos({ rutina, aplicar }) {
       <label htmlFor="r-notas" className="text-sm text-suave">Notas (opcional)</label>
       <textarea id="r-notas" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} className="w-full rounded-xl border border-borde-campo bg-fondo p-3" />
       {error && <p role="alert" className="text-alerta">{error}</p>}
-      <button type="submit" className={BOTON_SEC}>Guardar datos</button>
+      <button type="submit" disabled={!hayCambios || guardando} className={BOTON_SEC}>
+        {guardando ? 'Guardando...' : hayCambios ? 'Guardar datos' : 'Datos guardados'}
+      </button>
     </form>
   )
 }

@@ -19,7 +19,9 @@ import { aNumero } from '../lib/numeros'
 import { registrar } from '../lib/colaOffline'
 import { guardarCache } from '../lib/almacenLocal'
 import { ANIMOS, CUMPLIMIENTO_CALORIAS } from '../lib/opciones'
+import { admiteAlimentos, aPayloadAjuste } from '../lib/ajusteCheckin'
 import Selector from '../components/Selector'
+import AjusteCaloriasCheckIn from '../components/AjusteCaloriasCheckIn'
 
 const SI_NO = [
   { valor: true, etiqueta: 'Sí' },
@@ -28,7 +30,7 @@ const SI_NO = [
 const OPCIONES_ANIMO = ANIMOS.map((a) => ({ valor: a.valor, etiqueta: `${a.emoji} ${a.etiqueta}` }))
 // caloriasAyer: 'cumplio' | 'menos' | 'mas' | null (sin responder)
 const OPCIONES_CALORIAS = CUMPLIMIENTO_CALORIAS.map((o) => ({ valor: o.valor, etiqueta: o.etiqueta }))
-const FORM_VACIO = { caloriasAyer: null, horas: '', peso: '', animo: null, recuperado: null }
+const FORM_VACIO = { caloriasAyer: null, horas: '', peso: '', animo: null, recuperado: null, alimentos: [] }
 
 export default function CheckIn() {
   const { perfil } = useAuth()
@@ -48,7 +50,12 @@ export default function CheckIn() {
   }
 
   function actualizar(campo, valor) {
-    setForm((anterior) => ({ ...anterior, [campo]: valor }))
+    // Al cambiar a "cumplí las calorías" los alimentos anotados ya no aplican: se limpian.
+    setForm((anterior) => ({
+      ...anterior,
+      [campo]: valor,
+      ...(campo === 'caloriasAyer' && !admiteAlimentos(valor) ? { alimentos: [] } : {}),
+    }))
     setError('')
   }
 
@@ -83,6 +90,10 @@ export default function CheckIn() {
         peso_corporal_kg: peso === null ? null : Math.round(peso * 10) / 10, // 1 decimal, como la columna
         estado_animo: form.animo,
         se_siente_recuperado: form.recuperado,
+        // Alimentos que explican el ajuste de calorías (solo con 'mas' o 'menos'). La base calcula las kcal.
+        ...(admiteAlimentos(form.caloriasAyer) && form.alimentos.length > 0
+          ? { alimentos_ajuste: aPayloadAjuste(form.alimentos) }
+          : {}),
       },
     })
     setGuardando(false)
@@ -112,6 +123,9 @@ export default function CheckIn() {
         <legend className="sr-only">Calorías de ayer</legend>
         <p className="font-semibold">¿Cómo fueron tus calorías de ayer?</p>
         <Selector opciones={OPCIONES_CALORIAS} valor={form.caloriasAyer} onChange={(v) => actualizar('caloriasAyer', v)} vertical />
+        {admiteAlimentos(form.caloriasAyer) && (
+          <AjusteCaloriasCheckIn tipo={form.caloriasAyer} items={form.alimentos} onChange={(lista) => actualizar('alimentos', lista)} />
+        )}
       </fieldset>
 
       <div className="rounded-2xl border border-borde bg-superficie p-4">

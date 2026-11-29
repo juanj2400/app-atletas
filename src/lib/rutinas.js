@@ -4,7 +4,7 @@
 // pantalla ni la base de datos, por eso es fácil comprobar que funcionan.
 // =====================================================================
 import { fechaLocalISO } from './fechas'
-import { textoEscalera } from './progresion'
+import { normalizarEscalera, textoEscalera } from './progresion'
 
 // "5-6", "5" o "—"
 export function textoReps(fila) {
@@ -24,12 +24,20 @@ export function textoDescanso(seg) {
 }
 
 // "4 × 5-6 reps · RPE 8 · descanso 2 min"
-// En fuerza simple (escalera) no hay un "series × reps" fijo: lo que se muestra es la escalera
-// ("Escalera 2 × 1 · 3 × 1 · 2 × 2"); la meta concreta del día va aparte.
-export function textoPrescripcion(fila) {
-  const base = fila.progresion_tipo === 'escalera' && fila.escalera
-    ? `Escalera ${textoEscalera(fila.escalera)}`
-    : `${fila.series} × ${textoReps(fila)} reps`
+// En fuerza simple (escalera) el atleta NO ve la secuencia completa: solo las series y reps de su
+// meta actual (`meta`, de calcularMeta). Sin meta se muestra el primer paso; el entrenador ve el
+// resumen de la escalera (textoEscalera) en sus pantallas.
+export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
+  let base
+  if (fila.progresion_tipo === 'escalera' && fila.escalera) {
+    if (resumen) base = `Fuerza simple ${textoEscalera(fila.escalera)}`
+    else {
+      const paso = meta ? { series: meta.series, reps: meta.reps } : normalizarEscalera(fila.escalera)[0]
+      base = paso ? `${paso.series} × ${paso.reps} reps` : `${fila.series} × ${textoReps(fila)} reps`
+    }
+  } else {
+    base = `${fila.series} × ${textoReps(fila)} reps`
+  }
   return [
     base,
     // Si el entrenador no pide RPE en este ejercicio, tampoco se muestra el objetivo.

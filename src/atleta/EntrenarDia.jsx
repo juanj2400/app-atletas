@@ -201,7 +201,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
             {seriesHoy.length} de {seriesObjetivo}{completado ? ' ✓' : cerrado ? ' · finalizado' : ''}
           </span>
         </div>
-        <p className="text-sm text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila)}</p>
+        <p className="text-sm text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
         {textoDeMeta && (
           <div className="mt-2 rounded-xl border border-borde bg-hundido p-3">
             <p className="text-xs text-suave">{descarga ? 'Meta de hoy · Descarga' : 'Meta de hoy'}</p>

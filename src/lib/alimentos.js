@@ -58,6 +58,8 @@ export function terminosBusqueda(texto) {
 export const FORM_ALIMENTO_VACIO = {
   nombre: '', categoria: 'proteina', estado: 'n/a',
   calorias: '', proteina: '', carbohidratos: '', grasas: '',
+  // Porción genérica (opcional, migración 28): "1 huevo mediano" = 50 g
+  porcionG: '', porcionNombre: '',
 }
 
 // De una fila de `foods` al formulario (números con coma decimal, como los escribiría el entrenador).
@@ -67,6 +69,8 @@ export function formDeAlimento(a) {
     nombre: a.nombre, categoria: a.categoria, estado: a.estado,
     calorias: texto(a.calorias), proteina: texto(a.proteina_g),
     carbohidratos: texto(a.carbohidratos_g), grasas: texto(a.grasas_g),
+    porcionG: a.porcion_g == null ? '' : texto(a.porcion_g),
+    porcionNombre: a.porcion_nombre ?? '',
   }
 }
 
@@ -104,11 +108,23 @@ export function validarAlimento(form) {
   const calorias = k.valor ?? Math.round(kcalDeMacros(p.valor, c.valor, g.valor) * 10) / 10
   if (calorias > 1000) return { error: 'Las calorías por 100 g no pueden pasar de 1.000.' }
 
+  // Porción genérica: las dos casillas juntas o ninguna (la base de datos lo exige con un CHECK).
+  const porcionNombre = (form.porcionNombre ?? '').trim()
+  const pg = leerNumero(form.porcionG ?? '', 'los gramos de la porción', 2000, false)
+  if (pg.error) return pg
+  if ((pg.valor === null) !== (porcionNombre === '')) {
+    return { error: 'La porción necesita su nombre y sus gramos (por ejemplo «1 huevo mediano» y 50), o déjala vacía.' }
+  }
+  if (pg.valor !== null && (pg.valor <= 0 || porcionNombre.length < 2 || porcionNombre.length > 40)) {
+    return { error: 'La porción necesita gramos mayores que 0 y un nombre de 2 a 40 letras.' }
+  }
+
   return {
     error: '',
     datos: {
       nombre, categoria: form.categoria, estado: form.estado,
       calorias, proteina_g: p.valor, carbohidratos_g: c.valor, grasas_g: g.valor,
+      porcion_g: pg.valor, porcion_nombre: pg.valor === null ? null : porcionNombre,
     },
   }
 }

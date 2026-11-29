@@ -84,7 +84,7 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold">{fila.exercises.nombre}</p>
-          <p className="text-sm text-suave">{textoPrescripcion(fila)}</p>
+          <p className="text-sm text-suave">{textoPrescripcion(fila, meta, { resumen: true })}</p>
         </div>
         <span className="whitespace-nowrap rounded-full border border-borde px-2 py-1 text-xs">
           {NOMBRE_SISTEMA[tipoActual]}

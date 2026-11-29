@@ -30,6 +30,9 @@ import HistorialEntrenamiento from './HistorialEntrenamiento'
 import HistorialRutina from './HistorialRutina'
 import CargasAtleta from './CargasAtleta'
 import FechaNacimientoAtleta from './FechaNacimientoAtleta'
+import PerfilFisicoAtleta from './PerfilFisicoAtleta'
+import LesionesAtleta from './LesionesAtleta'
+import CaloriasSemana from '../components/CaloriasSemana'
 import RecordsAtleta from '../components/RecordsAtleta'
 import PanelAtleta from './PanelAtleta'
 import { formatearFecha } from '../lib/fechas'
@@ -58,6 +61,7 @@ const INDICE = {
   cuerpo: [
     { id: 'seccion-plan', texto: 'Plan nutricional' },
     { id: 'seccion-comidas', texto: 'Comidas' },
+    { id: 'seccion-calorias', texto: 'Calorías' },
     { id: 'seccion-mediciones', texto: 'Mediciones' },
   ],
 }
@@ -100,10 +104,10 @@ export default function DetalleAtleta() {
       setError('')
       // Promise.all lanza las dos consultas A LA VEZ y espera a que terminen ambas.
       const [resAtleta, resCheckIns] = await Promise.all([
-        supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', id).maybeSingle(),
+        supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento, estatura_cm').eq('id', id).maybeSingle(),
         supabase
           .from('daily_check_ins')
-          .select('fecha, calorias_ayer_cumplidas, cumplimiento_calorias, horas_sueno, peso_corporal_kg, estado_animo, se_siente_recuperado')
+          .select('fecha, calorias_ayer_cumplidas, cumplimiento_calorias, calorias_ajuste, alimentos_ajuste, horas_sueno, peso_corporal_kg, estado_animo, se_siente_recuperado')
           .eq('user_id', id)
           .order('fecha', { ascending: false }) // los más recientes primero
           .limit(14),                            // solo las últimas 2 semanas
@@ -163,6 +167,12 @@ export default function DetalleAtleta() {
                 valor={atleta.fecha_nacimiento}
                 onGuardado={(fecha) => setAtleta((anterior) => ({ ...anterior, fecha_nacimiento: fecha }))}
               />
+              <PerfilFisicoAtleta
+                atletaId={atleta.id}
+                fechaNacimiento={atleta.fecha_nacimiento}
+                estaturaCm={atleta.estatura_cm}
+                onGuardado={(cm) => setAtleta((anterior) => ({ ...anterior, estatura_cm: cm }))}
+              />
             </div>
 
             {/* Selector de pestaña (botones tipo "segmentos") */}
@@ -186,6 +196,8 @@ export default function DetalleAtleta() {
               <>
                 <PanelAtleta atletaId={atleta.id} checkIns={checkIns} onIr={irA} />
 
+                <div id="seccion-lesiones" className="scroll-mt-20"><LesionesAtleta atletaId={atleta.id} /></div>
+
                 <section id="seccion-checkins" className="scroll-mt-20">
                   <h3 className="mb-2 text-lg font-bold">Check-ins recientes</h3>
                   {checkIns.length === 0 ? (
@@ -207,6 +219,13 @@ export default function DetalleAtleta() {
                             <dt className="text-suave">Calorías de ayer</dt>
                             <dd>{textoCumplimientoCalorias(c.cumplimiento_calorias, c.calorias_ayer_cumplidas)}</dd>
                           </dl>
+                          {Array.isArray(c.alimentos_ajuste) && c.alimentos_ajuste.length > 0 && (
+                            <p className="mt-2 text-xs text-suave">
+                              {c.cumplimiento_calorias === 'mas' ? 'Comió de más' : 'Dejó de comer'} (≈ {Number(c.calorias_ajuste).toLocaleString('es-CO', { maximumFractionDigits: 1 })} kcal):{' '}
+                              {c.alimentos_ajuste.map((a) => `${a.nombre} ${Number(a.gramos).toLocaleString('es-CO', { maximumFractionDigits: 1 })} g`).join(' · ')}
+                            </p>
+                          )}
+
                         </li>
                       ))}
                     </ul>
@@ -245,6 +264,9 @@ export default function DetalleAtleta() {
                   <PlanComidas atletaId={atleta.id} versionPlan={versionPlan} onCambiosSinGuardar={marcarComidasSinGuardar} />
                 </div>
                 {/* Componente autónomo: solo necesita saber de qué atleta es. */}
+                <div id="seccion-calorias" className="scroll-mt-20">
+                  <CaloriasSemana atletaId={atleta.id} />
+                </div>
                 <div id="seccion-mediciones" className="scroll-mt-20">
                   <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />
                 </div>

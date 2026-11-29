@@ -67,3 +67,9 @@ export function inicioDeFechaISO(iso) {
   const [anio, mes, dia] = iso.split('-').map(Number)
   return new Date(anio, mes - 1, dia).toISOString()
 }
+
+// Suma (o resta) días a una fecha "YYYY-MM-DD" y devuelve otra "YYYY-MM-DD" (hora local, sin desfase UTC).
+export function sumarDiasISO(iso, dias) {
+  const [anio, mes, dia] = iso.split('-').map(Number)
+  return fechaLocalISO(new Date(anio, mes - 1, dia + dias))
+}

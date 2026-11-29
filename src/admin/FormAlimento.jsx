@@ -106,6 +106,22 @@ export default function FormAlimento({ alimento, onCancelar, onGuardado }) {
         ))}
       </div>
 
+      <p className="text-sm font-semibold">Porción genérica <span className="font-normal text-suave">· opcional</span></p>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label htmlFor={`${pre}-porcionNombre`} className="text-xs text-suave">Nombre de la porción</label>
+          <input id={`${pre}-porcionNombre`} value={form.porcionNombre} maxLength={40}
+            onChange={(e) => cambiar('porcionNombre', e.target.value)}
+            placeholder="Ej: 1 huevo mediano" className={CAMPO} />
+        </div>
+        <div>
+          <label htmlFor={`${pre}-porcionG`} className="text-xs text-suave">Gramos de la porción</label>
+          <input id={`${pre}-porcionG`} inputMode="decimal" value={form.porcionG}
+            onChange={(e) => cambiar('porcionG', e.target.value)} placeholder="Ej: 50" className={CAMPO} />
+        </div>
+      </div>
+      <p className="text-xs text-suave">Lo que suele pesar una unidad o porción. El atleta la usa en su check-in para anotar «2 huevos» sin pesarlos.</p>
+
       {dominante && (
         <p className="text-sm text-suave">
           Macro dominante: <span className="font-semibold text-texto">{TEXTO_MACRO[dominante]}</span>

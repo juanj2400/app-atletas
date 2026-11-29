@@ -111,7 +111,7 @@ function PeriodoCard({ version, anterior }) {
                               </span>
                             )}
                           </p>
-                          <p className="text-suave">{textoPrescripcion(e)}</p>
+                          <p className="text-suave">{textoPrescripcion(e, null, { resumen: true })}</p>
                           {actividad && (
                             <p>{hecho ? textoActividad(hecho) : 'El atleta no registró series de este ejercicio.'}</p>
                           )}

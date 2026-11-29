@@ -14,11 +14,12 @@ import { MarcoAdmin } from '../components/MarcoApp'
 import SelectorEjercicio from './SelectorEjercicio'
 import VolumenMuscular from './VolumenMuscular'
 import { aNumero } from '../lib/numeros'
+import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
 import { textoEstadoRutina } from '../lib/opciones'
 import {
-  SISTEMAS_PROGRESION, SALTOS_PESO, SERIES_ESQUEMA, REPS_ESQUEMA,
-  alternarEsquema, tieneEsquema, normalizarEscalera, formatearKg,
+  SISTEMAS_PROGRESION, SALTOS_PESO, OPCIONES_SERIES, OPCIONES_REPS, RANGO_ESCALERA_INICIAL,
+  escaleraDeRango, rangoDeEscalera, normalizarEscalera, formatearKg,
 } from '../lib/progresion'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { DESCANSOS_RAPIDOS, textoDescanso } from '../lib/rutinas'
@@ -28,6 +29,53 @@ const porOrden = (a, b) => a.orden - b.orden
 // Botón de selección (esquema o salto de peso). aria-pressed avisa a los lectores de pantalla si está marcado.
 const claseToggle = (activo) =>
   `min-h-11 rounded-xl border text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+
+// Fuerza simple: el entrenador elige el rango de series y de repeticiones y la secuencia se arma sola.
+// Cada paso es una "semana" (una sesión del ejercicio): primero sube una serie, luego una repetición y,
+// al terminar el último paso, el peso. El atleta solo verá las series y reps de SU paso actual.
+function FuerzaSimple({ f, idBase, cambiar }) {
+  const mini = 'text-xs text-suave'
+  const rango = f.rango
+  const resultado = f.rangoTocado ? escaleraDeRango(rango) : { escalera: normalizarEscalera(f.escalera).map((p) => [p.series, p.reps]) }
+  const pasos = resultado.escalera ?? []
+  const cambiarRango = (campo, valor) => {
+    cambiar('rango', { ...rango, [campo]: Number(valor) })
+    cambiar('rangoTocado', true)
+  }
+  const selector = (campo, etiqueta, opciones) => (
+    <div>
+      <label className={mini} htmlFor={`fs-${campo}-${idBase}`}>{etiqueta}</label>
+      <select id={`fs-${campo}-${idBase}`} value={rango[campo]} onChange={(e) => cambiarRango(campo, e.target.value)} className={CAMPO}>
+        {opciones.map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </div>
+  )
+  const texto = ([s, r]) => `${s}×${r}`
+  return (
+    <>
+      <p className="text-xs text-suave">
+        Elige cuántas series y repeticiones mínimas y máximas. La secuencia se arma sola: cada semana sube una serie, luego
+        una repetición y, al terminar, el peso. El atleta solo ve las series y repeticiones de su semana.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {selector('seriesMin', 'Series mínimas', OPCIONES_SERIES)}
+        {selector('seriesMax', 'Series máximas', OPCIONES_SERIES)}
+        {selector('repsMin', 'Reps mínimas', OPCIONES_REPS)}
+        {selector('repsMax', 'Reps máximas', OPCIONES_REPS)}
+      </div>
+      {resultado.error ? (
+        <p role="alert" className="text-sm text-alerta">{resultado.error}</p>
+      ) : (
+        <p className="text-sm">
+          <span className="font-semibold">{pasos.length} semanas</span> con el mismo peso
+          <span className="text-suave">
+            {' '}({pasos.length <= 5 ? pasos.map(texto).join(' → ') : `${pasos.slice(0, 3).map(texto).join(' → ')} … ${texto(pasos.at(-1))}`}), y luego sube el peso.
+          </span>
+        </p>
+      )}
+    </>
+  )
+}
 
 // Si una política RLS impide un cambio, Supabase NO da error: afecta 0 filas.
 // Por eso pedimos .select('id') en cada operación y comprobamos que volvió algo.
@@ -49,6 +97,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
     // Progresión automática (migración 11). escalera = lista de parejas [[series, reps], ...].
     progresion: fila.progresion_tipo ?? 'ninguna',
     escalera: Array.isArray(fila.escalera) ? fila.escalera : [],
+    // Rango con el que se arma la escalera (fuerza simple). Hasta que el entrenador lo cambia se conserva la escalera guardada.
+    rango: rangoDeEscalera(fila.escalera) ?? RANGO_ESCALERA_INICIAL,
+    rangoTocado: false,
     salto: Number(fila.incremento_kg) || 2.5,
     pesoInicial: String(fila.peso_inicial_kg ?? ''),
   })
@@ -87,8 +138,15 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
     if (f.progresion === 'doble' && (repsMin === null || repsMax === null || repsMax <= repsMin)) {
       return setError('Para progresar por rango escribe reps mínimas y máximas, con el máximo mayor que el mínimo.')
     }
-    if (f.progresion === 'escalera' && normalizarEscalera(f.escalera).length < 2) {
-      return setError('Marca al menos 2 pasos para la fuerza simple.')
+    // Fuerza simple: la escalera sale del rango elegido (o se conserva la guardada si no se tocó).
+    let escalera = f.escalera
+    if (f.progresion === 'escalera') {
+      if (f.rangoTocado) {
+        const r = escaleraDeRango(f.rango)
+        if (r.error) return setError(r.error)
+        escalera = r.escalera
+      }
+      if (normalizarEscalera(escalera).length < 2) return setError('La fuerza simple necesita al menos 2 pasos: elige el rango de series y repeticiones.')
     }
     if (pesoInicial !== null && (pesoInicial < 0 || pesoInicial > 1000)) {
       return setError('El peso inicial debe estar entre 0 y 1.000 kg.')
@@ -108,7 +166,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
     const { error: errorProg } = await supabase.rpc('set_progresion', {
       p_routine_exercise_id: fila.id,
       p_tipo: f.progresion,
-      p_escalera: f.progresion === 'escalera' ? f.escalera : null,
+      p_escalera: f.progresion === 'escalera' ? escalera : null,
       p_incremento_kg: f.salto,
       p_peso_inicial_kg: f.progresion === 'ninguna' ? null : pesoInicial,
     })
@@ -148,6 +206,26 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
           <p className="mt-1 text-xs text-suave">Pulsa Guardar para aplicar el cambio de bloque.</p>
         </div>
       )}
+
+      <div className="mt-3">
+        <label className={mini} htmlFor={`rr-${fila.id}`}>Rango de repeticiones de referencia</label>
+        <select
+          id={`rr-${fila.id}`}
+          value={claveRangoDe(aNumero(f.repsMin), aNumero(f.repsMax))}
+          onChange={(e) => {
+            const r = rangoDeClave(e.target.value)
+            if (r) { cambiar('repsMin', String(r.min)); cambiar('repsMax', String(r.max)) }
+          }}
+          className={CAMPO}
+        >
+          <option value="">Personalizado (escribe abajo)</option>
+          {GRUPOS_RANGOS_REPS.map((g) => (
+            <optgroup key={g.grupo} label={g.grupo}>
+              {g.rangos.map((r) => <option key={claveRango(r.min, r.max)} value={claveRango(r.min, r.max)}>{etiquetaRango(r)}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         <div>
@@ -208,7 +286,17 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
       {/* Progresión automática: la meta de cada sesión se calcula con lo que el atleta anota. */}
       <div className="mt-3 flex flex-col gap-2 rounded-xl border border-borde p-3">
         <label className={mini} htmlFor={`pg-${fila.id}`}>Progresión de este ejercicio</label>
-        <select id={`pg-${fila.id}`} value={f.progresion} onChange={(e) => cambiar('progresion', e.target.value)} className={CAMPO}>
+        <select
+          id={`pg-${fila.id}`}
+          value={f.progresion}
+          onChange={(e) => {
+            const nuevo = e.target.value
+            cambiar('progresion', nuevo)
+            // Al elegir fuerza simple sin escalera guardada se parte del rango inicial.
+            if (nuevo === 'escalera' && normalizarEscalera(f.escalera).length === 0) cambiar('rangoTocado', true)
+          }}
+          className={CAMPO}
+        >
           {SISTEMAS_PROGRESION.map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
         </select>
 
@@ -221,37 +309,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
         )}
 
         {f.progresion === 'escalera' && (
-          <>
-            <p className="text-xs text-suave">
-              Marca los pasos (series × repeticiones) que se usarán, mínimo 2. Se recorren de menor a mayor: primero suben las
-              series y luego las repeticiones; al terminar el último se sugiere subir el peso. Aquí la meta la
-              marca la escalera (el campo Series de arriba solo cuenta para el volumen semanal).
-            </p>
-            <div className="grid grid-cols-[auto_repeat(5,minmax(0,1fr))] items-center gap-1">
-              <span className="text-xs text-suave">Reps ↓ / Series →</span>
-              {SERIES_ESQUEMA.map((s) => <span key={s} className="text-center text-xs text-suave">{s}</span>)}
-              {REPS_ESQUEMA.map((r) => (
-                <div key={r} className="contents">
-                  <span className="pr-1 text-xs text-suave">{r} {r === 1 ? 'rep' : 'reps'}</span>
-                  {SERIES_ESQUEMA.map((s) => {
-                    const activo = tieneEsquema(f.escalera, s, r)
-                    return (
-                      <button
-                        key={s}
-                        type="button"
-                        aria-pressed={activo}
-                        aria-label={`${s} series de ${r} ${r === 1 ? 'repetición' : 'repeticiones'}`}
-                        onClick={() => cambiar('escalera', alternarEsquema(f.escalera, s, r))}
-                        className={claseToggle(activo)}
-                      >
-                        {s}×{r}
-                      </button>
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
-          </>
+          <FuerzaSimple f={f} idBase={fila.id} cambiar={cambiar} />
         )}
 
         {f.progresion !== 'ninguna' && (

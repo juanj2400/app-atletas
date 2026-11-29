@@ -20,6 +20,7 @@ import { TARJETA } from '../lib/estilos'
 import PlanNutricionalCard from '../components/PlanNutricionalCard'
 import ListaComidas from '../components/ListaComidas'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
+import CaloriasSemana from '../components/CaloriasSemana'
 
 export default function Nutricion() {
   const { perfil } = useAuth()
@@ -152,6 +153,9 @@ export default function Nutricion() {
         </div>
       )}
       </div>
+
+      {/* Calorías por día, total y déficit/superávit semanal (con lo que anotó en sus check-ins) */}
+      <CaloriasSemana atletaId={perfil.id} conCopia />
     </div>
   )
 }

@@ -12,7 +12,7 @@ import { terminosBusqueda } from './alimentos'
 
 // Columnas mínimas para mostrar, elegir y calcular un alimento.
 export const COLUMNAS_ALIMENTO =
-  'id, nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g, macro_dominante, activo'
+  'id, nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g, macro_dominante, activo, porcion_g, porcion_nombre'
 
 // Busca alimentos.
 //   texto        palabras a buscar en el nombre (todas deben aparecer); '' = sin filtro de nombre

@@ -27,10 +27,12 @@ export const SISTEMAS_PROGRESION = [
 ]
 export const SALTOS_PESO = [2.5, 5]
 
-// Casillas que ofrece el editor para armar la escalera.
+// Opciones de los selectores del editor para armar la escalera (fuerza simple).
 // (La base de datos admite más: series 1–20, repeticiones 1–100 y hasta 40 pasos.)
-export const SERIES_ESQUEMA = [2, 3, 4, 5, 6]
-export const REPS_ESQUEMA = [1, 2, 3, 4, 5]
+export const OPCIONES_SERIES = [1, 2, 3, 4, 5, 6, 7, 8]
+export const OPCIONES_REPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
+export const MAX_PASOS_ESCALERA = 40
+export const RANGO_ESCALERA_INICIAL = { seriesMin: 2, seriesMax: 4, repsMin: 1, repsMax: 3 }
 
 // "82.5" -> "82,5" (en español se escribe con coma)
 export function formatearKg(n) {
@@ -65,21 +67,52 @@ export function escaleraAPares(lista) {
   return [...lista].sort((a, b) => a.reps - b.reps || a.series - b.series).map((e) => [e.series, e.reps])
 }
 
-export function tieneEsquema(escalera, series, reps) {
-  return normalizarEscalera(escalera).some((e) => e.series === series && e.reps === reps)
+// Rango (series mín–máx y reps mín–máx) -> la escalera completa en parejas [[series, reps], ...].
+// Se recorre así: con las repeticiones mínimas suben las series de la mínima a la máxima; luego sube
+// UNA repetición y las series vuelven a la mínima... Al terminar el último paso se sube el peso.
+// Devuelve { escalera } o { error } (texto en español).
+export function escaleraDeRango({ seriesMin, seriesMax, repsMin, repsMax }) {
+  const n = [seriesMin, seriesMax, repsMin, repsMax]
+  if (n.some((v) => !Number.isInteger(v) || v < 1)) return { error: 'Elige series y repeticiones mínimas y máximas.' }
+  if (seriesMax < seriesMin) return { error: 'Las series máximas no pueden ser menores que las mínimas.' }
+  if (repsMax < repsMin) return { error: 'Las reps máximas no pueden ser menores que las mínimas.' }
+  const pasos = (seriesMax - seriesMin + 1) * (repsMax - repsMin + 1)
+  if (pasos < 2) return { error: 'La secuencia necesita al menos 2 pasos: amplía el rango de series o de repeticiones.' }
+  if (pasos > MAX_PASOS_ESCALERA) return { error: `La secuencia tiene ${pasos} pasos y el máximo es ${MAX_PASOS_ESCALERA}: reduce el rango.` }
+  const lista = []
+  for (let r = repsMin; r <= repsMax; r++) for (let s = seriesMin; s <= seriesMax; s++) lista.push({ series: s, reps: r })
+  return { escalera: escaleraAPares(lista) }
 }
 
-// Marca o desmarca un paso y devuelve la escalera nueva (lista de parejas ordenada).
-export function alternarEsquema(escalera, series, reps) {
-  const lista = normalizarEscalera(escalera)
-  const hay = lista.some((e) => e.series === series && e.reps === reps)
-  const nueva = hay ? lista.filter((e) => !(e.series === series && e.reps === reps)) : [...lista, { series, reps }]
-  return escaleraAPares(nueva)
+// La escalera guardada -> su rango { seriesMin, seriesMax, repsMin, repsMax }, o null si está vacía.
+export function rangoDeEscalera(escalera) {
+  const pasos = normalizarEscalera(escalera)
+  if (pasos.length === 0) return null
+  const series = pasos.map((p) => p.series)
+  const reps = pasos.map((p) => p.reps)
+  return { seriesMin: Math.min(...series), seriesMax: Math.max(...series), repsMin: Math.min(...reps), repsMax: Math.max(...reps) }
 }
 
-// "2 × 1 · 3 × 1 · 2 × 2"
+// ¿La escalera guardada es exactamente la que arma un rango (todos los pasos, sin huecos)?
+// Las escaleras antiguas (casillas sueltas) pueden tener huecos.
+export function esEscaleraDeRango(escalera) {
+  const rango = rangoDeEscalera(escalera)
+  if (!rango) return false
+  const { escalera: completa } = escaleraDeRango(rango)
+  return Boolean(completa) && completa.length === normalizarEscalera(escalera).length
+}
+
+// "2–4 series × 1–3 reps · 9 pasos" (escalera de rango) o "2 × 1 · 3 × 1" (antigua, con huecos).
+// Es el RESUMEN que ve el entrenador. El atleta ve solo la meta del día (ver calcularMeta).
 export function textoEscalera(escalera) {
-  return normalizarEscalera(escalera).map((e) => `${e.series} × ${e.reps}`).join(' · ')
+  const pasos = normalizarEscalera(escalera)
+  if (pasos.length === 0) return ''
+  if (esEscaleraDeRango(escalera)) {
+    const r = rangoDeEscalera(escalera)
+    const rango = (a, b) => (a === b ? `${a}` : `${a}–${b}`)
+    return `${rango(r.seriesMin, r.seriesMax)} series × ${rango(r.repsMin, r.repsMax)} reps · ${pasos.length} pasos`
+  }
+  return pasos.map((e) => `${e.series} × ${e.reps}`).join(' · ')
 }
 
 // ---------------------------------------------------------------------
@@ -128,10 +161,11 @@ export function calcularMeta(fila, seriesUltimaVez) {
   const pasos = normalizarEscalera(fila.escalera)
   if (pasos.length === 0) return null
   const primero = pasos[0]
-  const base = { sistema, salto }
+  // paso / totalPasos: en qué punto de la secuencia está el atleta ("paso 3 de 9")
+  const base = { sistema, salto, totalPasos: pasos.length }
 
   if (alPeso.length === 0) {
-    return { ...base, series: primero.series, reps: primero.reps, peso_kg: pesoInicial, motivo: 'inicio' }
+    return { ...base, series: primero.series, reps: primero.reps, peso_kg: pesoInicial, motivo: 'inicio', paso: 1 }
   }
 
   // Un paso está "cumplido" si hubo al menos N series con M repeticiones o más.
@@ -140,12 +174,12 @@ export function calcularMeta(fila, seriesUltimaVez) {
   pasos.forEach((e, i) => { if (cumplido(e)) logrado = i })
 
   if (logrado === -1) {
-    return { ...base, series: primero.series, reps: primero.reps, peso_kg: pesoTrabajo, motivo: 'reintentar' }
+    return { ...base, series: primero.series, reps: primero.reps, peso_kg: pesoTrabajo, motivo: 'reintentar', paso: 1 }
   }
   if (logrado === pasos.length - 1) {
     return {
       ...base, series: primero.series, reps: primero.reps, peso_kg: subido,
-      motivo: 'subir_peso', pesoAnterior: pesoTrabajo,
+      motivo: 'subir_peso', pesoAnterior: pesoTrabajo, paso: 1,
     }
   }
   const actual = pasos[logrado]
@@ -153,6 +187,7 @@ export function calcularMeta(fila, seriesUltimaVez) {
   return {
     ...base, series: siguiente.series, reps: siguiente.reps, peso_kg: pesoTrabajo,
     motivo: siguiente.reps === actual.reps ? 'subir_series' : 'subir_reps',
+    paso: logrado + 2,
   }
 }
 
@@ -184,6 +219,10 @@ export function textoMeta(meta) {
       break
     default:
       nota = 'La última vez no completaste el primer paso: repítelo.'
+  }
+  // Fuerza simple: dónde va dentro de la secuencia (solo esta semana, no toda la escalera)
+  if (meta.sistema === 'escalera' && meta.paso && meta.totalPasos) {
+    nota = `Paso ${meta.paso} de ${meta.totalPasos} de tu secuencia. ${nota}`
   }
   return { titulo, nota }
 }

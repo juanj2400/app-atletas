@@ -6,11 +6,10 @@
 // referencia, la app calcula los kilos: porcentaje × RM, redondeado a 0,5 kg (como la descarga).
 // Son funciones "puras": no tocan la pantalla ni la base de datos.
 //
-// El porcentaje solo cuenta en el bloque de halterofilia (la base de datos lo exige con un CHECK);
-// aquí también se ignora si la fila no es de ese bloque, por si llegara un dato suelto.
+// El porcentaje solo existe en el bloque de halterofilia o en ejercicios de tipo «halterofilia»
+// (la base de datos lo exige: CHECK de la migración 29 y trigger de la 30).
 // =====================================================================
 import { aNumero } from './numeros'
-import { bloqueDe } from './bloques'
 import { formatearKg } from './progresion'
 
 // Topes de la columna (sincronizados con la migración 29). Frenan errores de digitación.
@@ -61,9 +60,10 @@ export function leerPorcentajeRm(textoPorcentaje, textoRm) {
   return { porcentaje, rm }
 }
 
-// Porcentaje que aplica a una fila de rutina (null si no es de halterofilia o no tiene).
-export const porcentajeDe = (fila) =>
-  bloqueDe(fila) === 'halterofilia' && fila.porcentaje_rm != null ? Number(fila.porcentaje_rm) : null
+// Porcentaje de una fila de rutina (null si no tiene). No se mira el bloque ni el tipo: la base de datos
+// (migraciones 29 y 30) solo deja guardar el % en bloque o ejercicios de halterofilia, y las pantallas
+// que no cargan el tipo del ejercicio (historial, descarga) también lo muestran bien.
+export const porcentajeDe = (fila) => (fila.porcentaje_rm != null ? Number(fila.porcentaje_rm) : null)
 
 // Kilos calculados de la fila (porcentaje × RM de referencia) o null.
 export function kgPorcentajeDe(fila) {

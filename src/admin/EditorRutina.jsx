@@ -115,7 +115,8 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = fa
   const cambiar = (campo, valor) => { setF((a) => ({ ...a, [campo]: valor })); setError('') }
 
   // Modo del ejercicio según lo que hay en pantalla (cambia al instante al elegir bloque o progresión).
-  const esHalter = hibrido && f.bloque === 'halterofilia'
+  // Halterofilia = bloque de halterofilia (rutina híbrida) O ejercicio de tipo «halterofilia» (también en rutinas normales).
+  const esHalter = (hibrido && f.bloque === 'halterofilia') || fila.exercises?.tipo_ejercicio === 'halterofilia'
   const esEscalera = f.progresion === 'escalera'
   // Halterofilia: repeticiones FIJAS (mín. = máx.). Si la fila trae un rango antiguo, se avisa y no se pisa.
   const textoRepsFijas = f.repsMin === f.repsMax ? f.repsMin : ''
@@ -627,7 +628,7 @@ function ModoHibrido({ rutina, aplicar }) {
   function cambiar(valor) {
     if (valor === hibrido) return
     if (!valor && enHalterofilia > 0 &&
-        !window.confirm(`Los ${enHalterofilia} ejercicios de halterofilia pasarán al bloque de musculación y perderán su porcentaje del RM y su RM de referencia. ¿Continuar?`)) return
+        !window.confirm(`Los ${enHalterofilia} ejercicios de halterofilia pasarán al bloque de musculación. Los que no sean de tipo halterofilia en la biblioteca perderán su porcentaje del RM y su RM de referencia. ¿Continuar?`)) return
     aplicar(
       supabase.from('routines').update({ modo_hibrido: valor }).eq('id', rutina.id).select('id'),
       valor ? 'Modo híbrido activado: ahora puedes armar el bloque de halterofilia en cada día.' : 'Modo híbrido desactivado.'

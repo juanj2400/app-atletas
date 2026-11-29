@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Paso 45 — % del RM y reps fijas también en rutinas normales
+- **db:** `migracion_30_porcentaje_tipo_halterofilia.sql` — reemplaza el CHECK de la 29 por el trigger `validar_porcentaje_rm`: el % del RM se admite en el bloque de halterofilia **o** en ejercicios con `tipo_ejercicio = 'halterofilia'`. `reiniciar_bloques_sin_hibrido` conserva % y RM en los ejercicios de tipo halterofilia al desactivar el híbrido. Sin borrado de datos. **Aplicar después de la 29 y antes del código.**
+- **feat:** el editor muestra el trabajo de halterofilia (reps fijas, series, % del RM, RM) en cualquier ejercicio de tipo halterofilia, aunque la rutina no sea híbrida. `porcentajeDe` ya no depende del bloque.
+
 ## 2026-11-29 · Paso 44 — Halterofilia con repeticiones fijas y % del RM, fuerza simple sin «Series», datos del perfil en «Definir plan»
 - **db:** `migracion_29_halterofilia_porcentajes.sql` — `routine_exercises.porcentaje_rm` y `rm_referencia_kg`, con CHECK (solo bloque halterofilia; RM solo con porcentaje). Actualiza `reiniciar_bloques_sin_hibrido` (limpia ambos al desactivar el híbrido), `duplicate_routine` (copia el % pero no el RM, que es del atleta) y `foto_rutina` (historial). Sin sentencias destructivas. **Aplicar SQL primero.**
 - **feat (halterofilia):** el editor muestra, en el bloque de halterofilia, repeticiones **fijas** (1–6 o cualquier cantidad), series/rondas, % del RM y RM de referencia con resumen en vivo (`lib/porcentajeRm.js`, puro). El atleta ve «al 75 % del RM (90 kg)» y el peso se precarga con esos kilos; el historial de periodos y la descarga lo contemplan. La progresión automática queda plegada en halterofilia y no se combina con el %.

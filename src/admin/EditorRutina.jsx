@@ -6,12 +6,13 @@
 // en Supabase y después RECARGA la rutina completa. Es simple y siempre muestra
 // lo que de verdad quedó guardado en la base de datos.
 // =====================================================================
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
 import SelectorEjercicio from './SelectorEjercicio'
+import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
@@ -22,7 +23,8 @@ import {
   escaleraDeRango, rangoDeEscalera, normalizarEscalera, formatearKg,
 } from '../lib/progresion'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
-import { DESCANSOS_RAPIDOS, textoDescanso } from '../lib/rutinas'
+import { DESCANSOS_RAPIDOS, textoDescanso, textoPrescripcion } from '../lib/rutinas'
+import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombreConNumero, sugerirTituloDia } from '../lib/nombresDia'
 
 const porOrden = (a, b) => a.orden - b.orden
 
@@ -84,7 +86,7 @@ const fallo = (res) => res.error || !res.data || res.data.length === 0
 // ---------------------------------------------------------------------
 // Una fila de ejercicio dentro de un día
 // ---------------------------------------------------------------------
-function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
+function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, abiertoInicial = false }) {
   const [f, setF] = useState({
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
@@ -188,9 +190,17 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
   const mini = 'text-xs text-suave'
   return (
     <li className="rounded-xl border border-borde bg-hundido p-3">
-      <p className="font-semibold">{fila.exercises.nombre}</p>
-      <p className="text-sm text-suave">{fila.exercises.grupo_muscular || 'Sin grupo'}</p>
-      {aviso && <p className="text-sm text-alerta">Atención: {aviso}</p>}
+      {/* Compacto por defecto: nombre + resumen de lo guardado. Al abrir se edita todo. */}
+      <Plegable
+        titulo={fila.exercises.nombre}
+        resumen={[
+          fila.exercises.grupo_muscular || 'Sin grupo',
+          hibrido && (bloqueDe(fila) === 'halterofilia' ? 'Halterofilia' : 'Musculación'),
+          textoPrescripcion(fila, null, { resumen: true }),
+        ].filter(Boolean).join(' · ')}
+        aviso={aviso ? `Atención: ${aviso}` : null}
+        abiertoInicial={abiertoInicial}
+      >
 
       {/* Rutina híbrida: en qué bloque de la sesión va este ejercicio */}
       {hibrido && (
@@ -342,6 +352,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
         <button type="button" onClick={guardar} className={BOTON}>Guardar</button>
         <button type="button" onClick={quitar} className={`${BOTON_SEC} text-alerta`}>Quitar</button>
       </div>
+      </Plegable>
     </li>
   )
 }
@@ -349,13 +360,65 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido }) {
 // ---------------------------------------------------------------------
 // Un día de la rutina con sus ejercicios
 // ---------------------------------------------------------------------
-function DiaRutina({ dia, listaNegra, aplicar, hibrido }) {
+// Desplegable de nombres preestablecidos: al elegir uno, `alElegir` recibe el texto (sin "Día N").
+function SelectorNombreDia({ id, alElegir }) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-xs text-suave">Nombre predefinido (opcional)</label>
+      {/* value fijo en "": después de elegir, el desplegable vuelve a «Elige...» y el campo de abajo queda editable */}
+      <select id={id} value="" onChange={(e) => { if (e.target.value) alElegir(e.target.value) }} className={CAMPO}>
+        <option value="">Elige un nombre...</option>
+        {NOMBRES_DIA_PREDEFINIDOS.map((g) => (
+          <optgroup key={g.grupo} label={g.grupo}>
+            {g.nombres.map((n) => <option key={n} value={n}>{n}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+// "Día 5 · algo" o "Día 5" -> 5 (para conservar el número que el entrenador ya tenía)
+const numeroDeNombre = (nombre) => {
+  const m = /^\s*d[ií]a\s*(\d+)/i.exec(nombre ?? '')
+  return m ? Number(m[1]) : null
+}
+
+// ---------------------------------------------------------------------
+// Un día de la rutina con sus ejercicios (compacto por defecto)
+// ---------------------------------------------------------------------
+function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido }) {
   const [nombre, setNombre] = useState(dia.nombre)
   const [notas, setNotas] = useState(dia.notas ?? '')
   // Bloque en el que se está eligiendo un ejercicio nuevo ('musculacion' o 'halterofilia'); null = cerrado
   const [eligiendo, setEligiendo] = useState(null)
 
   const siguienteOrden = dia.routine_exercises.reduce((max, e) => Math.max(max, e.orden), 0) + 1
+
+  // Título sugerido según los ejercicios del día (halterofilia / fuerza / hipertrofia).
+  const textoSugerido = sugerirTituloDia(dia.routine_exercises, { hibrido })
+  const respaldo = sugerirTituloDia([], { objetivo }) // sin ejercicios: el objetivo de la rutina (solo como botón)
+  const conNumero = (texto, actual = nombre) => nombreConNumero(numeroDeNombre(actual) ?? numero, texto)
+
+  // Modo automático: el nombre sigue a la sugerencia mientras sea genérico ("Día 2") o ya sea la
+  // sugerencia. En cuanto el entrenador escribe o elige un nombre predefinido, se apaga y no se toca más.
+  // Nada se guarda hasta pulsar «Guardar día».
+  const [automatico, setAutomatico] = useState(
+    () => esNombreGenerico(dia.nombre) || (Boolean(textoSugerido) && dia.nombre === conNumero(textoSugerido, dia.nombre)),
+  )
+  useEffect(() => {
+    if (!automatico || !textoSugerido) return
+    setNombre((actual) => nombreConNumero(numeroDeNombre(actual) ?? numero, textoSugerido))
+  }, [automatico, textoSugerido, numero])
+  const escribirNombre = (valor) => { setNombre(valor); setAutomatico(false) }
+
+  // Los ejercicios que aparecen DESPUÉS de montar el día (recién agregados) nacen abiertos para ajustar
+  // series y reps; los que ya existían nacen plegados.
+  const conocidos = useRef(new Set(dia.routine_exercises.map((e) => e.id)))
+  useEffect(() => { dia.routine_exercises.forEach((e) => conocidos.current.add(e.id)) }, [dia.routine_exercises])
+
+  const sinGuardar = nombre.trim() !== dia.nombre || (notas.trim() || null) !== (dia.notas ?? null)
+  const propuesta = textoSugerido ? conNumero(textoSugerido) : (respaldo ? conNumero(respaldo) : '')
 
   function guardarDia() {
     if (!nombre.trim()) return
@@ -380,50 +443,78 @@ function DiaRutina({ dia, listaNegra, aplicar, hibrido }) {
     if (ok) setEligiendo(null)
   }
 
+  const cantidad = dia.routine_exercises.length
+  const resumenDia = [
+    `${cantidad} ${cantidad === 1 ? 'ejercicio' : 'ejercicios'}`,
+    hibrido && cantidad > 0 && textoBloques(dia.routine_exercises),
+  ].filter(Boolean).join(' · ')
+
   return (
-    <div className={`${TARJETA} flex flex-col gap-3`}>
-      <label htmlFor={`dia-${dia.id}`} className="text-sm text-suave">Nombre del día</label>
-      <input id={`dia-${dia.id}`} value={nombre} onChange={(e) => setNombre(e.target.value)} className={CAMPO} />
-      <input value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas del día (opcional)" aria-label="Notas del día" className={CAMPO} />
-      <div className="flex gap-2">
-        <button type="button" onClick={guardarDia} className={BOTON_SEC}>Guardar día</button>
-        <button type="button" onClick={quitarDia} className={`${BOTON_SEC} text-alerta`}>Eliminar día</button>
-      </div>
+    <div className={TARJETA}>
+      {/* Un día nuevo (sin ejercicios) nace abierto; los que ya tienen ejercicios, plegados. */}
+      <Plegable
+        titulo={dia.nombre}
+        resumen={resumenDia}
+        aviso={sinGuardar ? 'Cambios del día sin guardar' : null}
+        abiertoInicial={cantidad === 0}
+        etiquetaAbrir="Abrir"
+      >
+        <label htmlFor={`dia-${dia.id}`} className="text-sm text-suave">Nombre del día</label>
+        <SelectorNombreDia id={`pre-${dia.id}`} alElegir={(texto) => escribirNombre(conNumero(texto))} />
+        <input id={`dia-${dia.id}`} value={nombre} maxLength={MAX_LARGO_NOMBRE_DIA} onChange={(e) => escribirNombre(e.target.value)} className={CAMPO} />
+        {propuesta && propuesta !== nombre && (
+          <button type="button" onClick={() => { setNombre(propuesta); setAutomatico(Boolean(textoSugerido)) }} className={`${BOTON_SEC} text-left`}>
+            Usar sugerencia: {propuesta}
+          </button>
+        )}
+        <input value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas del día (opcional)" aria-label="Notas del día" className={CAMPO} />
+        <div className="flex gap-2">
+          <button type="button" onClick={guardarDia} className={BOTON_SEC}>Guardar día</button>
+          <button type="button" onClick={quitarDia} className={`${BOTON_SEC} text-alerta`}>Eliminar día</button>
+        </div>
 
-      {hibrido && dia.routine_exercises.length > 0 && (
-        <p className="text-sm text-suave">En la sesión: {textoBloques(dia.routine_exercises)}.</p>
-      )}
+        {hibrido && cantidad > 0 && (
+          <p className="text-sm text-suave">En la sesión: {textoBloques(dia.routine_exercises)}.</p>
+        )}
 
-      {/* Rutina normal: una sola lista. Híbrida: un bloque de halterofilia y otro de musculación. */}
-      {(hibrido ? BLOQUES : [{ valor: 'musculacion', titulo: null }]).map((b) => {
-        const filas = hibrido ? dia.routine_exercises.filter((f) => bloqueDe(f) === b.valor) : dia.routine_exercises
-        return (
-          <div key={b.valor} className="flex flex-col gap-3">
-            {hibrido && (
-              <h4 className={`border-l-4 pl-3 font-bold ${b.valor === 'halterofilia' ? 'border-primario' : 'border-enlace'}`}>
-                Bloque de {b.titulo.toLowerCase()} ({filas.length})
-              </h4>
-            )}
-            {filas.length === 0 && (
-              <p className="text-sm text-suave">
-                {hibrido ? `Sin ejercicios de ${b.titulo.toLowerCase()} en este día.` : 'Este día aún no tiene ejercicios.'}
-              </p>
-            )}
-            <ul className="flex flex-col gap-3">
-              {filas.map((fila) => (
-                <FilaEjercicio key={fila.id} fila={fila} listaNegra={listaNegra} aplicar={aplicar} hibrido={hibrido} />
-              ))}
-            </ul>
-            {eligiendo === b.valor ? (
-              <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} onCerrar={() => setEligiendo(null)} />
-            ) : (
-              <button type="button" onClick={() => setEligiendo(b.valor)} className={BOTON}>
-                {hibrido ? `Agregar ejercicio de ${b.titulo.toLowerCase()}` : 'Agregar ejercicio'}
-              </button>
-            )}
-          </div>
-        )
-      })}
+        {/* Rutina normal: una sola lista. Híbrida: un bloque de halterofilia y otro de musculación. */}
+        {(hibrido ? BLOQUES : [{ valor: 'musculacion', titulo: null }]).map((b) => {
+          const filas = hibrido ? dia.routine_exercises.filter((f) => bloqueDe(f) === b.valor) : dia.routine_exercises
+          return (
+            <div key={b.valor} className="flex flex-col gap-3">
+              {hibrido && (
+                <h4 className={`border-l-4 pl-3 font-bold ${b.valor === 'halterofilia' ? 'border-primario' : 'border-enlace'}`}>
+                  Bloque de {b.titulo.toLowerCase()} ({filas.length})
+                </h4>
+              )}
+              {filas.length === 0 && (
+                <p className="text-sm text-suave">
+                  {hibrido ? `Sin ejercicios de ${b.titulo.toLowerCase()} en este día.` : 'Este día aún no tiene ejercicios.'}
+                </p>
+              )}
+              <ul className="flex flex-col gap-3">
+                {filas.map((fila) => (
+                  <FilaEjercicio
+                    key={fila.id}
+                    fila={fila}
+                    listaNegra={listaNegra}
+                    aplicar={aplicar}
+                    hibrido={hibrido}
+                    abiertoInicial={!conocidos.current.has(fila.id)}
+                  />
+                ))}
+              </ul>
+              {eligiendo === b.valor ? (
+                <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} onCerrar={() => setEligiendo(null)} />
+              ) : (
+                <button type="button" onClick={() => setEligiendo(b.valor)} className={BOTON}>
+                  {hibrido ? `Agregar ejercicio de ${b.titulo.toLowerCase()}` : 'Agregar ejercicio'}
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </Plegable>
     </div>
   )
 }
@@ -529,7 +620,7 @@ export default function EditorRutina() {
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg,
-              exercises ( nombre, grupo_muscular, restringido )
+              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido )
             )
           )
         `)
@@ -664,13 +755,15 @@ export default function EditorRutina() {
 
         <h3 className="text-lg font-bold">Días y ejercicios</h3>
         {rutina.routine_days.length === 0 && <p className="text-suave">Empieza agregando el primer día.</p>}
-        {rutina.routine_days.map((dia) => (
-          <DiaRutina key={dia.id} dia={dia} listaNegra={listaNegra} aplicar={aplicar} hibrido={Boolean(rutina.modo_hibrido)} />
+        {rutina.routine_days.map((dia, i) => (
+          <DiaRutina key={dia.id} dia={dia} numero={i + 1} objetivo={rutina.objetivo} listaNegra={listaNegra} aplicar={aplicar} hibrido={Boolean(rutina.modo_hibrido)} />
         ))}
 
         <form onSubmit={agregarDia} className={`${TARJETA} flex flex-col gap-3`}>
           <label htmlFor="nuevo-dia" className="text-sm text-suave">Agregar día</label>
-          <input id="nuevo-dia" value={nuevoDia} onChange={(e) => setNuevoDia(e.target.value)} placeholder="Ej: Día 1 · Pierna" className={CAMPO} />
+          <SelectorNombreDia id="nuevo-dia-predefinido" alElegir={(texto) => setNuevoDia(nombreConNumero(rutina.routine_days.length + 1, texto))} />
+          <input id="nuevo-dia" value={nuevoDia} maxLength={MAX_LARGO_NOMBRE_DIA} onChange={(e) => setNuevoDia(e.target.value)} placeholder="Ej: Día 1 · Pierna" className={CAMPO} />
+          <p className="text-xs text-suave">Cuando agregues ejercicios, el nombre se sugiere solo según su enfoque (podrás editarlo).</p>
           <button type="submit" className={BOTON}>Agregar día</button>
         </form>
 

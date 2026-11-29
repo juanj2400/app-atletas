@@ -36,6 +36,7 @@ import { fechaCortaDeTimestamp } from '../lib/records'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import BuscadorAlimentos from './BuscadorAlimentos'
 import ObjetivoDieta from './ObjetivoDieta'
+import Plegable from '../components/Plegable'
 
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 
@@ -60,10 +61,21 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
     onIntercambiar(alimento)
   }
 
+  // Compacto: nombre + cantidad y macros. Solo un alimento manual vacío (recién agregado) nace abierto.
+  const titulo = catalogo
+    ? `${a.alimento} · ${textoEstado(a.estado)}`
+    : (a.alimento.trim() || `Alimento ${n} (sin nombre)`)
+  const resumen = catalogo
+    ? `${a.cantidad.trim() || 0} g · ${numero(macros.calorias)} kcal · P ${numero(macros.proteina)} · C ${numero(macros.carbohidratos)} · G ${numero(macros.grasas)}${a.fijo ? ' · fijado' : ''}`
+    : `${a.cantidad.trim() ? `${a.cantidad} ${a.unidad}` : 'Sin cantidad'} · manual`
+
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-hundido p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">Alimento {n}{catalogo ? ' · catálogo' : ' · manual'}</span>
+    <div className="rounded-xl bg-hundido p-3">
+     <Plegable
+      titulo={titulo}
+      resumen={resumen}
+      abiertoInicial={!catalogo && a.alimento.trim() === ''}
+      acciones={(
         <button
           type="button"
           onClick={onQuitar}
@@ -72,14 +84,11 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
         >
           Quitar
         </button>
-      </div>
-
+      )}
+     >
       {catalogo ? (
         <div>
-          <p className="font-semibold">
-            {a.alimento} <span className="text-sm font-normal text-enlace">· {textoEstado(a.estado)}</span>
-          </p>
-          <div className="mt-1 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setBuscando((b) => !b)} className={BOTON_SEC}>Cambiar alimento</button>
             {otroEstado && (
               <button type="button" onClick={pasarAOtroEstado} disabled={cambiandoEstado} className={BOTON_SEC}>
@@ -164,6 +173,7 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
           onChange={(e) => onCambiar('nota', e.target.value)}
           placeholder="Ej: sin sal, a la plancha" className={CAMPO} />
       </div>
+     </Plegable>
     </div>
   )
 }
@@ -177,23 +187,38 @@ function TarjetaComida({
   const nombre = comida.nombre.trim()
   const totales = totalesComida(comida)
   const lleno = comida.alimentos.length >= MAX_ALIMENTOS
+  // Compacta por defecto (nombre + total). Una comida recién agregada (sin nada escrito) nace abierta.
+  const vacia = (a) => !a.base && a.alimento.trim() === '' && a.cantidad.trim() === '' && a.nota.trim() === ''
+  const nueva = nombre === '' || comida.alimentos.every(vacia)
+  const resumen = comida.alimentos.length === 0
+    ? 'Sin alimentos'
+    : `${comida.alimentos.length} ${comida.alimentos.length === 1 ? 'alimento' : 'alimentos'} · ${numero(totales.calorias)} kcal · P ${numero(totales.proteina)} · C ${numero(totales.carbohidratos)} · G ${numero(totales.grasas)}`
   return (
-    <div className={`${TARJETA} flex flex-col gap-3`}>
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <label htmlFor={`${comida.clave}-nombre`} className="text-xs text-suave">
-            Comida {indice + 1} · nombre
-          </label>
-          <input id={`${comida.clave}-nombre`} value={comida.nombre} maxLength={40}
-            onChange={(e) => onCambiar('nombre', e.target.value)}
-            placeholder="Ej: Desayuno" className={CAMPO} />
-        </div>
-        <button type="button" onClick={() => onMover(-1)} disabled={indice === 0}
-          aria-label={`Subir ${nombre || `la comida ${indice + 1}`}`}
-          className="min-h-11 min-w-11 rounded-xl border border-borde font-semibold disabled:opacity-40">↑</button>
-        <button type="button" onClick={() => onMover(1)} disabled={indice === total - 1}
-          aria-label={`Bajar ${nombre || `la comida ${indice + 1}`}`}
-          className="min-h-11 min-w-11 rounded-xl border border-borde font-semibold disabled:opacity-40">↓</button>
+    <div className={TARJETA}>
+     {/* Subir/bajar quedan en el encabezado: se puede reordenar sin abrir cada comida. */}
+     <Plegable
+      titulo={nombre || `Comida ${indice + 1} (sin nombre)`}
+      resumen={resumen}
+      abiertoInicial={nueva}
+      etiquetaAbrir="Abrir"
+      acciones={(
+        <>
+          <button type="button" onClick={() => onMover(-1)} disabled={indice === 0}
+            aria-label={`Subir ${nombre || `la comida ${indice + 1}`}`}
+            className="min-h-11 min-w-11 rounded-xl border border-borde font-semibold disabled:opacity-40">↑</button>
+          <button type="button" onClick={() => onMover(1)} disabled={indice === total - 1}
+            aria-label={`Bajar ${nombre || `la comida ${indice + 1}`}`}
+            className="min-h-11 min-w-11 rounded-xl border border-borde font-semibold disabled:opacity-40">↓</button>
+        </>
+      )}
+     >
+      <div>
+        <label htmlFor={`${comida.clave}-nombre`} className="text-xs text-suave">
+          Comida {indice + 1} · nombre
+        </label>
+        <input id={`${comida.clave}-nombre`} value={comida.nombre} maxLength={40}
+          onChange={(e) => onCambiar('nombre', e.target.value)}
+          placeholder="Ej: Desayuno" className={CAMPO} />
       </div>
 
       <div>
@@ -255,6 +280,7 @@ function TarjetaComida({
           Quitar comida
         </button>
       </div>
+     </Plegable>
     </div>
   )
 }

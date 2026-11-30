@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Editor de rutinas: el ejercicio se pliega al guardar
+- **feat (entrenador):** al pulsar «Guardar» en un ejercicio (series, repeticiones, peso inicial, progresión, etc.) y guardarse bien, su tarjeta se **pliega sola** y queda compacta con su resumen, igual que el día con «Guardar día». Si falla el guardado, queda abierta para reintentar sin perder lo escrito. Se reabre con «Editar». Sin SQL.
+
 ## 2026-11-29 · Copiar el borrador del menú a otro atleta
 - **feat (entrenador):** en «Comidas del día», botón **«Copiar este borrador a otro atleta»**: eliges al atleta (lista de atletas activos con buscador por nombre) y el borrador en pantalla —incluso lo no guardado— queda como **borrador sin guardar** en su ficha (se abre directo en «Cuerpo y nutrición › Comidas» con un aviso). Es independiente: el menú vigente del otro atleta no cambia hasta que pulses «Guardar comidas» allí (pide confirmación si ya tenía menú). «Descartar» vuelve a su menú guardado. Los gramos vienen del origen: «Reajustar al plan» los recalcula con el plan del destino.
 - **Cómo:** bandeja temporal en `sessionStorage` (`lib/borradorMenuCopiado.js`); nada se escribe en la base hasta guardar, con la RPC `set_meal_plan` de siempre. Solo copia el menú, no el Plan nutricional (es dato personal del atleta). Sin SQL.

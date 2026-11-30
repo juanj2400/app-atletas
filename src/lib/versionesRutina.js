@@ -3,12 +3,13 @@
 //
 // Una "foto" es el JSON que guarda la base de datos (función `foto_rutina`, migración 22):
 //   { rutina_nombre, modo_hibrido, dias: [{ id, nombre, ejercicios: [{ id, exercise_id, nombre,
-//     series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, ... }] }] }
+//     series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, ... }], cardio: [{ id, modalidad, minutos, ... }] }] }
 // Aquí solo se leen y se comparan; no se toca la pantalla ni la base de datos.
 // =====================================================================
 import { textoReps, textoDescanso } from './rutinas'
 import { formatearKg } from './progresion'
 import { formatearPorcentaje } from './porcentajeRm'
+import { etiquetaModalidad, nombreCardio } from './cardio'
 import { fechaLocalISO, formatearFechaCorta, formatearFechaConAnio } from './fechas'
 
 // Todos los ejercicios de una foto en una sola lista, con el nombre de su día.
@@ -97,7 +98,42 @@ export function compararFotos(anterior, nueva) {
   for (const [id, e] of antes) {
     if (!idsAhora.has(id)) cambios.push({ tipo: 'quitado', nombre: e.nombre, dia: e.dia_nombre, lineas: [] })
   }
+
+  // Cardio de cada día (migración 36). Las fotos anteriores no traen la clave «cardio»: se leen como lista vacía.
+  const cardioAntes = new Map(cardiosDeFoto(anterior).map((c) => [c.id, c]))
+  const cardioAhora = cardiosDeFoto(nueva)
+  const idsCardioAhora = new Set(cardioAhora.map((c) => c.id))
+  for (const c of cardioAhora) {
+    const previo = cardioAntes.get(c.id)
+    const nombre = `Cardio: ${nombreCardio(c)}`
+    if (!previo) { cambios.push({ tipo: 'agregado', nombre, dia: c.dia_nombre, lineas: [] }); continue }
+    const antesDesc = new Map(descripcionCardio(previo))
+    const lineas = descripcionCardio(c).filter(([etiqueta, texto]) => antesDesc.get(etiqueta) !== texto)
+      .map(([etiqueta, texto]) => `${etiqueta}: ${antesDesc.get(etiqueta)} → ${texto}`)
+    if (lineas.length > 0) cambios.push({ tipo: 'modificado', nombre, dia: c.dia_nombre, lineas })
+  }
+  for (const [id, c] of cardioAntes) {
+    if (!idsCardioAhora.has(id)) cambios.push({ tipo: 'quitado', nombre: `Cardio: ${nombreCardio(c)}`, dia: c.dia_nombre, lineas: [] })
+  }
   return cambios
+}
+
+// Todos los bloques de cardio de una foto, con el nombre de su día.
+function cardiosDeFoto(foto) {
+  return (foto?.dias ?? []).flatMap((dia) => (dia.cardio ?? []).map((c) => ({ ...c, dia_nombre: dia.nombre })))
+}
+
+const textoONada = (v, vacio) => (v === null || v === undefined || v === '' ? vacio : String(v).replace('.', ','))
+
+function descripcionCardio(c) {
+  return [
+    ['Máquina', etiquetaModalidad(c.modalidad)],
+    ['Minutos', String(c.minutos)],
+    ['Pulsaciones', c.fc_min == null || c.fc_max == null ? 'sin rango' : `${c.fc_min}–${c.fc_max}`],
+    ['Inclinación', c.inclinacion_pct == null ? 'sin dato' : `${textoONada(c.inclinacion_pct, '')} %`],
+    ['Velocidad', c.velocidad_kmh == null ? 'sin dato' : `${textoONada(c.velocidad_kmh, '')} km/h`],
+    ['Notas', textoONada(c.notas, 'sin notas')],
+  ]
 }
 
 // El periodo inmediatamente anterior de la MISMA rutina (null si es el primero o si la

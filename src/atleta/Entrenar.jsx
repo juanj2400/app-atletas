@@ -51,7 +51,7 @@ export default function Entrenar() {
       const [res, comp, des] = await Promise.all([
         supabase
           .from('routines')
-          .select('id, nombre, objetivo, notas, modo_hibrido, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque ) )')
+          .select('id, nombre, objetivo, notas, modo_hibrido, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque ), routine_cardio ( id ) )')
           .eq('user_id', perfil.id)
           .eq('estado', 'activa')
           .maybeSingle(),
@@ -166,6 +166,7 @@ export default function Entrenar() {
                 <p className="text-sm text-suave">
                   {d.routine_exercises.length} {d.routine_exercises.length === 1 ? 'ejercicio' : 'ejercicios'}
                   {rutina.modo_hibrido && ` · ${textoBloques(d.routine_exercises)}`}
+                  {(d.routine_cardio ?? []).length > 0 && ` · ${d.routine_cardio.length} ${d.routine_cardio.length === 1 ? 'bloque de cardio' : 'bloques de cardio'}`}
                 </p>
                 {d.notas && <p className="text-sm text-suave">{d.notas}</p>}
               </div>

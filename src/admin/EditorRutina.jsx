@@ -15,6 +15,8 @@ import SelectorEjercicio from './SelectorEjercicio'
 import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
 import ObjetivosVolumen from './ObjetivosVolumen'
+import BloqueCardio from './BloqueCardio'
+import { useDatosCardio } from '../lib/cargarDatosCardio'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
@@ -543,7 +545,7 @@ const numeroDeNombre = (nombre) => {
 // ---------------------------------------------------------------------
 // `mover` (opcional): botones ↑/↓ del día { puedeSubir, puedeBajar, ocupado, subir, bajar }.
 // `alDuplicar`: pide al editor crear una copia de este día al final de la rutina (devuelve una promesa).
-function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover = null, alDuplicar }) {
+function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover = null, alDuplicar, datosCardio, cargandoDatosCardio }) {
   const [nombre, setNombre] = useState(dia.nombre)
   const [notas, setNotas] = useState(dia.notas ?? '')
   // Bloque en el que se está eligiendo un ejercicio nuevo ('musculacion' o 'halterofilia'); null = cerrado
@@ -632,9 +634,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
   }
 
   const cantidad = dia.routine_exercises.length
+  const cantidadCardio = (dia.routine_cardio ?? []).length
   const resumenDia = [
     `${cantidad} ${cantidad === 1 ? 'ejercicio' : 'ejercicios'}`,
     hibrido && cantidad > 0 && textoBloques(dia.routine_exercises),
+    cantidadCardio > 0 && `${cantidadCardio} ${cantidadCardio === 1 ? 'bloque de cardio' : 'bloques de cardio'}`,
   ].filter(Boolean).join(' · ')
 
   return (
@@ -721,6 +725,9 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
             </div>
           )
         })}
+
+        {/* El cardio va aparte de los ejercicios (tabla propia): no cuenta para series, récords ni volumen. */}
+        <BloqueCardio dia={dia} aplicar={aplicar} datos={datosCardio} cargandoDatos={cargandoDatosCardio} />
       </Plegable>
     </div>
   )
@@ -822,6 +829,8 @@ export default function EditorRutina() {
   const [nuevoDia, setNuevoDia] = useState('')
   const [destino, setDestino] = useState('')
   const [moviendoDia, setMoviendoDia] = useState(false)
+  // Peso, edad y sexo del atleta para estimar las calorías del cardio (se leen cuando ya se conoce el atleta).
+  const { datos: datosCardio, cargando: cargandoDatosCardio } = useDatosCardio(rutina?.user_id)
 
   const recargar = () => setVersion((v) => v + 1)
 
@@ -839,7 +848,8 @@ export default function EditorRutina() {
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido )
-            )
+            ),
+            routine_cardio ( id, orden, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           )
         `)
         .eq('id', rutinaId)
@@ -850,7 +860,7 @@ export default function EditorRutina() {
 
       // La base de datos no garantiza el orden de las listas anidadas: lo ordenamos aquí.
       data.routine_days.sort(porOrden)
-      data.routine_days.forEach((d) => d.routine_exercises.sort(porOrden))
+      data.routine_days.forEach((d) => { d.routine_exercises.sort(porOrden); d.routine_cardio.sort(porOrden) })
 
       const [lista, todos] = await Promise.all([
         supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', data.user_id),
@@ -1018,6 +1028,8 @@ export default function EditorRutina() {
             aplicar={aplicar}
             hibrido={Boolean(rutina.modo_hibrido)}
             alDuplicar={() => duplicarDia(dia)}
+            datosCardio={datosCardio}
+            cargandoDatosCardio={cargandoDatosCardio}
             mover={{
               puedeSubir: i > 0,
               puedeBajar: i < rutina.routine_days.length - 1,

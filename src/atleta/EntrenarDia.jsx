@@ -31,6 +31,8 @@ import { agruparPorBloque, textoBloques } from '../lib/bloques'
 import { estadoEjercicio, resumenDiaRealizado, resumenRutinaDia, seriesObjetivoDe, validarNotaCierre, NOTA_MAX } from '../lib/cierres'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, ETIQUETA_HALTEROFILIA, ETIQUETA_MUSCULACION } from '../lib/estilos'
 import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
+import SeccionCardioAtleta from '../components/SeccionCardioAtleta'
+import { useDatosCardio } from '../lib/cargarDatosCardio'
 
 const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_serie, repeticiones, peso_kg, rpe, realizado_en'
 
@@ -355,6 +357,8 @@ export default function EntrenarDia() {
 
   // Al volver el internet o terminar de subir registros pendientes, la pantalla se recarga sola.
   const conectado = useConexion()
+  // Peso, edad y sexo propios para las calorías estimadas del cardio (con copia para usar sin señal).
+  const { datos: datosCardio, cargando: cargandoDatosCardio } = useDatosCardio(perfil.id, { cache: true })
   const { subidos } = useCola(perfil.id)
   const [guardadoEn, setGuardadoEn] = useState(null) // si se ve una copia guardada (sin conexión)
 
@@ -373,7 +377,8 @@ export default function EntrenarDia() {
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe, pausa_estiramiento,
               exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio )
-            )
+            ),
+            routine_cardio ( id, orden, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           `)
           .eq('id', diaId)
           .maybeSingle()
@@ -382,6 +387,7 @@ export default function EntrenarDia() {
 
         const d = res.data
         d.routine_exercises.sort((a, b) => a.orden - b.orden)
+        d.routine_cardio.sort((a, b) => a.orden - b.orden)
         const idsFilas = d.routine_exercises.map((x) => x.id)
         const idsEjercicios = d.routine_exercises.map((x) => x.exercise_id)
         const inicio = inicioDeHoyISO()
@@ -502,6 +508,7 @@ export default function EntrenarDia() {
           </p>
         </div>
         <ResumenDiaRealizado resumen={resumenHecho} />
+        <SeccionCardioAtleta cardio={dia.routine_cardio} datos={datosCardio} cargando={cargandoDatosCardio} />
         <Link to="/atleta/entrenar" className={`${BOTON_SEC} flex items-center justify-center`}>
           Volver a mi rutina
         </Link>
@@ -605,6 +612,9 @@ export default function EntrenarDia() {
           </ul>
         </section>
       ))}
+
+      {/* El cardio va aparte de los ejercicios de fuerza: solo se ve lo asignado y sus calorías estimadas. */}
+      <SeccionCardioAtleta cardio={dia.routine_cardio} datos={datosCardio} cargando={cargandoDatosCardio} />
 
       {resumen.terminada ? (
         // Al cerrar la rutina completada, el día queda marcado como realizado esta semana

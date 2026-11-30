@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Cardio dentro de los días de entrenamiento, con calorías estimadas
+- **db (migración 36, aplicar ANTES del código):** tabla `routine_cardio` (RLS, versionado del historial) y `duplicate_routine`, `duplicate_routine_day` y `foto_rutina` actualizadas.
+- **feat (entrenador):** apartado «Cardio» en cada día del editor, separado de los ejercicios: máquina, minutos, pulsaciones y, en caminadora, inclinación y velocidad, con vista previa de las calorías estimadas.
+- **feat (atleta):** su día muestra el cardio asignado en una sección aparte (solo lectura) con las calorías estimadas; también en la lista de días y sin señal.
+- **feat:** `lib/cardio.js` (estimación determinista sin IA: pulsaciones/Keytel, caminadora/ACSM, MET del Compendio) y comparación de cardio en el historial de periodos.
+- **docs:** invariante 25 de `AGENTS.md`.
+
 ## 2026-11-29 · Pausa en máximo estiramiento y 1RM controlable por ejercicio
 - **db (migración 35, aplicar ANTES del código):** `routine_exercises.pausa_estiramiento`, `routine_logs.con_pausa`, `exercises.calcula_1rm`; vistas `v_athlete_prs` y `v_best_reps_by_weight` separan por variante (`con_pausa`); `aplica_1rm = tipo <> 'aislado' y calcula_1rm`; hiperextensiones del catálogo base quedan sin 1RM; `duplicate_routine`, `duplicate_routine_day` y `foto_rutina` incluyen la pausa.
 - **feat (entrenador):** opción Sí/No «¿Con pausa en el máximo estiramiento?» en cada ejercicio de la rutina; casilla «Estimar 1RM» en la biblioteca de ejercicios; el historial de periodos compara la pausa.

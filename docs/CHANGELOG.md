@@ -4,6 +4,19 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Copiar el borrador del menú a otro atleta
+- **feat (entrenador):** en «Comidas del día», botón **«Copiar este borrador a otro atleta»**: eliges al atleta (lista de atletas activos con buscador por nombre) y el borrador en pantalla —incluso lo no guardado— queda como **borrador sin guardar** en su ficha (se abre directo en «Cuerpo y nutrición › Comidas» con un aviso). Es independiente: el menú vigente del otro atleta no cambia hasta que pulses «Guardar comidas» allí (pide confirmación si ya tenía menú). «Descartar» vuelve a su menú guardado. Los gramos vienen del origen: «Reajustar al plan» los recalcula con el plan del destino.
+- **Cómo:** bandeja temporal en `sessionStorage` (`lib/borradorMenuCopiado.js`); nada se escribe en la base hasta guardar, con la RPC `set_meal_plan` de siempre. Solo copia el menú, no el Plan nutricional (es dato personal del atleta). Sin SQL.
+- **docs:** `ARQUITECTURA`, `REQUERIMIENTOS`, invariante 18 de `AGENTS.md`.
+
+## 2026-11-29 · Buscador de atletas por nombre en /admin
+- **feat (entrenador):** cuadro «Buscar atleta por nombre» sobre la lista de `/admin`: sin tildes ni mayúsculas, cada palabra debe estar en el nombre (en cualquier orden), con contador y aviso si nadie coincide. Los cumpleaños siguen mostrando a todos los activos. Nuevo `lib/filtrarAtletas.js` (puro). Sin SQL.
+
+## 2026-11-29 · No pedir más progresión si el ejercicio ya mejoró esa semana
+- **feat (atleta y entrenador):** si un ejercicio se repite en la misma semana (lunes–domingo local) y en esa semana ya se mejoró (más peso o más repeticiones que la última sesión anterior a la semana; en fuerza simple también más series), la meta de la siguiente sesión de esa semana es **mantener lo logrado** (mismo peso y repeticiones/paso) en vez de pedir otra repetición o más peso. La semana siguiente la progresión vuelve a su cálculo normal. Si en la semana hubo una mejora y luego una sesión peor, se mantiene el mejor nivel de la semana. Sin mejora esa semana, no cambia nada. No aplica en semana de descarga (esa meta es otra).
+- **Cómo:** `calcularUltimaVez(previos, semanaInicio)` agrega `semana` (sesiones de la semana y sesión base) y `calcularMeta(fila, series, semana)` devuelve el motivo nuevo `mantener_semana`. La ficha del entrenador («Cargas y progresión») muestra la misma meta que ve el atleta. Sin SQL.
+- **docs:** `ARQUITECTURA` (decisión 4), `REQUERIMIENTOS` (Progresión), invariante 16 de `AGENTS.md`.
+
 ## 2026-11-29 · Cardio dentro de los días de entrenamiento, con calorías estimadas
 - **db (migración 36, aplicar ANTES del código):** tabla `routine_cardio` (RLS, versionado del historial) y `duplicate_routine`, `duplicate_routine_day` y `foto_rutina` actualizadas.
 - **feat (entrenador):** apartado «Cardio» en cada día del editor, separado de los ejercicios: máquina, minutos, pulsaciones y, en caminadora, inclinación y velocidad, con vista previa de las calorías estimadas.

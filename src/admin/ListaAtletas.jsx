@@ -7,7 +7,8 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
-import { CONTENIDO_ADMIN } from '../lib/estilos'
+import { CAMPO, CONTENIDO_ADMIN } from '../lib/estilos'
+import { filtrarAtletasPorNombre } from '../lib/filtrarAtletas'
 import CumpleanosAtletas from './CumpleanosAtletas'
 import { useHoy } from '../lib/useHoy'
 
@@ -16,6 +17,7 @@ export default function ListaAtletas() {
   const [atletas, setAtletas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
+  const [busqueda, setBusqueda] = useState('') // texto del buscador por nombre
 
   useEffect(() => {
     supabase
@@ -31,6 +33,8 @@ export default function ListaAtletas() {
   }, [])
 
   const activos = atletas.filter((a) => a.activo !== false)
+  // El buscador solo filtra el listado (los cumpleaños siguen mostrando a todos los activos).
+  const visibles = filtrarAtletasPorNombre(atletas, busqueda)
 
   return (
     <MarcoAdmin>
@@ -55,8 +59,30 @@ export default function ListaAtletas() {
         {!cargando && !error && atletas.length === 0 && (
           <p className="text-suave">Aún no hay atletas registrados.</p>
         )}
+        {!cargando && !error && atletas.length > 0 && (
+          <div className="mb-3">
+            <label htmlFor="buscar-atleta" className="text-sm text-suave">Buscar atleta por nombre</label>
+            <input
+              id="buscar-atleta"
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Ej: Juan"
+              autoComplete="off"
+              className={CAMPO}
+            />
+            <p role="status" className="mt-1 text-xs text-suave">
+              {busqueda.trim() === ''
+                ? `${atletas.length} ${atletas.length === 1 ? 'atleta' : 'atletas'}`
+                : `${visibles.length} de ${atletas.length}`}
+            </p>
+          </div>
+        )}
+        {!cargando && !error && atletas.length > 0 && visibles.length === 0 && (
+          <p className="mb-3 text-suave">Ningún atleta coincide con «{busqueda.trim()}».</p>
+        )}
         <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {atletas.map((a) => (
+          {visibles.map((a) => (
             <li key={a.id}>
               {/* Las comillas invertidas (`...`) permiten insertar variables con ${...}.
                   Resultado: /admin/atletas/3f2a-... */}

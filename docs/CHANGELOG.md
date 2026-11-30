@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Músculo Aductores, más ejercicios y alimentos elaborados
+- **db (migración 37, solo datos):** nuevo grupo muscular **Aductores** (aparece solo en Biblioteca de ejercicios, Volumen muscular y Objetivos de volumen porque la app lee `muscle_groups`); **71 ejercicios nuevos** de musculación con sus músculos principales (1.0) y secundarios (0.5), 9 de ellos trabajan los aductores; y **50 alimentos compuestos o elaborados** (hamburguesas, pizza, empanadas, platos colombianos, sopas, pastas, desayunos y postres) con macros por 100 g y porción genérica.
+- **Regla de récords:** todos los aislados y accesorios nuevos quedan con `calcula_1rm = false` (solo récord de peso/reps, sin 1RM estimado); solo 7 levantamientos principales bilaterales lo conservan.
+- **Efecto en lo que ya existe:** peso muerto sumo, sentadilla sumo con mancuerna y zancada lateral suman aductores como secundario (0,5); el orden de pantorrillas y core pasa a 14 y 15. No se edita ninguna migración aplicada y la 37 se puede repetir sin duplicar. Sin cambios de código.
+- **docs:** `ARQUITECTURA`, `REQUERIMIENTOS` y `supabase/sql/README.md`.
+
 ## 2026-11-29 · Editor de rutinas: el ejercicio se pliega al guardar
 - **feat (entrenador):** al pulsar «Guardar» en un ejercicio (series, repeticiones, peso inicial, progresión, etc.) y guardarse bien, su tarjeta se **pliega sola** y queda compacta con su resumen, igual que el día con «Guardar día». Si falla el guardado, queda abierta para reintentar sin perder lo escrito. Se reabre con «Editar». Sin SQL.
 

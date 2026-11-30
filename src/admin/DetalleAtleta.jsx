@@ -13,7 +13,7 @@
 // pestaña (al cambiar de pestaña esa sección se cierra y el borrador se perdería).
 // =====================================================================
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
@@ -82,6 +82,7 @@ function IndiceSecciones({ items, onIr, pestana }) {
 export default function DetalleAtleta() {
   // useParams lee los parámetros de la URL definidos en App.jsx con ":id".
   const { id } = useParams()
+  const location = useLocation()
 
   const [atleta, setAtleta] = useState(null)
   const [checkIns, setCheckIns] = useState([])
@@ -137,6 +138,15 @@ export default function DetalleAtleta() {
     setPestana(nuevaPestana)
     setDestino(seccion ? { seccion } : null)
   }
+
+  // Al llegar desde «Copiar este borrador a otro atleta» (PlanComidas) se abre directo «Cuerpo y nutrición» en
+  // «Comidas», donde espera el borrador copiado. `location.key` cambia en cada navegación, así que también
+  // funciona si ya se estaba viendo la ficha de otro atleta.
+  useEffect(() => {
+    if (location.state?.abrir !== 'comidas') return
+    setPestana('cuerpo')
+    setDestino({ seccion: 'seccion-comidas' })
+  }, [location.key, location.state])
 
   useEffect(() => {
     if (!destino) return
@@ -261,7 +271,7 @@ export default function DetalleAtleta() {
                   <PlanNutricional atletaId={atleta.id} fechaNacimiento={atleta.fecha_nacimiento} estaturaCm={atleta.estatura_cm} onCambio={() => setVersionPlan((v) => v + 1)} />
                 </div>
                 <div id="seccion-comidas" className="scroll-mt-20">
-                  <PlanComidas atletaId={atleta.id} versionPlan={versionPlan} onCambiosSinGuardar={marcarComidasSinGuardar} />
+                  <PlanComidas key={atleta.id} atletaId={atleta.id} nombreAtleta={atleta.nombre_completo} versionPlan={versionPlan} onCambiosSinGuardar={marcarComidasSinGuardar} />
                 </div>
                 {/* Componente autónomo: solo necesita saber de qué atleta es. */}
                 <div id="seccion-calorias" className="scroll-mt-20">

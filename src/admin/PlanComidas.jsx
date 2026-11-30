@@ -19,8 +19,12 @@
 //     automático activo, cada cambio estructural o del plan reajusta los gramos en el borrador;
 //     nada se guarda hasta pulsar "Guardar comidas".
 //   - Antes de enviar se valida en la pantalla (lib/comidas.js); la base de datos valida otra vez.
+//   - COPIAR A OTRO ATLETA: el borrador en pantalla se puede copiar a la ficha de otro atleta (bandeja
+//     temporal, lib/borradorMenuCopiado.js). Allí se abre como borrador SIN GUARDAR y es independiente:
+//     el menú vigente de ese atleta solo se reemplaza si el entrenador pulsa "Guardar comidas" en su ficha.
 // =====================================================================
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { cargarComidas } from '../lib/cargarComidas'
 import { buscarVariante } from '../lib/buscarAlimentos'
@@ -42,6 +46,8 @@ import BuscadorAlimentos from './BuscadorAlimentos'
 import ObjetivoDieta from './ObjetivoDieta'
 import Plegable from '../components/Plegable'
 import EleccionesComidas from './EleccionesComidas'
+import CopiarMenuAAtleta from './CopiarMenuAAtleta'
+import { borrarBorradorCopiado, guardarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
 
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 
@@ -380,7 +386,7 @@ function TarjetaComida({
   )
 }
 
-export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGuardar }) {
+export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan = 0, onCambiosSinGuardar }) {
   const [borrador, setBorrador] = useState([])
   const [huellaGuardada, setHuellaGuardada] = useState(huellaBorrador([]))
   const [actualizado, setActualizado] = useState(null)
@@ -392,6 +398,10 @@ export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGua
   const [auto, setAuto] = useState(true)
   const [paso, setPaso] = useState(1)
   const [avisos, setAvisos] = useState([])
+  const [copiadoDe, setCopiadoDe] = useState(null) // nombre del atleta de origen si el borrador es una copia sin guardar
+  const [copiando, setCopiando] = useState(false) // panel «Copiar a otro atleta» abierto
+  const [copiadoA, setCopiadoA] = useState(null)   // { id, nombre } del último destino, para ofrecer abrirlo
+  const navigate = useNavigate()
   const { plan, cargando: cargandoPlan, error: errorPlan } = usePlanVigente(atletaId, versionPlan)
 
   useEffect(() => {
@@ -401,7 +411,13 @@ export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGua
       if (error) setErrorCarga(error)
       else {
         const inicial = aBorrador(comidas)
-        setBorrador(inicial)
+        // ¿Hay un borrador copiado de otro atleta esperando aquí? Entra como borrador SIN GUARDAR; lo guardado
+        // (huellaGuardada) sigue siendo el menú vigente, así que `sucio` queda activo y nada cambia en la base.
+        const copia = leerBorradorCopiado(atletaId)
+        const hayCopiaUtil = copia && huellaBorrador(copia.borrador) !== huellaBorrador(inicial)
+        if (copia && !hayCopiaUtil) borrarBorradorCopiado(atletaId) // idéntica a lo guardado: no hay nada que revisar
+        setBorrador(hayCopiaUtil ? copia.borrador : inicial)
+        setCopiadoDe(hayCopiaUtil ? copia.origenNombre : null)
         setHuellaGuardada(huellaBorrador(inicial))
         setActualizado(ultimaActualizacion(comidas))
         setErrorCarga('')
@@ -555,6 +571,9 @@ export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGua
     const problema = validarComidas(borrador)
     if (problema) return setMensaje({ tipo: 'error', texto: problema })
 
+    // Un borrador copiado reemplaza el menú vigente de ESTE atleta: se pide confirmación si ya tenía uno.
+    if (copiadoDe && actualizado && !window.confirm(`Vas a reemplazar el menú actual de este atleta por el borrador copiado de ${copiadoDe}. El atleta verá el nuevo al instante. ¿Guardar?`)) return
+
     setGuardando(true)
     const { error } = await supabase.rpc('set_meal_plan', {
       p_user_id: atletaId,
@@ -569,12 +588,35 @@ export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGua
         texto: error.code === 'P0001' ? error.message : 'No se pudieron guardar las comidas. Inténtalo de nuevo.',
       })
     }
+    borrarBorradorCopiado(atletaId) // la copia ya cumplió su función
+    setCopiadoDe(null)
     setMensaje({ tipo: 'ok', texto: 'Comidas guardadas. El atleta ya las ve.' })
     setVersion((v) => v + 1) // vuelve a leer lo guardado: así se ve exactamente lo que verá el atleta
   }
 
+  // Deja el borrador en pantalla como copia para otro atleta. NO escribe en la base de datos ni cambia
+  // este borrador. Si ya había una copia pendiente en el destino, se pide confirmación para reemplazarla.
+  function copiarA(destino) {
+    const nombre = destino.nombre_completo || 'este atleta'
+    if (leerBorradorCopiado(destino.id) && !window.confirm(`${nombre} ya tiene un borrador copiado sin guardar. ¿Reemplazarlo por este?`)) return
+    const ok = guardarBorradorCopiado(destino.id, { origenNombre: nombreAtleta || 'otro atleta', borrador })
+    if (!ok) return setMensaje({ tipo: 'error', texto: 'No se pudo copiar el borrador (el navegador bloqueó el almacenamiento temporal).' })
+    setCopiando(false)
+    setCopiadoA({ id: destino.id, nombre })
+    setMensaje(null)
+  }
+
+  function abrirDestino() {
+    if (sucio && !window.confirm('Los cambios sin guardar de este atleta se perderán al salir (la copia ya quedó en el otro atleta). ¿Abrir su ficha?')) return
+    navigate(`/admin/atletas/${copiadoA.id}`, { state: { abrir: 'comidas' } })
+  }
+
   function descartar() {
-    if (!window.confirm('¿Descartar los cambios y volver a lo último que guardaste?')) return
+    if (!window.confirm(copiadoDe
+      ? `¿Descartar el borrador copiado de ${copiadoDe} y volver al menú guardado de este atleta?`
+      : '¿Descartar los cambios y volver a lo último que guardaste?')) return
+    borrarBorradorCopiado(atletaId)
+    setCopiadoDe(null)
     setMensaje(null)
     setVersion((v) => v + 1)
   }
@@ -660,6 +702,14 @@ export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGua
             {lleno && <p className="text-xs text-suave">Llegaste al máximo de {MAX_COMIDAS} comidas por día.</p>}
           </div>
 
+          {copiadoDe && (
+            <p role="status" className="rounded-xl border border-borde bg-hundido p-3 text-sm text-alerta">
+              Borrador copiado de {copiadoDe}. Aún NO está guardado: el atleta sigue viendo su menú actual hasta que
+              pulses «Guardar comidas». Los gramos vienen del otro atleta: revisa el objetivo y usa «Reajustar al plan»
+              para recalcularlos con el plan de este atleta.
+            </p>
+          )}
+
           {mensaje && (
             <p role={mensaje.tipo === 'error' ? 'alert' : 'status'} className={colorMensaje[mensaje.tipo]}>
               {mensaje.texto}
@@ -673,6 +723,22 @@ export default function PlanComidas({ atletaId, versionPlan = 0, onCambiosSinGua
             </button>
             {sucio && !guardando && (
               <button type="button" onClick={descartar} className={BOTON_SEC}>Descartar</button>
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <button type="button" onClick={() => setCopiando((c) => !c)} disabled={borrador.length === 0}
+              aria-pressed={copiando} className={BOTON_SEC}>
+              Copiar este borrador a otro atleta
+            </button>
+            {borrador.length === 0 && <p className="text-xs text-suave">Agrega al menos una comida para poder copiarlo.</p>}
+            {copiando && (
+              <CopiarMenuAAtleta atletaOrigenId={atletaId} onElegir={copiarA} onCerrar={() => setCopiando(false)} />
+            )}
+            {copiadoA && (
+              <div role="status" className={`${TARJETA} flex flex-col gap-2`}>
+                <p className="text-sm">Borrador copiado a {copiadoA.nombre}. Lo verás sin guardar en su ficha; su menú actual no cambió.</p>
+                <button type="button" onClick={abrirDestino} className={BOTON_SEC}>Abrir la ficha de {copiadoA.nombre}</button>
+              </div>
             )}
           </div>
           <EleccionesComidas atletaId={atletaId} version={version} />

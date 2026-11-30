@@ -261,6 +261,19 @@ export function aBorrador(comidas) {
   }))
 }
 
+// Copia del borrador con claves locales NUEVAS en comidas, opciones y alimentos. Sirve para pasar un
+// borrador a otro atleta o restaurarlo sin que choque con las claves de este formulario (React y los
+// `id` de los campos las necesitan únicas). No muta el original.
+export function conClavesNuevas(borrador) {
+  const alimentos = (lista) => (lista ?? []).map((a) => ({ ...a, clave: nuevaClave() }))
+  return borrador.map((c) => ({
+    ...c,
+    clave: nuevaClave(),
+    alimentos: alimentos(c.alimentos),
+    alternativas: (c.alternativas ?? []).map((alt) => ({ ...alt, clave: nuevaClave(), alimentos: alimentos(alt.alimentos) })),
+  }))
+}
+
 // Huella del contenido (sin las claves locales): sirve para saber si hay cambios sin guardar
 // comparándola con la del último guardado, sin llevar una bandera aparte que se desincronice.
 export function huellaBorrador(borrador) {

@@ -19,7 +19,7 @@ import { calcularUltimaVez, textoSerie, textoPrescripcion } from '../lib/rutinas
 import {
   SISTEMAS_PROGRESION, calcularMeta, textoMeta, textoEscalera, normalizarEscalera, formatearKg,
 } from '../lib/progresion'
-import { formatearFechaCorta } from '../lib/fechas'
+import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 
 const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple' }
@@ -41,7 +41,7 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
   const cambiar = (campo, valor) => { setF((a) => ({ ...a, [campo]: valor })); setError('') }
 
   const tipoActual = fila.progresion_tipo ?? 'ninguna'
-  const meta = calcularMeta(fila, ultimaVez?.series)
+  const meta = calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
   const textoMetaActual = meta ? textoMeta(meta) : null
 
   async function guardar() {
@@ -197,7 +197,7 @@ export default function CargasAtleta({ atletaId }) {
         logs = r.data
       }
       setRutina(res.data)
-      setUltimas(calcularUltimaVez(logs))
+      setUltimas(calcularUltimaVez(logs, inicioSemanaISO()))
       // Si no es híbrida solo hay una lista (musculación)
       if (!res.data.modo_hibrido) setDisciplina('musculacion')
       setError('')

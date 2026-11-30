@@ -113,7 +113,7 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
 
 // La meta que ve el atleta hoy: la de descarga si hay una vigente; si no, la progresión normal.
 export function metaDelDia(fila, ultimaVez, descarga) {
-  return descarga ? calcularMetaDescarga(fila, ultimaVez?.series) : calcularMeta(fila, ultimaVez?.series)
+  return descarga ? calcularMetaDescarga(fila, ultimaVez?.series) : calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
 }
 
 // { titulo, nota } de una meta de descarga, listos para mostrar.

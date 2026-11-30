@@ -62,10 +62,31 @@ export function inicioDeHoyISO() {
   return d.toISOString()
 }
 
+// Agrupa las series en sesiones (un ejercicio y un día local = una sesión). Devuelve
+// { [exercise_id]: [{ fecha, series }] } con las sesiones de la más reciente a la más antigua.
+export function agruparSesiones(logs) {
+  const porEjercicio = {}
+  for (const l of logs) {
+    const fecha = fechaLocalISO(new Date(l.realizado_en))
+    const sesiones = (porEjercicio[l.exercise_id] ??= [])
+    const sesion = sesiones.find((x) => x.fecha === fecha)
+    if (sesion) sesion.series.push(l)
+    else sesiones.push({ fecha, series: [l] })
+  }
+  for (const sesiones of Object.values(porEjercicio)) {
+    sesiones.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
+    for (const s of sesiones) s.series.sort((a, b) => (a.numero_serie ?? 0) - (b.numero_serie ?? 0))
+  }
+  return porEjercicio
+}
+
 // De todas las series anteriores, se queda con las del ENTRENAMIENTO MÁS RECIENTE
-// de cada ejercicio. Resultado: { [exercise_id]: { fecha, series: [...] } }
+// de cada ejercicio. Resultado: { [exercise_id]: { fecha, series: [...], semana? } }
 // Recibe los registros ordenados del más reciente al más antiguo.
-export function calcularUltimaVez(previos) {
+// Si se indica `semanaInicio` (el lunes local, inicioSemanaISO), cada ejercicio trae también
+// `semana: { inicio, sesiones, base }`: sus sesiones de ESA semana (de la más antigua a la más reciente)
+// y la última sesión anterior a ella. Con eso calcularMeta sabe si ya mejoró esta semana.
+export function calcularUltimaVez(previos, semanaInicio = null) {
   const mapa = {}
   for (const l of previos) {
     const fecha = fechaLocalISO(new Date(l.realizado_en))
@@ -75,6 +96,17 @@ export function calcularUltimaVez(previos) {
   }
   for (const k of Object.keys(mapa)) {
     mapa[k].series.sort((a, b) => (a.numero_serie ?? 0) - (b.numero_serie ?? 0))
+  }
+  if (semanaInicio) {
+    const sesiones = agruparSesiones(previos)
+    for (const k of Object.keys(mapa)) {
+      const lista = sesiones[k] ?? []
+      mapa[k].semana = {
+        inicio: semanaInicio,
+        sesiones: lista.filter((s) => s.fecha >= semanaInicio).reverse(),
+        base: lista.find((s) => s.fecha < semanaInicio) ?? null,
+      }
+    }
   }
   return mapa
 }

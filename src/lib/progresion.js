@@ -121,16 +121,86 @@ export function textoEscalera(escalera) {
 
 const IGUAL = (a, b) => Math.abs(a - b) < 0.001 // los pesos son decimales: no se comparan con ===
 
+// ---------------------------------------------------------------------
+// Tope semanal: si ya mejoraste esta semana, no se pide más (evita sobrecargar)
+// ---------------------------------------------------------------------
+
+// Rendimiento de UNA sesión: peso de trabajo (el más alto), mejores repeticiones a ese peso y,
+// solo en fuerza simple (escalera), cuántas series llegaron a esas repeticiones. null si no hay series válidas.
+function rendimientoDeSesion(series, sistema) {
+  const validas = (series ?? []).filter((s) => Number.isFinite(Number(s.peso_kg)) && Number(s.repeticiones) >= 1)
+  if (validas.length === 0) return null
+  const peso = Math.max(...validas.map((s) => Number(s.peso_kg)))
+  const alPeso = validas.filter((s) => IGUAL(Number(s.peso_kg), peso))
+  const reps = Math.max(...alPeso.map((s) => Number(s.repeticiones)))
+  const nSeries = sistema === 'escalera' ? alPeso.filter((s) => Number(s.repeticiones) >= reps).length : 0
+  return { peso, reps, series: nSeries, alPeso }
+}
+
+// ¿a rinde más que b? Primero más peso, luego más repeticiones, luego (escalera) más series.
+function esMejorRendimiento(a, b) {
+  if (!IGUAL(a.peso, b.peso)) return a.peso > b.peso
+  if (a.reps !== b.reps) return a.reps > b.reps
+  return a.series > b.series
+}
+
+// semana: { sesiones, base } de calcularUltimaVez. `sesiones` = las sesiones de ESTA semana
+// (lunes a domingo local) de más antigua a más reciente; `base` = la última sesión ANTERIOR a la semana.
+// Devuelve las series de la mejor sesión de la semana si ya MEJORÓ (más peso o más repeticiones que
+// la base; sin base, que la primera sesión de la semana), o null si no hubo mejora todavía.
+export function mejoraDeLaSemana(sistema, semana) {
+  if (!semana) return null
+  const evaluadas = (semana.sesiones ?? [])
+    .map((sesion) => ({ sesion, r: rendimientoDeSesion(sesion.series, sistema) }))
+    .filter((x) => x.r)
+  if (evaluadas.length === 0) return null
+  const base = semana.base ? rendimientoDeSesion(semana.base.series, sistema) : null
+  const referencia = base ?? evaluadas[0].r
+  let mejor = evaluadas[0]
+  for (const x of evaluadas.slice(1)) if (esMejorRendimiento(x.r, mejor.r)) mejor = x
+  return esMejorRendimiento(mejor.r, referencia) ? mejor.sesion.series : null
+}
+
+// Meta de "mantener": repite lo ya logrado esta semana (mismo peso y mismas reps/paso), sin subir nada.
+function metaMantener(fila, sistema, seriesMejora, salto) {
+  if (!seriesMejora) return null
+  const r = rendimientoDeSesion(seriesMejora, sistema)
+  if (!r) return null
+  if (sistema === 'doble') {
+    const { reps_min: min, reps_max: max } = fila
+    if (min == null || max == null) return null
+    return {
+      sistema, salto, series: fila.series, reps: Math.min(Math.max(r.reps, min), max),
+      peso_kg: r.peso, motivo: 'mantener_semana', mejor: r.reps,
+    }
+  }
+  const pasos = normalizarEscalera(fila.escalera)
+  if (pasos.length === 0) return null
+  let logrado = -1
+  pasos.forEach((e, i) => {
+    if (r.alPeso.filter((x) => Number(x.repeticiones) >= e.reps).length >= e.series) logrado = i
+  })
+  const i = Math.max(logrado, 0) // sin ningún paso cumplido, se mantiene el primero
+  return {
+    sistema, salto, totalPasos: pasos.length, series: pasos[i].series, reps: pasos[i].reps,
+    peso_kg: r.peso, motivo: 'mantener_semana', paso: i + 1,
+  }
+}
+
 // seriesUltimaVez: las series del entrenamiento anterior de ese ejercicio (lista de
 // { peso_kg, repeticiones }). Devuelve null si el ejercicio no tiene progresión o si
 // faltan datos para calcularla; si no, un objeto:
 //   { sistema, series, reps, peso_kg, motivo, mejor?, pesoAnterior?, salto }
-// motivo: 'inicio' | 'subir_rep' | 'subir_series' | 'subir_reps' | 'subir_peso' | 'reintentar'
-export function calcularMeta(fila, seriesUltimaVez) {
+// motivo: 'inicio' | 'subir_rep' | 'subir_series' | 'subir_reps' | 'subir_peso' | 'reintentar' | 'mantener_semana'
+// `semana` (opcional, de calcularUltimaVez): si ya mejoraste este ejercicio esta semana, la meta es
+// MANTENER lo logrado ('mantener_semana') en vez de pedir más; la progresión sigue la semana siguiente.
+export function calcularMeta(fila, seriesUltimaVez, semana = null) {
   const sistema = fila.progresion_tipo
   if (sistema !== 'doble' && sistema !== 'escalera') return null
 
   const salto = Number(fila.incremento_kg) || 2.5
+  const mantener = metaMantener(fila, sistema, mejoraDeLaSemana(sistema, semana), salto)
+  if (mantener) return mantener
   // Peso con el que arranca el atleta la primera vez: el inicial de este atleta o, si no hay, el sugerido.
   const pesoArranque = fila.peso_inicial_kg ?? fila.peso_sugerido_kg
   const pesoInicial = pesoArranque == null ? null : Number(pesoArranque)
@@ -211,6 +281,9 @@ export function textoMeta(meta) {
       break
     case 'subir_reps':
       nota = 'Completaste las series del paso anterior: ahora más repeticiones por serie.'
+      break
+    case 'mantener_semana':
+      nota = 'Esta semana ya mejoraste en este ejercicio: repite lo logrado y no subas más hasta la próxima semana, para no sobrecargarte.'
       break
     case 'subir_peso':
       nota = meta.pesoAnterior === 0

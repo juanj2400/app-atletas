@@ -473,7 +473,7 @@ export default function EntrenarDia() {
       setCierresHoy(u.cierresHoy)
       setRealizado(u.completado)
       setDescarga(base.descarga)
-      setUltimaVez(calcularUltimaVez(u.previos))
+      setUltimaVez(calcularUltimaVez(u.previos, semanaISO))
       setGuardadoEn(r.desdeCache ? r.guardadoEn : null)
       setError('')
       setCargando(false)

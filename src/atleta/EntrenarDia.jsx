@@ -97,6 +97,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
         user_id: userId,
         exercise_id: fila.exercise_id,
         routine_exercise_id: fila.id, // enlaza la serie con lo prescrito
+        con_pausa: fila.pausa_estiramiento === true, // variante en el momento de anotar (Récords las separa)
         sesion_id: sesionId,          // agrupa las series de este entrenamiento
         numero_serie: siguiente,
         repeticiones,
@@ -204,6 +205,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           </span>
         </div>
         <p className="text-sm text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
+        {fila.pausa_estiramiento && <p className="text-sm font-semibold text-enlace">Con pausa en el máximo estiramiento</p>}
         {textoDeMeta && (
           <div className="mt-2 rounded-xl border border-borde bg-hundido p-3">
             <p className="text-xs text-suave">{descarga ? 'Meta de hoy · Descarga' : 'Meta de hoy'}</p>
@@ -369,7 +371,7 @@ export default function EntrenarDia() {
             routines ( modo_hibrido ),
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe, pausa_estiramiento,
               exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio )
             )
           `)

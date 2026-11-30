@@ -11,13 +11,16 @@ export const TIPOS_EJERCICIO = [
   { valor: 'aislado', etiqueta: 'Aislado (una articulación)' },
 ]
 
-// ¿Se estima el 1RM de este tipo? Todo menos el aislado.
-export function aplica1RM(tipo) {
-  return tipo !== 'aislado'
+// ¿Se estima el 1RM? No en los aislados, ni en los ejercicios que el entrenador marcó con
+// `calcula_1rm = false` (accesorios compuestos como las hiperextensiones; migración 35).
+// Es la misma regla de la vista v_athlete_prs: (tipo <> 'aislado' y calcula_1rm).
+// `calcula` solo vale false cuando la base lo dice expresamente (null/undefined = sí).
+export function aplica1RM(tipo, calcula = true) {
+  return tipo !== 'aislado' && calcula !== false
 }
 
 // Texto corto para listas: "Aislado · sin 1RM", "Fuerza · con 1RM"
-export function textoTipo(tipo) {
+export function textoTipo(tipo, calcula = true) {
   const nombre = { compuesto: 'Compuesto', fuerza: 'Fuerza', halterofilia: 'Halterofilia', aislado: 'Aislado' }[tipo] ?? 'Sin clasificar'
-  return `${nombre} · ${aplica1RM(tipo) ? 'con' : 'sin'} 1RM`
+  return `${nombre} · ${aplica1RM(tipo, calcula) ? 'con' : 'sin'} 1RM`
 }

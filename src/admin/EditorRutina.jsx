@@ -99,6 +99,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     rpe: String(fila.rpe_objetivo ?? ''),
     bloque: bloqueDe(fila), // 'halterofilia' o 'musculacion' (solo cuenta en rutinas híbridas)
     pideRpe: fila.pide_rpe !== false, // ¿el atleta debe anotar el RPE en este ejercicio?
+    pausa: fila.pausa_estiramiento === true, // ¿se hace con pausa en el máximo estiramiento? (migración 35)
     descanso: String(fila.descanso_seg ?? ''),
     notas: fila.notas ?? '',
     // Progresión automática (migración 11). escalera = lista de parejas [[series, reps], ...].
@@ -198,7 +199,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     // 1) Datos básicos del ejercicio. Va primero porque set_progresion revisa las reps ya guardadas.
     const base = await supabase.from('routine_exercises')
       .update({
-        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe,
+        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe, pausa_estiramiento: f.pausa,
         bloque: hibrido ? f.bloque : 'musculacion',
         porcentaje_rm: trabajo.porcentaje, rm_referencia_kg: trabajo.rm,
         descanso_seg: descanso, notas: f.notas.trim() || null,
@@ -419,6 +420,22 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
             </select>
           </div>
         )}
+      </div>
+
+      {/* Pausa en máximo estiramiento: es una variante distinta; en Récords no se mezcla con la normal. */}
+      <div className="mt-3">
+        <p className={mini}>¿Con pausa en el máximo estiramiento?</p>
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <button type="button" aria-pressed={f.pausa} onClick={() => cambiar('pausa', true)} className={claseToggle(f.pausa)}>
+            Sí
+          </button>
+          <button type="button" aria-pressed={!f.pausa} onClick={() => cambiar('pausa', false)} className={claseToggle(!f.pausa)}>
+            No
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-suave">
+          Las series con pausa y sin pausa tienen récords separados. Cambiarlo no modifica las series ya hechas.
+        </p>
       </div>
 
       {/* Progresión automática: la meta de cada sesión se calcula con lo que el atleta anota. */}
@@ -820,7 +837,7 @@ export default function EditorRutina() {
             id, orden, nombre, notas,
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido )
             )
           )

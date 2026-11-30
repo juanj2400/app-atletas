@@ -17,6 +17,7 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
     grupo: ejercicio?.grupo_muscular ?? '',
     // En un ejercicio nuevo no hay tipo por defecto: el entrenador debe elegirlo a conciencia.
     tipo: ejercicio?.tipo_ejercicio ?? '',
+    calcula1rm: ejercicio?.calcula_1rm ?? true, // false = solo récord (peso/reps), sin 1RM estimado
     descripcion: ejercicio?.descripcion ?? '',
     video: ejercicio?.video_url ?? '',
     restringido: ejercicio?.restringido ?? false,
@@ -40,6 +41,7 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
       nombre,
       grupo_muscular: f.grupo.trim() || null,
       tipo_ejercicio: f.tipo,
+      calcula_1rm: f.calcula1rm,
       descripcion: f.descripcion.trim() || null,
       video_url: video || null,
       restringido: f.restringido,
@@ -81,6 +83,15 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
       <p className="-mt-0.5 text-xs text-suave">
         Compuesto, fuerza y halterofilia muestran 1RM estimado en los récords. Aislado solo guarda las mejores repeticiones con cada peso.
       </p>
+      {f.tipo !== 'aislado' && (
+        <label className="flex min-h-11 items-start gap-2 text-sm">
+          <input type="checkbox" checked={f.calcula1rm} onChange={(e) => cambiar('calcula1rm', e.target.checked)} className="mt-1" />
+          <span>
+            Estimar 1RM (fórmula de Epley). Desmárcalo en accesorios con varias articulaciones que no son un levantamiento principal
+            (por ejemplo, hiperextensiones): en Récords solo se guardará su mejor peso y repeticiones.
+          </span>
+        </label>
+      )}
 
       <label htmlFor={`${pre}-desc`} className="text-sm text-suave">Cómo se hace (opcional; lo ve el atleta)</label>
       <textarea id={`${pre}-desc`} rows={2} maxLength={1000} value={f.descripcion} onChange={(e) => cambiar('descripcion', e.target.value)}

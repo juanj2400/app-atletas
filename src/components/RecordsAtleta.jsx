@@ -4,7 +4,8 @@
 //
 // Qué se ve:
 //   1) Ranking visual: 1RM estimado de los ejercicios con mayor marca (barras). Solo entran
-//      los compuestos, de fuerza y de halterofilia: los AISLADOS no tienen 1RM.
+//      los que estiman 1RM (no los aislados ni los marcados sin 1RM). Cada variante («con pausa
+//      en máximo estiramiento») es un récord aparte: nunca se mezcla con la normal.
 //   2) Un buscador de ejercicio (cuadro de búsqueda + lista con la marca de cada uno). Las
 //      gráficas NO se dibujan hasta elegir uno; al elegirlo se ve su tarjeta (mejor serie y 1RM;
 //      en los aislados, el mayor peso sin 1RM) con:
@@ -25,6 +26,7 @@ import {
   calcularProgreso1RM, calcularEvolucionPesoReps, esRecordReciente, fechaCortaDeTimestamp, filtrarEjercicios, textoKg,
 } from '../lib/records'
 import { formatearFechaCorta } from '../lib/fechas'
+import { claveVariante, nombreConVariante } from '../lib/variantes'
 import { BOTON_SEC, CAMPO, TARJETA } from '../lib/estilos'
 import GraficosRecordLazy from './GraficosRecordLazy'
 
@@ -46,7 +48,7 @@ function RankingRecords({ records }) {
       </div>
       <ul className="flex flex-col gap-3">
         {top.map((r) => (
-          <li key={r.exercise_id}>
+          <li key={r.clave}>
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm">{r.ejercicio}</span>
               <span className="text-sm font-bold">{textoKg(r.e1rm_kg)} kg</span>
@@ -64,7 +66,7 @@ function RankingRecords({ records }) {
 // ---------------------------------------------------------------------
 // Detalle de un ejercicio (se carga SOLO cuando se despliega)
 // ---------------------------------------------------------------------
-function DetalleEjercicio({ userId, exerciseId, aplica1RM }) {
+function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM }) {
   const [marcas, setMarcas] = useState([])
   const [progreso, setProgreso] = useState([])
   const [evolucion, setEvolucion] = useState([]) // peso máximo y reps por entrenamiento
@@ -77,11 +79,11 @@ function DetalleEjercicio({ userId, exerciseId, aplica1RM }) {
     Promise.all([
       supabase.from('v_best_reps_by_weight')
         .select('peso_kg, reps_max, rpe, fecha_mejor, series_totales')
-        .eq('user_id', userId).eq('exercise_id', exerciseId)
+        .eq('user_id', userId).eq('exercise_id', exerciseId).eq('con_pausa', conPausa) // solo esta variante
         .order('peso_kg', { ascending: false }),
       supabase.from('routine_logs')
         .select('exercise_id, numero_serie, repeticiones, peso_kg, rpe, realizado_en')
-        .eq('user_id', userId).eq('exercise_id', exerciseId)
+        .eq('user_id', userId).eq('exercise_id', exerciseId).eq('con_pausa', conPausa) // solo esta variante
         .order('realizado_en', { ascending: false })
         .limit(500), // tope de seguridad: Supabase entrega máximo 1.000 filas
     ]).then(([m, l]) => {
@@ -96,7 +98,7 @@ function DetalleEjercicio({ userId, exerciseId, aplica1RM }) {
       setCargando(false)
     })
     return () => { cancelado = true }
-  }, [userId, exerciseId, aplica1RM])
+  }, [userId, exerciseId, conPausa, aplica1RM])
 
   if (cargando) return <p className="mt-3 text-sm text-suave">Cargando...</p>
   if (error) return <p role="alert" className="mt-3 text-sm text-alerta">{error}</p>
@@ -164,10 +166,10 @@ function BuscadorEjercicio({ records, onElegir }) {
       ) : (
         <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
           {coincidencias.map((r) => (
-            <li key={r.exercise_id}>
+            <li key={r.clave}>
               <button
                 type="button"
-                onClick={() => onElegir(r.exercise_id)}
+                onClick={() => onElegir(r.clave)}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-borde bg-hundido px-3 py-2 text-left"
               >
                 <span>
@@ -197,15 +199,22 @@ export default function RecordsAtleta({ userId }) {
     let cancelado = false
     supabase
       .from('v_athlete_prs')
-      .select('exercise_id, ejercicio, grupo_muscular, peso_kg, repeticiones, rpe, e1rm_kg, fecha_pr, aplica_1rm')
+      .select('exercise_id, ejercicio, grupo_muscular, peso_kg, repeticiones, rpe, e1rm_kg, fecha_pr, aplica_1rm, con_pausa')
       .eq('user_id', userId)
       .order('ejercicio')
       .then(({ data, error }) => {
         if (cancelado) return
         if (error) setError('No se pudieron cargar los récords.')
         else {
-          setRecords(data)
-          setElegido(data.length === 1 ? data[0].exercise_id : null) // con un solo ejercicio no hay qué buscar
+          // Cada variante (normal / con pausa) es un récord aparte: se identifica por ejercicio + variante
+          // y el nombre mostrado ya lleva la variante, así el buscador y el ranking no las confunden.
+          const lista = data.map((x) => ({
+            ...x,
+            clave: claveVariante(x.exercise_id, x.con_pausa),
+            ejercicio: nombreConVariante(x.ejercicio, x.con_pausa),
+          }))
+          setRecords(lista)
+          setElegido(lista.length === 1 ? lista[0].clave : null) // con un solo récord no hay qué buscar
         }
         setCargando(false)
       })
@@ -218,7 +227,7 @@ export default function RecordsAtleta({ userId }) {
     return <p className={`${TARJETA} text-suave`}>Aún no hay series registradas, así que todavía no hay récords.</p>
   }
 
-  const r = records.find((x) => x.exercise_id === elegido) ?? null
+  const r = records.find((x) => x.clave === elegido) ?? null
 
   return (
     <div className="flex flex-col gap-4">
@@ -252,13 +261,13 @@ export default function RecordsAtleta({ userId }) {
               </p>
             </>
           ) : (
-            // Ejercicio aislado: no se estima 1RM, solo se destaca el mayor peso movido
+            // Aislado o accesorio sin 1RM: solo se destaca el mayor peso movido
             <>
               <p className="mt-2 text-2xl font-bold">
                 {textoKg(r.peso_kg)} kg × {r.repeticiones} <span className="text-sm font-normal text-suave">mayor peso</span>
               </p>
               <p className="text-sm text-suave">
-                Ejercicio aislado: sin 1RM estimado · {fechaCortaDeTimestamp(r.fecha_pr)}
+                Sin 1RM estimado (aislado o accesorio) · {fechaCortaDeTimestamp(r.fecha_pr)}
               </p>
             </>
           )}
@@ -269,7 +278,7 @@ export default function RecordsAtleta({ userId }) {
             </button>
           )}
           {/* key: al cambiar de ejercicio el detalle se vuelve a crear y pide sus propios datos */}
-          <DetalleEjercicio key={r.exercise_id} userId={userId} exerciseId={r.exercise_id} aplica1RM={r.aplica_1rm} />
+          <DetalleEjercicio key={r.clave} userId={userId} exerciseId={r.exercise_id} conPausa={r.con_pausa} aplica1RM={r.aplica_1rm} />
         </section>
       )}
     </div>

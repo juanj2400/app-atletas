@@ -41,6 +41,8 @@ function descripcion(e) {
     ['Porcentaje del RM', e.porcentaje_rm == null ? 'sin porcentaje' : `${formatearPorcentaje(e.porcentaje_rm)} %`],
     ['RM de referencia', kgONada(e.rm_referencia_kg, 'sin RM')],
     ['Bloque', e.bloque === 'halterofilia' ? 'halterofilia' : 'musculación'],
+    // Migración 35. Las fotos anteriores no lo traen: se leen como "sin pausa".
+    ['Pausa en máximo estiramiento', e.pausa_estiramiento === true ? 'con pausa' : 'sin pausa'],
     ['Día', e.dia_nombre],
   ]
 }

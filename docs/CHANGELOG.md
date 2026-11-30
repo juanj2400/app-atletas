@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-29 · Pausa en máximo estiramiento y 1RM controlable por ejercicio
+- **db (migración 35, aplicar ANTES del código):** `routine_exercises.pausa_estiramiento`, `routine_logs.con_pausa`, `exercises.calcula_1rm`; vistas `v_athlete_prs` y `v_best_reps_by_weight` separan por variante (`con_pausa`); `aplica_1rm = tipo <> 'aislado' y calcula_1rm`; hiperextensiones del catálogo base quedan sin 1RM; `duplicate_routine`, `duplicate_routine_day` y `foto_rutina` incluyen la pausa.
+- **feat (entrenador):** opción Sí/No «¿Con pausa en el máximo estiramiento?» en cada ejercicio de la rutina; casilla «Estimar 1RM» en la biblioteca de ejercicios; el historial de periodos compara la pausa.
+- **feat (atleta):** la serie se guarda con su variante (también sin señal); Récords muestra «X con pausa en máximo estiramiento» como récord aparte.
+- **docs:** invariantes 12 y 13 de `AGENTS.md`.
+
 ## 2026-11-29 · Paso 48 — Duplicar día y reordenar días en el editor de rutinas
 - **feat (entrenador):** botón **«Duplicar día»** en cada día del editor: crea una copia al **final** de la rutina con todos sus ejercicios y su configuración (bloque halterofilia/musculación, series, reps, RPE, descanso, progresión doble/escalera, % del RM y también peso inicial y RM de referencia, porque es el mismo atleta). Nombre automático «Día N · …» (`nombreParaCopia`, `lib/nombresDia.js`), sin pisar el día original ni los demás. Se bloquea mientras el día tenga cambios sin guardar (se copia lo guardado). Nuevos botones **↑/↓** para **reordenar días** (renumera 1..n; no atómico: varios `update` seguidos). El número dentro del nombre no se renumera solo al mover.
 - **db:** `migracion_34_duplicar_dia.sql` — RPC atómica `duplicate_routine_day(p_day_id, p_nombre)` (solo admin, `security definer`, bloqueo por rutina para no repetir `orden`). Sin sentencias destructivas. **Aplicar SQL primero (después de la 33).**

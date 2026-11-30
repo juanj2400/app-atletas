@@ -309,3 +309,86 @@ export function reequilibrar(estado, cambio, bloqueados = []) {
 
   return { estado: { kcal, ...g }, avisos }
 }
+
+// ───────────── Días de entreno / trabajo y reducción opcional en los días libres (migración 39) ─────────────
+// El plan guarda qué días (ISO: 1 = lunes ... 7 = domingo) el atleta entrena y trabaja. Un día LIBRE es el
+// que no está en ninguno. Si el entrenador configuró una reducción (1–50 %), en los días libres se quita ese
+// % de las calorías SOLO de carbohidratos: la proteína y las grasas no cambian. Es SOLO el objetivo del día
+// (lo que ve el atleta y con lo que se compara su balance semanal); el menú de «Comidas del día» sigue siendo
+// uno solo, armado con el objetivo completo del plan.
+export const DIAS_SEMANA = [
+  { valor: 1, corto: 'L', etiqueta: 'Lunes' },
+  { valor: 2, corto: 'M', etiqueta: 'Martes' },
+  { valor: 3, corto: 'X', etiqueta: 'Miércoles' },
+  { valor: 4, corto: 'J', etiqueta: 'Jueves' },
+  { valor: 5, corto: 'V', etiqueta: 'Viernes' },
+  { valor: 6, corto: 'S', etiqueta: 'Sábado' },
+  { valor: 7, corto: 'D', etiqueta: 'Domingo' },
+]
+export const REDUCCION_MIN_PCT = 1
+export const REDUCCION_MAX_PCT = 50
+export const ETIQUETA_TIPO_DIA = {
+  entreno: 'Día de entreno', trabajo: 'Día de trabajo', entreno_trabajo: 'Entreno y trabajo', libre: 'Día libre',
+}
+
+// Día ISO (1 = lunes ... 7 = domingo) de una fecha "YYYY-MM-DD" (sin depender de la zona horaria).
+export function diaISO(fechaISO) {
+  const d = new Date(`${fechaISO}T12:00:00Z`).getUTCDay() // 0 = domingo
+  return d === 0 ? 7 : d
+}
+
+// ¿El plan tiene configurados los días? (si no, no hay tipo de día ni reducción)
+export const tieneDias = (plan) => Array.isArray(plan?.dias_entrena) && Array.isArray(plan?.dias_trabaja)
+
+// 'entreno' | 'trabajo' | 'entreno_trabajo' | 'libre' | null (sin días configurados)
+export function tipoDeDia(plan, dia) {
+  if (!tieneDias(plan)) return null
+  const e = plan.dias_entrena.includes(dia)
+  const t = plan.dias_trabaja.includes(dia)
+  if (e && t) return 'entreno_trabajo'
+  if (e) return 'entreno'
+  if (t) return 'trabajo'
+  return 'libre'
+}
+
+// Objetivo de un día de la semana (1..7): { tipo, kcal, proteina, carbohidratos, grasas, reducido, reduccionKcal, limitado }.
+// Reduce solo si hay % configurado Y el día es libre. Si los carbohidratos del plan no alcanzan para quitar todo
+// lo pedido, se quita lo que hay (`limitado: true`) y NO se tocan proteína ni grasas.
+export function objetivoDelDia(plan, dia) {
+  const base = {
+    kcal: plan.calorias_objetivo, proteina: plan.proteina_g ?? 0,
+    carbohidratos: plan.carbohidratos_g ?? 0, grasas: plan.grasas_g ?? 0,
+  }
+  const tipo = tipoDeDia(plan, dia)
+  const pct = Number(plan.reduccion_dias_libres_pct) || 0
+  if (tipo !== 'libre' || pct <= 0) return { tipo, ...base, reducido: false, reduccionKcal: 0, limitado: false }
+
+  const pedido = Math.round((base.kcal * pct) / 100)
+  const carbos = Math.max(0, Math.round(base.carbohidratos - pedido / 4))
+  const reduccionKcal = (base.carbohidratos - carbos) * 4
+  return {
+    tipo, ...base, carbohidratos: carbos, kcal: base.kcal - reduccionKcal,
+    reducido: reduccionKcal > 0, reduccionKcal, limitado: reduccionKcal < pedido - 2,
+  }
+}
+
+// Objetivo de una FECHA ("YYYY-MM-DD") según el plan.
+export const objetivoDeFecha = (plan, fechaISO) => objetivoDelDia(plan, diaISO(fechaISO))
+
+// Los 7 días lunes–domingo con su objetivo, más el promedio semanal y avisos.
+export function tablaSemana(plan) {
+  const dias = DIAS_SEMANA.map((d) => ({ ...d, ...objetivoDelDia(plan, d.valor) }))
+  const promedioKcal = Math.round(dias.reduce((s, d) => s + d.kcal, 0) / 7)
+  const avisos = []
+  const reducidos = dias.filter((d) => d.reducido)
+  if (Number(plan.reduccion_dias_libres_pct) > 0 && tieneDias(plan) && !dias.some((d) => d.tipo === 'libre')) {
+    avisos.push('Todos los días tienen entreno o trabajo: no hay días libres y la reducción no se aplica.')
+  }
+  if (reducidos.some((d) => d.limitado)) {
+    avisos.push('Los carbohidratos del plan no alcanzan para quitar todo lo pedido: se quita lo que hay (proteína y grasas no se tocan).')
+  }
+  if (plan.tmb_kcal != null && reducidos.some((d) => d.kcal < plan.tmb_kcal)) {
+    avisos.push(`En los días libres las calorías quedan por debajo del metabolismo basal (${plan.tmb_kcal} kcal): revisa el porcentaje.`)
+  }
+  return { dias, promedioKcal, avisos }
+}

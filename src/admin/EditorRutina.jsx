@@ -121,6 +121,8 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   // Mientras el formulario sea igual a la foto, el botón queda en «Guardado» y bloqueado.
   const [fotoGuardada, setFotoGuardada] = useState(() => JSON.stringify(f))
   const [guardando, setGuardando] = useState(false)
+  const [reemplazando, setReemplazando] = useState(false) // ¿está abierto el selector para reemplazar el ejercicio?
+  const [cambiando, setCambiando] = useState(false) // ¿se está reemplazando ahora mismo?
   // Sube en 1 cada vez que el ejercicio se guarda bien: la tarjeta se pliega sola (ver `cerrarSenal` en Plegable).
   const [cierres, setCierres] = useState(0)
   const hayCambios = JSON.stringify(f) !== fotoGuardada
@@ -247,6 +249,33 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   function quitar() {
     if (!window.confirm(`¿Quitar ${fila.exercises.nombre} de este día?`)) return
     aplicar(supabase.from('routine_exercises').delete().eq('id', fila.id).select('id'), 'Ejercicio quitado.')
+  }
+
+  // Reemplazar: cambia el ejercicio de ESTA fila sin borrarla (migración 38). La función de la base de datos
+  // conserva el orden, el bloque, las series, reps, RPE, descanso, notas y la progresión, y reinicia lo que era
+  // propio del ejercicio anterior (peso inicial, RM de referencia y, fuera de halterofilia, el % del RM).
+  async function reemplazar(nuevo) {
+    if (cambiando) return
+    const detalle = 'Se conservan el orden, el bloque, las series, las repeticiones, el RPE, el descanso y las notas. '
+      + 'Se reinician el peso inicial, el RM de referencia y el % del RM (salvo en halterofilia), porque eran del ejercicio anterior.'
+    if (!window.confirm(`¿Reemplazar «${fila.exercises.nombre}» por «${nuevo.nombre}»?\n\n${detalle}`)) return
+    setCambiando(true)
+    const { error: errorBD } = await supabase.rpc('reemplazar_ejercicio_rutina', {
+      p_routine_exercise_id: fila.id,
+      p_exercise_id: nuevo.id,
+    })
+    setCambiando(false)
+    if (errorBD) {
+      // Los mensajes de la función ya vienen redactados en español (código P0001 o 42501).
+      const redactado = errorBD.code === 'P0001' || errorBD.code === '42501'
+      return setError(redactado ? errorBD.message : 'No se pudo reemplazar el ejercicio. Inténtalo de nuevo.')
+    }
+    setReemplazando(false)
+    // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina (la fila se vuelve a montar con el ejercicio nuevo).
+    aplicar(
+      Promise.resolve({ data: [{ id: fila.id }], error: null }),
+      `Ejercicio reemplazado por ${nuevo.nombre}. Revisa su peso inicial y su RM si los usabas.`,
+    )
   }
 
   const mini = 'text-xs text-suave'
@@ -512,8 +541,26 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
         <button type="button" onClick={guardar} disabled={!hayCambios || guardando} className={BOTON}>
           {guardando ? 'Guardando...' : hayCambios ? 'Guardar' : 'Guardado'}
         </button>
+        <button type="button" onClick={() => { setReemplazando(true); setError('') }} disabled={hayCambios || guardando || cambiando || reemplazando} className={BOTON_SEC}>
+          {cambiando ? 'Reemplazando...' : 'Reemplazar'}
+        </button>
         <button type="button" onClick={quitar} className={`${BOTON_SEC} text-alerta`}>Quitar</button>
       </div>
+      {hayCambios && <p className="mt-1 text-xs text-suave">Guarda los cambios de este ejercicio antes de reemplazarlo.</p>}
+      {reemplazando && (
+        <div className="mt-3">
+          <SelectorEjercicio
+            titulo={`Reemplazar ${fila.exercises.nombre}`}
+            textoBoton="Usar este"
+            pregunta="¿Usarlo de todos modos?"
+            grupoInicial={fila.exercises.grupo_muscular || ''}
+            excluirId={fila.exercise_id}
+            listaNegra={listaNegra}
+            onElegir={reemplazar}
+            onCerrar={() => setReemplazando(false)}
+          />
+        </div>
+      )}
       </Plegable>
     </li>
   )
@@ -703,10 +750,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
                   {hibrido ? `Sin ejercicios de ${b.titulo.toLowerCase()} en este día.` : 'Este día aún no tiene ejercicios.'}
                 </p>
               )}
+              {/* La clave incluye exercise_id: al reemplazar un ejercicio, la fila se vuelve a montar con sus datos nuevos. */}
               <ul className="flex flex-col gap-3">
                 {filas.map((fila, i) => (
                   <FilaEjercicio
-                    key={fila.id}
+                    key={`${fila.id}:${fila.exercise_id}`}
                     fila={fila}
                     listaNegra={listaNegra}
                     aplicar={aplicar}

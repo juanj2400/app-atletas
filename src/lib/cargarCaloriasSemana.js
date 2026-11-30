@@ -17,7 +17,7 @@ export async function cargarCaloriasSemana(atletaId, lunesISO) {
       .lte('fecha', sumarDiasISO(lunesISO, 7))
       .order('fecha', { ascending: true }),
     supabase.from('nutrition_plans')
-      .select('calorias_objetivo, vigente_desde, vigente_hasta')
+      .select('calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, dias_entrena, dias_trabaja, reduccion_dias_libres_pct, vigente_desde, vigente_hasta')
       .eq('user_id', atletaId)
       .lte('vigente_desde', inicioDeFechaISO(sumarDiasISO(lunesISO, 7)))
       .or(`vigente_hasta.is.null,vigente_hasta.gte.${inicioDeFechaISO(lunesISO)}`)

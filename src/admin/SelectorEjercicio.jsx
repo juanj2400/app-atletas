@@ -11,15 +11,19 @@ const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 // avisarRestringidos: pide confirmación si el ejercicio es restringido (lo usa el editor de rutinas).
 // Se desactiva cuando el propio selector sirve para AGREGAR a la lista negra.
+// grupoInicial: grupo muscular con el que arranca el filtro (al reemplazar, el del ejercicio actual).
+// excluirId: ejercicio que no debe aparecer (al reemplazar, el que ya está en el día).
+// pregunta: texto de la confirmación si el ejercicio es restringido o está en la lista negra.
 export default function SelectorEjercicio({
   listaNegra, onElegir, onCerrar,
   avisarRestringidos = true, textoBoton = 'Agregar', titulo = 'Elegir ejercicio',
+  grupoInicial = '', excluirId = null, pregunta = '¿Agregarlo de todos modos?',
 }) {
   const [ejercicios, setEjercicios] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [busqueda, setBusqueda] = useState('')
-  const [grupo, setGrupo] = useState('')
+  const [grupo, setGrupo] = useState(grupoInicial)
 
   useEffect(() => {
     supabase
@@ -37,7 +41,7 @@ export default function SelectorEjercicio({
   const grupos = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
   const texto = normalizar(busqueda)
   const resultados = ejercicios
-    .filter((e) => (!grupo || e.grupo_muscular === grupo) && normalizar(e.nombre).includes(texto))
+    .filter((e) => e.id !== excluirId && (!grupo || e.grupo_muscular === grupo) && normalizar(e.nombre).includes(texto))
     .slice(0, 30) // mostramos máximo 30 para que la lista no sea eterna
 
   function elegir(ejercicio) {
@@ -46,7 +50,7 @@ export default function SelectorEjercicio({
       : listaNegra.has(ejercicio.id)
         ? 'Este ejercicio está en la lista negra de este atleta.'
         : null
-    if (aviso && avisarRestringidos && !window.confirm(`${aviso} ¿Agregarlo de todos modos?`)) return
+    if (aviso && avisarRestringidos && !window.confirm(`${aviso} ${pregunta}`)) return
     onElegir(ejercicio)
   }
 

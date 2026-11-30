@@ -46,6 +46,7 @@ import BuscadorAlimentos from './BuscadorAlimentos'
 import ObjetivoDieta from './ObjetivoDieta'
 import Plegable from '../components/Plegable'
 import EleccionesComidas from './EleccionesComidas'
+import ArmarComidas from './ArmarComidas'
 import CopiarMenuAAtleta from './CopiarMenuAAtleta'
 import { borrarBorradorCopiado, guardarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
 
@@ -660,6 +661,17 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             onLiberar={liberarFijados}
             onPesoComida={cambiarPesoComida}
           />
+
+          <div className={TARJETA}>
+            <ArmarComidas
+              plan={plan}
+              cargandoPlan={cargandoPlan}
+              hayComidas={borrador.some((c) => c.alimentos.length > 0)}
+              paso={paso}
+              // La propuesta entra como borrador SIN GUARDAR (los gramos ya vienen calculados con el plan).
+              onAplicar={(r) => { setMensaje(null); setBorrador(r.comidas); setAvisos(r.avisos) }}
+            />
+          </div>
 
           {borrador.length === 0 && (
             <div className={TARJETA}>

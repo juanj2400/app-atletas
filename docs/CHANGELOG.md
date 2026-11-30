@@ -4,6 +4,21 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-30 · Días de entreno/trabajo y reducción opcional en días libres
+- **db (migración 39):** `nutrition_plans.dias_entrena`, `dias_trabaja` y `reduccion_dias_libres_pct` (con CHECK); `set_nutrition_plan` se reemplaza con 3 parámetros nuevos opcionales (contiene `drop function`; se puede repetir).
+- **feat (plan nutricional):** el configurador pregunta qué días entrena y trabaja el atleta y, opcionalmente, reduce un % de las calorías (1–50) los días libres, **solo de carbohidratos**. Vista previa de la semana con avisos (sin días libres, carbohidratos insuficientes, kcal bajo el TMB).
+- **feat (atleta):** «Tu objetivo diario» muestra el objetivo de HOY (tipo de día, kcal y macros) y la semana. El balance semanal de calorías compara cada día con su objetivo y la adherencia usa el promedio semanal.
+- **feat (armado de comidas):** el número de opciones por comida ya no es fijo en 3: se elige 1, 2 o 3 (máximo de la app).
+- **Alcance:** solo cambia el objetivo del día; el menú de «Comidas del día» sigue siendo uno solo con el objetivo completo.
+- **Orden de despliegue:** aplicar la migración 39 en Supabase ANTES de subir el código (los selects del plan leen las columnas nuevas).
+- **docs:** `ARQUITECTURA` (punto 6f), `REQUERIMIENTOS` y `supabase/sql/README.md`.
+
+## 2026-11-30 · Reemplazar ejercicio en la rutina y armado automático de comidas
+- **feat (rutinas, migración 38):** cada ejercicio de un día tiene el botón «Reemplazar». La RPC `reemplazar_ejercicio_rutina(uuid, uuid)` (solo admin) cambia el ejercicio de la fila SIN borrarla: se conservan el orden, el bloque, las series, las repeticiones, el RPE, el descanso, las notas y la progresión; se reinician el peso inicial, el RM de referencia y el % del RM (salvo halterofilia, regla de la migración 30). La foto de la rutina (migración 22) se toma antes del cambio; las series y los cierres del ejercicio anterior se desenlazan de la fila pero conservan su `exercise_id`, así que el historial y los récords no se pierden y el ejercicio nuevo no hereda series. `SelectorEjercicio` recibe `grupoInicial`, `excluirId` y `pregunta`.
+- **feat (nutrición):** «Comidas del día» tiene el panel «Armar con mi lista de alimentos»: el entrenador elige alimentos del catálogo y se propone desayuno, almuerzo y cena con las opciones que se elijan por comida, de 1 a 3 (`lib/armarComidas.js`, `admin/ArmarComidas.jsx`; el 3 es el tope de la app, `MAX_OPCIONES`). Usa el Plan nutricional vigente y el motor de `lib/dieta.js` (opción 1 reparte el día; las alternativas igualan la opción 1). La coherencia por comida se decide con una heurística por nombre y categoría (avena solo en desayuno, lentejas en almuerzo y cena, lo dulce solo con lácteos...). La propuesta entra como borrador SIN GUARDAR y avisa si la lista es corta o el día no llega al plan.
+- **Orden de despliegue:** aplicar la migración 38 en Supabase ANTES de subir el código (el botón «Reemplazar» llama a esa RPC). El armado de comidas no necesita SQL.
+- **docs:** `ARQUITECTURA` (punto 6e, RPC y archivos), `REQUERIMIENTOS`, `AGENTS` (invariante 5) y `supabase/sql/README.md`.
+
 ## 2026-11-29 · Músculo Aductores, más ejercicios y alimentos elaborados
 - **db (migración 37, solo datos):** nuevo grupo muscular **Aductores** (aparece solo en Biblioteca de ejercicios, Volumen muscular y Objetivos de volumen porque la app lee `muscle_groups`); **71 ejercicios nuevos** de musculación con sus músculos principales (1.0) y secundarios (0.5), 9 de ellos trabajan los aductores; y **50 alimentos compuestos o elaborados** (hamburguesas, pizza, empanadas, platos colombianos, sopas, pastas, desayunos y postres) con macros por 100 g y porción genérica.
 - **Regla de récords:** todos los aislados y accesorios nuevos quedan con `calcula_1rm = false` (solo récord de peso/reps, sin 1RM estimado); solo 7 levantamientos principales bilaterales lo conservan.

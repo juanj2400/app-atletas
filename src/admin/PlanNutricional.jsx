@@ -18,7 +18,7 @@ import { BOTON_SEC, TARJETA } from '../lib/estilos'
 import PlanNutricionalCard from '../components/PlanNutricionalCard'
 import ConfiguradorPlan from './ConfiguradorPlan'
 
-const COLUMNAS = 'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, origen, vigente_desde, vigente_hasta, notas, objetivo_fisico, intensidad, tipo_dieta, tmb_kcal, gasto_kcal, peso_base_kg'
+const COLUMNAS = 'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, origen, vigente_desde, vigente_hasta, notas, objetivo_fisico, intensidad, tipo_dieta, tmb_kcal, gasto_kcal, peso_base_kg, dias_entrena, dias_trabaja, reduccion_dias_libres_pct'
 const etiqueta = (lista, valor) => lista.find((o) => o.valor === valor)?.etiqueta
 
 // estaturaCm: la estatura vigente de la ficha (se edita en la cabecera); manda sobre la que se cargó aquí.

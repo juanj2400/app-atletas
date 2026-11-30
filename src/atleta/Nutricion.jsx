@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { resumirMediciones } from '../lib/mediciones'
 import { textoAdherencia } from '../lib/nutricion'
+import { tablaSemana } from '../lib/planNutricional'
 import { hayMacros, resumenComidas, totalesAsignados, ultimaActualizacion } from '../lib/comidas'
 import { cargarComidas } from '../lib/cargarComidas'
 import { cargarConCache } from '../lib/cacheOffline'
@@ -44,7 +45,7 @@ export default function Nutricion() {
     cargarConCache(perfil.id, 'nutricion', async () => {
       const [p, m, c, ce] = await Promise.all([
         supabase.from('nutrition_plans')
-          .select('id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, vigente_desde, notas, objetivo_fisico, intensidad, tipo_dieta')
+          .select('id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, vigente_desde, notas, objetivo_fisico, intensidad, tipo_dieta, dias_entrena, dias_trabaja, reduccion_dias_libres_pct')
           .eq('user_id', perfil.id).is('vigente_hasta', null).maybeSingle(),
         supabase.from('metrics')
           .select('id, fecha, peso_corporal_kg, perimetro_cintura_cm, calorias_consumidas, estado_calorico, notas')
@@ -113,7 +114,7 @@ export default function Nutricion() {
   }
 
   const { promedioKcal7, diasKcal7 } = resumirMediciones(mediciones)
-  const adherencia = plan ? textoAdherencia(promedioKcal7, plan.calorias_objetivo) : null
+  const adherencia = plan ? textoAdherencia(promedioKcal7, tablaSemana(plan).promedioKcal) : null
   const actualizado = ultimaActualizacion(comidas)
   // Total del día de las comidas (suma de los macros guardados con cada alimento del catálogo)
   const totalComidas = hayMacros(comidas)
@@ -162,7 +163,7 @@ export default function Nutricion() {
 
       {plan && (
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <PlanNutricionalCard plan={plan} titulo="Tu objetivo diario" />
+          <PlanNutricionalCard plan={plan} titulo="Tu objetivo diario" hoy={hoy} />
 
           <div className={TARJETA}>
             <p className="font-semibold">Tus últimos 7 días</p>

@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
 export const COLUMNAS_PLAN_VIGENTE =
-  'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, objetivo_fisico, intensidad, tipo_dieta, vigente_desde'
+  'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, objetivo_fisico, intensidad, tipo_dieta, vigente_desde, dias_entrena, dias_trabaja, reduccion_dias_libres_pct'
 
 export function usePlanVigente(atletaId, version = 0) {
   const [estado, setEstado] = useState({ plan: null, cargando: true, error: '' })

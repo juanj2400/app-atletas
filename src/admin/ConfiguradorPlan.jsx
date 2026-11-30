@@ -19,8 +19,8 @@ import { useHoy } from '../lib/useHoy'
 import { diferenciaMacrosPct } from '../lib/nutricion'
 import { ESTADOS_CALORICOS, textoEstadoCalorico } from '../lib/opciones'
 import {
-  INTENSIDADES, NIVELES_ACTIVIDAD, OBJETIVOS, SEXOS, TIPOS_DIETA,
-  calcularPlan, estadoCaloricoDe, kcalDeMacrosG, leerNumeroPlan, porcentajes, reequilibrar,
+  DIAS_SEMANA, INTENSIDADES, NIVELES_ACTIVIDAD, OBJETIVOS, REDUCCION_MAX_PCT, REDUCCION_MIN_PCT, SEXOS, TIPOS_DIETA,
+  calcularPlan, tablaSemana, estadoCaloricoDe, kcalDeMacrosG, leerNumeroPlan, porcentajes, reequilibrar,
 } from '../lib/planNutricional'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 
@@ -118,6 +118,11 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
   const [mensaje, setMensaje] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [pesoSugerido, setPesoSugerido] = useState(null)
+  // Días del atleta (ISO 1..7) y reducción opcional en los días libres (solo carbohidratos)
+  const [diasEntrena, setDiasEntrena] = useState(() => activo?.dias_entrena ?? [])
+  const [diasTrabaja, setDiasTrabaja] = useState(() => activo?.dias_trabaja ?? [])
+  const [reducir, setReducir] = useState(() => activo?.reduccion_dias_libres_pct != null)
+  const [reduccionTexto, setReduccionTexto] = useState(() => String(activo?.reduccion_dias_libres_pct ?? 10))
 
   // Entradas del cálculo según lo que hay en pantalla
   const argumentos = (d = datos, c = config, g = gastoTexto) => ({
@@ -207,6 +212,22 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
   // Con configuración completa el estado calórico sale de comparar calorías y gasto.
   const estadoAuto = completo ? estadoCaloricoDe(valores.kcal, calculo.gasto) : ''
 
+  const alternarDia = (valor, lista, setLista) => {
+    setLista(lista.includes(valor) ? lista.filter((d) => d !== valor) : [...lista, valor].sort((a, b) => a - b))
+    setMensaje(null)
+  }
+  const configuraDias = reducir || diasEntrena.length > 0 || diasTrabaja.length > 0
+  const reduccionPct = reducir ? numeroONull(reduccionTexto) : null
+  const reduccionValida = !reducir || (reduccionPct !== null && Number.isInteger(reduccionPct)
+    && reduccionPct >= REDUCCION_MIN_PCT && reduccionPct <= REDUCCION_MAX_PCT)
+  // Vista previa de la semana con lo que hay en pantalla
+  const semana = tablaSemana({
+    calorias_objetivo: valores.kcal, proteina_g: valores.proteina, carbohidratos_g: valores.carbohidratos, grasas_g: valores.grasas,
+    dias_entrena: diasEntrena, dias_trabaja: diasTrabaja,
+    reduccion_dias_libres_pct: reducir && reduccionValida ? reduccionPct : null,
+    tmb_kcal: completo ? calculo.tmb : null,
+  })
+
   async function guardar(evento) {
     evento.preventDefault()
     setMensaje(null)
@@ -220,8 +241,14 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
       if (r.error) return error(r.error)
     }
 
+    if (!reduccionValida) return error(`El porcentaje de reducción debe ser un entero entre ${REDUCCION_MIN_PCT} y ${REDUCCION_MAX_PCT}.`)
+
     const carga = {
       p_user_id: atletaId,
+      // Sin días marcados y sin reducción = no se configuró nada (NULL), no «todos los días libres»
+      p_dias_entrena: configuraDias ? diasEntrena : null,
+      p_dias_trabaja: configuraDias ? diasTrabaja : null,
+      p_reduccion_pct: reducir ? reduccionPct : null,
       p_calorias: k.valor,
       p_proteina_g: valores.proteina,
       p_carbohidratos_g: valores.carbohidratos,
@@ -394,6 +421,61 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
         {completo && (
           <button type="button" onClick={() => aplicarCalculo()} className={BOTON_SEC}>Restablecer a lo calculado</button>
         )}
+      </fieldset>
+
+      {/* 4. Días del atleta y reducción opcional en los días libres */}
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-semibold">4. Días de entreno y trabajo (opcional)</legend>
+        {[
+          { titulo: '¿Qué días entrena?', lista: diasEntrena, set: setDiasEntrena, id: 'entrena' },
+          { titulo: '¿Qué días trabaja?', lista: diasTrabaja, set: setDiasTrabaja, id: 'trabaja' },
+        ].map((g) => (
+          <div key={g.id}>
+            <p className="text-sm text-suave">{g.titulo}</p>
+            <div className="mt-1 flex gap-1" role="group" aria-label={g.titulo}>
+              {DIAS_SEMANA.map((d) => (
+                <button key={d.valor} type="button" aria-pressed={g.lista.includes(d.valor)} aria-label={d.etiqueta}
+                  onClick={() => alternarDia(d.valor, g.lista, g.set)}
+                  className={`min-h-11 flex-1 rounded-xl border text-sm font-semibold ${g.lista.includes(d.valor) ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
+                  {d.corto}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={reducir} onChange={(e) => { setReducir(e.target.checked); setMensaje(null) }} />
+          Reducir calorías los días sin entreno ni trabajo
+        </label>
+        {reducir && (
+          <div>
+            <label htmlFor="cfg-reduccion" className="text-xs text-suave">% de las calorías a quitar ({REDUCCION_MIN_PCT}–{REDUCCION_MAX_PCT})</label>
+            <input id="cfg-reduccion" inputMode="numeric" value={reduccionTexto}
+              onChange={(e) => { setReduccionTexto(e.target.value); setMensaje(null) }} className={CAMPO} />
+            <p className="text-xs text-suave">Se quita solo de carbohidratos; proteína y grasas se mantienen.</p>
+            {!reduccionValida && <p role="alert" className="text-xs text-alerta">Escribe un entero entre {REDUCCION_MIN_PCT} y {REDUCCION_MAX_PCT}.</p>}
+          </div>
+        )}
+        {valores.kcal > 0 && (diasEntrena.length > 0 || diasTrabaja.length > 0) && (
+          <div className="rounded-xl bg-hundido p-3">
+            <p className="text-xs text-suave">Vista previa de la semana (kcal · carbohidratos)</p>
+            <ul className="mt-1 grid grid-cols-7 gap-1 text-center text-xs">
+              {semana.dias.map((d) => (
+                <li key={d.valor}>
+                  <p className="font-bold">{d.corto}</p>
+                  <p className="text-suave">{d.tipo === 'libre' ? 'libre' : d.tipo === 'entreno_trabajo' ? 'E+T' : d.tipo === 'entreno' ? 'entr.' : 'trab.'}</p>
+                  <p>{d.kcal}</p>
+                  <p className="text-suave">{d.carbohidratos} g</p>
+                </li>
+              ))}
+            </ul>
+            {reducir && <p className="mt-1 text-xs text-suave">Promedio semanal: {formato(semana.promedioKcal)} kcal.</p>}
+            {semana.avisos.map((a) => <p key={a} className="text-xs text-alerta">{a}</p>)}
+          </div>
+        )}
+        <p className="text-xs text-suave">
+          Es solo el objetivo del día que ve el atleta y con el que se mide su semana; el menú de «Comidas del día» sigue siendo uno solo.
+        </p>
       </fieldset>
 
       {/* Estado calórico: automático si hay configuración completa; manual si no */}

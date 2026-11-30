@@ -9,10 +9,12 @@
 //   · 'mas'/'menos' SIN alimentos anotados: se sabe la dirección pero no cuánto; ese día se
 //     muestra «sin detalle» y NO entra en el balance (no se inventa ninguna cifra).
 //   · Sin check-in al día siguiente, o sin respuesta: «sin dato».
+// Con días de entreno/trabajo y reducción en el plan, «plan» de cada día es el objetivo de ese día.
 // El balance semanal es frente al PLAN (objetivo del entrenador), no frente al gasto real:
 // suma de las diferencias de los días con dato. Es una ESTIMACIÓN con lo que el atleta anotó.
 // =====================================================================
 import { fechaLocalISO, sumarDiasISO } from './fechas'
+import { objetivoDeFecha } from './planNutricional'
 
 // Los 7 días lunes–domingo de la semana que empieza en `lunesISO`.
 export const diasDeSemana = (lunesISO) => Array.from({ length: 7 }, (_, i) => sumarDiasISO(lunesISO, i))
@@ -36,7 +38,8 @@ export function resumenSemana({ lunesISO, checkIns, planes, hoy }) {
 
   const dias = diasDeSemana(lunesISO).map((fecha) => {
     const plan = planDelDia(planes, fecha)
-    const planKcal = plan ? plan.calorias_objetivo : null
+    // Objetivo DE ESE DÍA: si el plan tiene días libres con reducción, ese día pide menos kcal.
+    const planKcal = plan ? objetivoDeFecha(plan, fecha).kcal : null
     const c = porDiaConsumo.get(fecha)
     const base = { fecha, planKcal, alimentos: [] }
 

@@ -121,6 +121,8 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   // Mientras el formulario sea igual a la foto, el botón queda en «Guardado» y bloqueado.
   const [fotoGuardada, setFotoGuardada] = useState(() => JSON.stringify(f))
   const [guardando, setGuardando] = useState(false)
+  // Sube en 1 cada vez que el ejercicio se guarda bien: la tarjeta se pliega sola (ver `cerrarSenal` en Plegable).
+  const [cierres, setCierres] = useState(0)
   const hayCambios = JSON.stringify(f) !== fotoGuardada
   // En halterofilia la progresión automática (pensada para musculación) arranca oculta.
   const [verProgresion, setVerProgresion] = useState(false)
@@ -236,7 +238,10 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     setGuardando(true)
     const ok = await enviar()
     setGuardando(false)
-    if (ok) setFotoGuardada(foto)
+    if (ok) {
+      setFotoGuardada(foto)
+      setCierres((c) => c + 1) // si falló, queda abierto para reintentar sin perder lo escrito
+    }
   }
 
   function quitar() {
@@ -250,6 +255,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
       {/* Compacto por defecto: nombre + resumen de lo guardado. Al abrir se edita todo. */}
       <Plegable
         titulo={fila.exercises.nombre}
+        cerrarSenal={cierres}
         resumen={[
           fila.exercises.grupo_muscular || 'Sin grupo',
           hibrido && (bloqueDe(fila) === 'halterofilia' ? 'Halterofilia' : 'Musculación'),

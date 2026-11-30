@@ -12,15 +12,20 @@
 //     subir horas después, la base de datos los ve con su hora REAL (el trigger
 //     `bloquear_dia_realizado` y la semana lunes–domingo usan `realizado_en`, no la de subida).
 //   - Es IDEMPOTENTE: si el registro ya existía (error 23505 "ya existe": por un reintento o
-//     porque se hizo desde otro dispositivo), se da por subido. Nunca se duplica.
+//     porque se hizo desde otro dispositivo), se da por subido. Nunca se duplica. Ojo: los triggers
+//     BEFORE INSERT de la base (límite de series, día realizado...) corren ANTES de la comprobación de
+//     duplicado, así que reintentar un registro que sí llegó (se perdió la respuesta) puede salir
+//     rechazado (P0001). Por eso, ante un rechazo se comprueba si ese registro YA está guardado
+//     (yaExiste): si está, se da por subido en vez de mostrar un error falso.
 //   - Sin duplicados en la cola: la `clave` de cada registro es única (almacenLocal.js).
-//   - Se sube EN ORDEN. Si se cae la red a mitad, se detiene y conserva el resto en su sitio.
+//   - Se sube EN ORDEN. Si se cae la red a mitad, se detiene y conserva el resto en su sitio. Lo que
+//     se agregue MIENTRAS se sube se recoge en la misma pasada (no espera al siguiente intento).
 //   - Si la base de datos RECHAZA un registro (por una regla, no por red), queda marcado
 //     `error` con un mensaje en español y no bloquea a los demás.
 // =====================================================================
 import { supabase } from './supabase'
 import {
-  actualizarEnCola, agregarACola, guardarCache, listarCola, quitarDeCola, quitarPorClave,
+  actualizarEnCola, agregarACola, guardarCache, leerDeCola, listarCola, quitarDeCola, quitarPorClave,
 } from './almacenLocal'
 import { enLinea, esErrorDeRed } from './conexion'
 import { formatearFechaCorta } from './fechas'
@@ -68,9 +73,30 @@ export function clasificarRespuesta({ error, status }) {
   return 'rechazado'
 }
 
+// Con qué columnas se reconoce el MISMO registro en la base de datos (todas las tablas tienen user_id).
+const IDENTIDAD = {
+  checkin: (p) => ({ user_id: p.user_id, fecha: p.fecha }),
+  serie: (p) => ({ id: p.id }),
+  cierre: (p) => ({ user_id: p.user_id, routine_exercise_id: p.routine_exercise_id, fecha: p.fecha }),
+  dia: (p) => ({ user_id: p.user_id, routine_day_id: p.routine_day_id, semana_inicio: p.semana_inicio }),
+  comida: (p) => ({ id: p.id }),
+}
+
+// ¿Este registro ya está guardado en la base de datos? (false si no está o si no se pudo comprobar)
+export async function yaExiste(item, cliente = supabase) {
+  try {
+    const { data, error } = await cliente
+      .from(TABLAS[item.tipo]).select('user_id').match(IDENTIDAD[item.tipo](item.payload)).limit(1)
+    return !error && Array.isArray(data) && data.length > 0
+  } catch { return false }
+}
+
 export async function ejecutarItem(item, cliente = supabase) {
   const respuesta = await cliente.from(TABLAS[item.tipo]).insert(item.payload)
-  return { resultado: clasificarRespuesta(respuesta), error: respuesta.error }
+  const resultado = clasificarRespuesta(respuesta)
+  // Rechazado, pero puede ser un reintento de algo que ya llegó (ver cabecera): se confirma antes de avisar.
+  if (resultado === 'rechazado' && (await yaExiste(item, cliente))) return { resultado: 'ok', error: null }
+  return { resultado, error: respuesta.error }
 }
 
 // Mensaje en español para el atleta cuando la base de datos rechaza un registro guardado.
@@ -117,7 +143,16 @@ export async function registrar({ userId, tipo, fecha, payload }) {
   }
 
   try {
-    const { duplicado } = await agregarACola(item)
+    let { duplicado } = await agregarACola(item)
+    if (duplicado) {
+      // Si el registro igual quedó marcado con ERROR (la base lo rechazó), este es un reintento del
+      // atleta: reemplaza al viejo (y va al final de la cola). Si sigue pendiente, es un doble toque.
+      const previo = (await listarCola(userId)).find((i) => i.clave === item.clave)
+      if (previo?.estado === 'error') {
+        await quitarDeCola(previo.seq)
+        duplicado = (await agregarACola(item)).duplicado
+      }
+    }
     avisar({ tipo: 'cola' })
     if (enLinea()) sincronizarCola(userId) // en segundo plano, sin esperar
     return { estado: 'en_cola', duplicado }
@@ -131,9 +166,26 @@ export async function registrar({ userId, tipo, fecha, payload }) {
 // ---------------------------------------------------------------------
 async function correr(userId, cliente) {
   let subidos = 0
-  const pendientes = (await listarCola(userId)).filter((i) => i.estado === 'pendiente')
+  // Se vuelve a leer la cola tras cada pasada: lo que el atleta anote mientras se sube se recoge aquí
+  // mismo. Termina siempre: cada registro sale de la cola, pasa a 'error' o se corta por falta de red.
+  for (;;) {
+    const pendientes = (await listarCola(userId)).filter((i) => i.estado === 'pendiente')
+    if (pendientes.length === 0) return subidos
+    const sinRed = await subirPasada(userId, cliente, pendientes)
+    subidos += sinRed.subidos
+    if (sinRed.cortado) return subidos
+  }
+}
+
+// Una pasada por los pendientes, en orden. { subidos, cortado }: cortado = se detuvo por falta de red.
+async function subirPasada(userId, cliente, pendientes) {
+  let subidos = 0
   for (const item of pendientes) {
-    const r = await ejecutarItem(item, cliente)
+    // Si el atleta lo quitó (borró la serie) o ya cambió de estado mientras se subían los anteriores, se salta.
+    const vigente = await leerDeCola(item.seq)
+    if (!vigente || vigente.estado !== 'pendiente') continue
+    let r
+    try { r = await ejecutarItem(item, cliente) } catch (e) { r = { resultado: 'reintentar', error: e } }
     if (r.resultado === 'ok') {
       await quitarDeCola(item.seq)
       subidos += 1
@@ -143,10 +195,10 @@ async function correr(userId, cliente) {
       await actualizarEnCola({ ...item, estado: 'error', error: mensajeRechazo(item, r.error), intentos: item.intentos + 1 })
     } else {
       await actualizarEnCola({ ...item, intentos: item.intentos + 1 })
-      break // sin red: se conserva el orden y se reintenta más tarde
+      return { subidos, cortado: true } // sin red: se conserva el orden y se reintenta más tarde
     }
   }
-  return subidos
+  return { subidos, cortado: false }
 }
 
 // Sube lo pendiente en orden. Seguro de llamar muchas veces: si ya hay una subida en curso (en

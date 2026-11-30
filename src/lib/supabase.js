@@ -33,4 +33,25 @@ if (!url || !clavePublica) {
   )
 }
 
-export const supabase = createClient(url, clavePublica)
+// Tiempo límite de las peticiones a la base de datos y a Auth. Con una señal débil (el teléfono dice que
+// hay red pero nada pasa) un fetch puede quedarse colgado sin fallar nunca: el botón se quedaría en
+// "Guardando..." y el registro jamás pasaría a la cola offline. Al vencer el tiempo la petición se
+// cancela y falla como un error de RED (esErrorDeRed lo reconoce por "aborted"), así que el registro
+// queda en el teléfono y se sube solo. Si el servidor sí lo había guardado, el reintento es seguro:
+// la subida es idempotente (ver colaOffline.js). Las Edge Functions (IA, usuarios) no llevan límite
+// porque pueden tardar más.
+const TIEMPO_LIMITE_MS = 15000
+function fetchConTiempoLimite(entrada, opciones = {}) {
+  const direccion = typeof entrada === 'string' ? entrada : (entrada?.url ?? String(entrada))
+  if (!/\/(rest|auth)\/v1\//.test(direccion)) return fetch(entrada, opciones)
+  const control = new AbortController()
+  const temporizador = setTimeout(() => control.abort(), TIEMPO_LIMITE_MS)
+  const externa = opciones.signal
+  if (externa) {
+    if (externa.aborted) control.abort()
+    else externa.addEventListener('abort', () => control.abort(), { once: true })
+  }
+  return fetch(entrada, { ...opciones, signal: control.signal }).finally(() => clearTimeout(temporizador))
+}
+
+export const supabase = createClient(url, clavePublica, { global: { fetch: fetchConTiempoLimite } })

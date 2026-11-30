@@ -100,6 +100,8 @@ export async function listarCola(userId) {
   return [...filas].sort((x, y) => x.seq - y.seq)
 }
 
+// Un registro por su número de orden (undefined si ya no está: se subió o el atleta lo quitó).
+export const leerDeCola = (seq) => operar('cola', 'readonly', (a) => a.get(seq))
 export const actualizarEnCola = (item) => operar('cola', 'readwrite', (a) => a.put(item))
 export const quitarDeCola = (seq) => operar('cola', 'readwrite', (a) => a.delete(seq))
 

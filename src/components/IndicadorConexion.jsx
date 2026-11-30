@@ -16,22 +16,23 @@ export default function IndicadorConexion({ userId }) {
   const conectado = useConexion()
   const { pendientes, errores, primerError, sincronizando } = useCola(userId)
 
-  if (errores > 0) {
-    return (
-      <div role="alert" className={`${FRANJA} border-alerta text-alerta`}>
-        <span>
-          {errores === 1 ? '1 registro no se pudo subir' : `${errores} registros no se pudieron subir`}
-          {primerError ? `: ${primerError}` : '.'}
-        </span>
-        <button type="button" onClick={() => descartarConError(userId)} className="min-h-11 shrink-0 px-2 font-semibold underline">
-          Descartar
-        </button>
-      </div>
-    )
-  }
+  // El aviso de registros rechazados y el estado de la conexión pueden mostrarse a la vez: tener un
+  // registro rechazado no debe esconder que no hay señal o que hay otros registros por subir.
+  const avisoErrores = errores > 0 && (
+    <div role="alert" className={`${FRANJA} border-alerta text-alerta`}>
+      <span>
+        {errores === 1 ? '1 registro no se pudo subir' : `${errores} registros no se pudieron subir`}
+        {primerError ? `: ${primerError}` : '.'}
+      </span>
+      <button type="button" onClick={() => descartarConError(userId)} className="min-h-11 shrink-0 px-2 font-semibold underline">
+        Descartar
+      </button>
+    </div>
+  )
 
+  let estado = null
   if (!conectado) {
-    return (
+    estado = (
       <p role="status" className={`${FRANJA} border-borde bg-superficie text-suave`}>
         <span>
           Sin conexión.{' '}
@@ -41,10 +42,8 @@ export default function IndicadorConexion({ userId }) {
         </span>
       </p>
     )
-  }
-
-  if (pendientes > 0) {
-    return (
+  } else if (pendientes > 0) {
+    estado = (
       <p role="status" className={`${FRANJA} border-borde bg-superficie text-suave`}>
         <span>
           {sincronizando ? 'Subiendo' : 'Por subir:'} {pendientes} {pendientes === 1 ? 'registro' : 'registros'}
@@ -54,7 +53,8 @@ export default function IndicadorConexion({ userId }) {
     )
   }
 
-  return null
+  if (!avisoErrores && !estado) return null
+  return <>{avisoErrores}{estado}</>
 }
 
 export function AvisoSoloConConexion() {

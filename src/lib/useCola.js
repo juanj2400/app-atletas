@@ -5,10 +5,10 @@
 //                               `subidos` sube de número cada vez que se sube algo: úsalo como
 //                               dependencia de un useEffect para recargar la pantalla.
 //   useSincronizacion(userId)-> arranca la subida automática (al abrir la app, al volver el
-//                               internet, al volver a la app y cada 30 s mientras haya pendientes).
+//                               internet o la sesión real, al volver a la app y cada 30 s).
 // =====================================================================
 import { useCallback, useEffect, useState } from 'react'
-import { enLinea } from './conexion'
+import { enLinea, suscribirConexion } from './conexion'
 import { estaSincronizando, resumenCola, sincronizarCola, suscribirCola } from './colaOffline'
 
 const VACIO = { pendientes: 0, errores: 0, primerError: null }
@@ -43,12 +43,13 @@ export function useSincronizacion(userId) {
   useEffect(() => {
     const intentar = () => { if (enLinea()) sincronizarCola(userId) }
     intentar() // al abrir la app: lo que quedó pendiente de la vez anterior
-    window.addEventListener('online', intentar)
+    // Al volver la red (evento 'online') o al pasar de "sesión local" a sesión real (sin evento del navegador).
+    const dejarDeEscuchar = suscribirConexion(intentar)
     const alVolver = () => { if (document.visibilityState === 'visible') intentar() }
     document.addEventListener('visibilitychange', alVolver)
     const intervalo = setInterval(intentar, CADA_CUANTO_MS) // reintento si la señal volvió sin avisar
     return () => {
-      window.removeEventListener('online', intentar)
+      dejarDeEscuchar()
       document.removeEventListener('visibilitychange', alVolver)
       clearInterval(intervalo)
     }

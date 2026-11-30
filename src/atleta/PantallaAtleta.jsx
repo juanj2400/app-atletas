@@ -48,8 +48,9 @@ export default function PantallaAtleta() {
     async function averiguar() {
       // La cola se lee ANTES de preguntar al servidor: si justo termina de subir en medio, la
       // pregunta al servidor ya lo incluye (al revés, el check-in parecería pendiente por un instante).
-      // Un check-in guardado en el teléfono que aún no sube cuenta como hecho (el atleta ya lo llenó).
-      const enCola = (await leerCola(perfil.id)).some((i) => i.tipo === 'checkin' && i.payload.fecha === hoy)
+      // Un check-in guardado en el teléfono que aún no sube cuenta como hecho (el atleta ya lo llenó). Si la
+      // base de datos lo RECHAZÓ (estado 'error') ya no cuenta: hay que llenarlo de nuevo.
+      const enCola = (await leerCola(perfil.id)).some((i) => i.tipo === 'checkin' && i.estado === 'pendiente' && i.payload.fecha === hoy)
       const r = await cargarConCache(perfil.id, `checkin:${hoy}`, async () => {
         const { data, error } = await supabase
           .from('daily_check_ins').select('id').eq('user_id', perfil.id).eq('fecha', hoy).maybeSingle()

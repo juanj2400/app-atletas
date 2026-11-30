@@ -38,7 +38,7 @@ export function suscribirConexion(callback) {
   }
 }
 
-const PATRON_DE_RED = /failed to fetch|networkerror|network request failed|load failed|fetch failed|internet connection|timed? ?out|aborted/i
+const PATRON_DE_RED = /failed to fetch|networkerror|network request failed|load failed|fetch failed|internet connection|timed? ?out|abort/i
 
 // ¿Falló por falta de conexión (y no porque la base de datos rechazó algo)? Los errores de
 // Postgres/PostgREST traen `code`; los de fetch no.

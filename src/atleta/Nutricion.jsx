@@ -19,6 +19,7 @@ import { cargarConCache } from '../lib/cacheOffline'
 import { leerCola, registrar } from '../lib/colaOffline'
 import { eleccionesVigentes, unirEleccionesPendientes } from '../lib/eleccionesComidas'
 import { useConexion } from '../lib/useConexion'
+import { useCola } from '../lib/useCola'
 import { fechaCortaDeTimestamp } from '../lib/records'
 import { TARJETA } from '../lib/estilos'
 import PlanNutricionalCard from '../components/PlanNutricionalCard'
@@ -38,6 +39,7 @@ export default function Nutricion() {
   const [error, setError] = useState('')
   const [guardadoEn, setGuardadoEn] = useState(null) // si se ve una copia guardada (sin conexión)
   const conectado = useConexion() // al volver el internet se recarga con datos frescos
+  const { subidos } = useCola(perfil.id) // al terminar de subir elecciones pendientes se recarga (quita la marca «pendiente»)
 
   useEffect(() => {
     let cancelado = false
@@ -78,7 +80,7 @@ export default function Nutricion() {
       setCargando(false)
     })
     return () => { cancelado = true }
-  }, [perfil.id, conectado, hoy])
+  }, [perfil.id, conectado, hoy, subidos])
 
   // El atleta elige una opción de una comida: se muestra al instante y se guarda (o queda en la cola si no hay señal).
   async function elegirOpcion(comida, opcion) {

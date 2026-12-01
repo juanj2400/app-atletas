@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import { TIPOS_EJERCICIO } from '../lib/tiposEjercicio'
+import { IMPLEMENTOS, textoSaltoSugerido } from '../lib/implementos'
+import { OBJETIVOS_BASICOS, MAX_BASICOS_POR_OBJETIVO } from '../lib/basicos'
 
 // Solo se aceptan enlaces http o https (un "javascript:..." podría ejecutar código al tocarlo).
 // La base de datos aplica la misma regla (migración 09): aquí solo damos el aviso rápido.
@@ -18,6 +20,8 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
     // En un ejercicio nuevo no hay tipo por defecto: el entrenador debe elegirlo a conciencia.
     tipo: ejercicio?.tipo_ejercicio ?? '',
     calcula1rm: ejercicio?.calcula_1rm ?? true, // false = solo récord (peso/reps), sin 1RM estimado
+    implemento: ejercicio?.implemento ?? '', // con qué se hace (migración 40); vacío = sin clasificar
+    basico: ejercicio?.basico_de ?? '', // básico de fuerza/hipertrofia/resistencia (migración 40); vacío = no es básico
     descripcion: ejercicio?.descripcion ?? '',
     video: ejercicio?.video_url ?? '',
     restringido: ejercicio?.restringido ?? false,
@@ -33,6 +37,8 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
     const video = f.video.trim()
     if (nombre.length < 2 || nombre.length > 80) return setError('El nombre debe tener entre 2 y 80 caracteres.')
     if (!TIPOS_EJERCICIO.some((t) => t.valor === f.tipo)) return setError('Elige el tipo de ejercicio (define si se estima su 1RM).')
+    if (f.implemento && !IMPLEMENTOS.some((i) => i.valor === f.implemento)) return setError('Elige un implemento de la lista.')
+    if (f.basico && !OBJETIVOS_BASICOS.some((o) => o.valor === f.basico)) return setError('Elige un objetivo de la lista para el básico.')
     if (f.grupo.trim().length > 40) return setError('El grupo muscular es demasiado largo (máximo 40 caracteres).')
     if (f.descripcion.length > 1000) return setError('La descripción es demasiado larga (máximo 1.000 caracteres).')
     if (video && !URL_VALIDA.test(video)) return setError('El enlace del video debe empezar por http:// o https://')
@@ -42,6 +48,8 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
       grupo_muscular: f.grupo.trim() || null,
       tipo_ejercicio: f.tipo,
       calcula_1rm: f.calcula1rm,
+      implemento: f.implemento || null,
+      basico_de: f.basico || null,
       descripcion: f.descripcion.trim() || null,
       video_url: video || null,
       restringido: f.restringido,
@@ -54,6 +62,8 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
 
     if (errorBD) {
       // 23505 = ya existe (el nombre es único)
+      // P0001 = el trigger de la base avisa (en español) que ya hay 3 básicos de ese objetivo
+      if (errorBD.code === 'P0001') return setError(errorBD.message)
       return setError(errorBD.code === '23505' ? 'Ya existe un ejercicio con ese nombre.' : 'No se pudo guardar el ejercicio.')
     }
     if (!data || data.length === 0) return setError('No se pudo guardar el ejercicio.')
@@ -92,6 +102,24 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
           </span>
         </label>
       )}
+
+      <label htmlFor={`${pre}-impl`} className="text-sm text-suave">Implemento (opcional)</label>
+      <select id={`${pre}-impl`} value={f.implemento} onChange={(e) => cambiar('implemento', e.target.value)} className={CAMPO}>
+        <option value="">Sin clasificar (salto de 2,5 kg)</option>
+        {IMPLEMENTOS.map((i) => <option key={i.valor} value={i.valor}>{i.etiqueta}</option>)}
+      </select>
+      <p className="-mt-0.5 text-xs text-suave">
+        {textoSaltoSugerido(f.implemento) ?? 'Define con qué se hace.'} Solo sugiere el salto de carga al agregarlo a una rutina; en cada ejercicio de la rutina lo puedes cambiar a mano.
+      </p>
+
+      <label htmlFor={`${pre}-basico`} className="text-sm text-suave">Básico de (opcional)</label>
+      <select id={`${pre}-basico`} value={f.basico} onChange={(e) => cambiar('basico', e.target.value)} className={CAMPO}>
+        <option value="">No es un ejercicio básico</option>
+        {OBJETIVOS_BASICOS.map((o) => <option key={o.valor} value={o.valor}>{o.titulo}</option>)}
+      </select>
+      <p className="-mt-0.5 text-xs text-suave">
+        Máximo {MAX_BASICOS_POR_OBJETIVO} por objetivo. Los básicos salen como atajo al agregar ejercicios a un día.
+      </p>
 
       <label htmlFor={`${pre}-desc`} className="text-sm text-suave">Cómo se hace (opcional; lo ve el atleta)</label>
       <textarea id={`${pre}-desc`} rows={2} maxLength={1000} value={f.descripcion} onChange={(e) => cambiar('descripcion', e.target.value)}

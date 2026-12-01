@@ -28,7 +28,7 @@ export default function SelectorEjercicio({
   useEffect(() => {
     supabase
       .from('exercises')
-      .select('id, nombre, grupo_muscular, restringido')
+      .select('id, nombre, grupo_muscular, restringido, implemento')
       .order('nombre')
       .then(({ data, error }) => {
         if (error) setError('No se pudo cargar la biblioteca de ejercicios.')

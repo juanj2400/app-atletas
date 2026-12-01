@@ -9,6 +9,8 @@
 // altas y pocas repeticiones, hipertrofia ~6–12, resistencia muscular con repeticiones altas)
 // y la práctica habitual de halterofilia (movimientos olímpicos con series cortas de 1–3 reps).
 // Los rangos concretos son CRITERIO DE REFERENCIA, no una norma: ajústalos según el atleta.
+// Son solo 6 (los esenciales) para no saturar la lista; cualquier otro valor se escribe a mano
+// en «Reps mín.» y «Reps máx.» (aparece como «Personalizado» y no se pierde nada ya guardado).
 // Son funciones/constantes puras (sin pantalla ni base de datos).
 // =====================================================================
 
@@ -16,22 +18,17 @@ export const GRUPOS_RANGOS_REPS = [
   {
     grupo: 'Halterofilia y potencia',
     rangos: [
-      { min: 1, max: 3, texto: 'Halterofilia pesada (arrancada, envión)' },
-      { min: 2, max: 4, texto: 'Técnica y velocidad olímpica' },
-      { min: 3, max: 6, texto: 'Potencia (saltos, lanzamientos, tirones)' },
+      { min: 1, max: 3, texto: 'Halterofilia y potencia (arrancada, envión)' },
     ],
   },
   {
-    grupo: 'Fuerza · ejercicios compuestos',
+    grupo: 'Fuerza',
     rangos: [
-      { min: 1, max: 5, texto: 'Fuerza máxima (sentadilla, peso muerto, press)' },
-      { min: 3, max: 5, texto: 'Fuerza' },
-      { min: 4, max: 6, texto: 'Fuerza–hipertrofia' },
-      { min: 5, max: 8, texto: 'Compuestos base de volumen' },
+      { min: 3, max: 5, texto: 'Fuerza (sentadilla, peso muerto, press)' },
     ],
   },
   {
-    grupo: 'Musculación (hipertrofia)',
+    grupo: 'Hipertrofia',
     rangos: [
       { min: 6, max: 10, texto: 'Hipertrofia con carga alta' },
       { min: 8, max: 12, texto: 'Hipertrofia clásica' },
@@ -41,9 +38,7 @@ export const GRUPOS_RANGOS_REPS = [
   {
     grupo: 'Resistencia muscular',
     rangos: [
-      { min: 12, max: 15, texto: 'Resistencia moderada' },
-      { min: 15, max: 20, texto: 'Resistencia muscular' },
-      { min: 20, max: 30, texto: 'Resistencia alta (core, accesorios ligeros)' },
+      { min: 15, max: 20, texto: 'Resistencia muscular (core, accesorios ligeros)' },
     ],
   },
 ]

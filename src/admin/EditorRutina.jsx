@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
 import SelectorEjercicio from './SelectorEjercicio'
+import BasicosRapidos from './BasicosRapidos'
 import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
 import ObjetivosVolumen from './ObjetivosVolumen'
@@ -20,6 +21,7 @@ import { useDatosCardio } from '../lib/cargarDatosCardio'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
+import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
 import { etiquetaRpe, opcionesRpeCon, valorSelectRpe } from '../lib/rpe'
@@ -521,6 +523,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
         {f.progresion !== 'ninguna' && (
           <div>
             <p className={mini}>Al terminar la secuencia, subir:</p>
+            {textoSaltoSugerido(fila.exercises?.implemento) && (
+              <p className="text-xs text-suave">{textoSaltoSugerido(fila.exercises.implemento)}. Puedes elegir otro.</p>
+            )}
             <div className="mt-1 grid grid-cols-2 gap-2">
               {SALTOS_PESO.map((kg) => (
                 <button key={kg} type="button" aria-pressed={f.salto === kg} onClick={() => cambiar('salto', kg)} className={claseToggle(f.salto === kg)}>
@@ -679,7 +684,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
   async function agregarEjercicio(ejercicio, bloque) {
     const ok = await aplicar(
       supabase.from('routine_exercises')
-        .insert({ day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque })
+        .insert({
+          day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque,
+          // Salto de carga sugerido según el implemento (polea/máquina 5 kg, el resto 2,5 kg); se puede cambiar a mano.
+          incremento_kg: saltoDeImplemento(ejercicio.implemento),
+        })
         .select('id'),
       `${ejercicio.nombre} agregado (3 series). Pulsa «Editar» en su tarjeta para ajustar series, repeticiones y RPE.`
     )
@@ -770,7 +779,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
                 ))}
               </ul>
               {eligiendo === b.valor ? (
-                <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} onCerrar={() => setEligiendo(null)} />
+                <>
+                  {/* Atajo de básicos (fuerza, hipertrofia, resistencia): van al bloque de musculación. */}
+                  {b.valor === 'musculacion' && <BasicosRapidos listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} />}
+                  <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} onCerrar={() => setEligiendo(null)} />
+                </>
               ) : (
                 <button type="button" onClick={() => setEligiendo(b.valor)} className={BOTON}>
                   {hibrido ? `Agregar ejercicio de ${b.titulo.toLowerCase()}` : 'Agregar ejercicio'}
@@ -901,7 +914,7 @@ export default function EditorRutina() {
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
-              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido )
+              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento )
             ),
             routine_cardio ( id, orden, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           )

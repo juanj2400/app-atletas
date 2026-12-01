@@ -20,6 +20,7 @@ import {
   SISTEMAS_PROGRESION, calcularMeta, textoMeta, textoEscalera, normalizarEscalera, formatearKg,
 } from '../lib/progresion'
 import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
+import { etiquetaImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 
 const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple' }
@@ -93,7 +94,12 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
         <dt className="text-suave">Incremento</dt>
-        <dd>{tipoActual === 'ninguna' ? '—' : `${formatearKg(Number(fila.incremento_kg) || 2.5)} kg`}</dd>
+        <dd>
+          {tipoActual === 'ninguna' ? '—' : `${formatearKg(Number(fila.incremento_kg) || 2.5)} kg`}
+          {tipoActual !== 'ninguna' && fila.exercises.implemento && (
+            <span className="text-xs text-suave"> ({etiquetaImplemento(fila.exercises.implemento)})</span>
+          )}
+        </dd>
         <dt className="text-suave">Peso inicial</dt>
         <dd>{fila.peso_inicial_kg == null ? '—' : `${formatearKg(Number(fila.peso_inicial_kg))} kg`}</dd>
         {tipoActual === 'escalera' && (
@@ -125,6 +131,9 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
           </select>
 
           <label htmlFor={`cg-i-${fila.id}`} className="text-xs text-suave">Incremento de peso al llegar al tope (kg)</label>
+          {textoSaltoSugerido(fila.exercises.implemento) && (
+            <p className="text-xs text-suave">{textoSaltoSugerido(fila.exercises.implemento)}. Puedes escribir otro valor.</p>
+          )}
           <input id={`cg-i-${fila.id}`} inputMode="decimal" value={f.incremento} disabled={f.tipo === 'ninguna'}
             onChange={(e) => cambiar('incremento', e.target.value)} className={`${CAMPO} disabled:opacity-50`} />
 
@@ -175,7 +184,7 @@ export default function CargasAtleta({ atletaId }) {
             routine_exercises (
               id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg,
-              exercises ( nombre )
+              exercises ( nombre, implemento )
             )
           )
         `)

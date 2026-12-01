@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
 import { textoTipo } from '../lib/tiposEjercicio'
+import { etiquetaImplemento } from '../lib/implementos'
 import FormEjercicio from './FormEjercicio'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 
@@ -98,7 +99,7 @@ export default function Ejercicios() {
   useEffect(() => {
     let cancelado = false
     Promise.all([
-      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, descripcion, video_url, restringido').order('nombre'),
+      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, implemento, basico_de, descripcion, video_url, restringido').order('nombre'),
       supabase.from('exercise_muscles').select('exercise_id, muscle, factor'),
       supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
     ]).then(([ej, mus, gru]) => {
@@ -173,7 +174,8 @@ export default function Ejercicios() {
                   <li key={e.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-3 py-2.5">
                     <div className="min-w-0 flex-1 basis-56">
                       <p className="font-semibold">{e.nombre}</p>
-                      <p className="text-xs text-suave">{e.grupo_muscular || 'Sin grupo'} · {textoTipo(e.tipo_ejercicio, e.calcula_1rm)}</p>
+                      <p className="text-xs text-suave">{e.grupo_muscular || 'Sin grupo'} · {textoTipo(e.tipo_ejercicio, e.calcula_1rm)}{e.implemento ? ` · ${etiquetaImplemento(e.implemento)}` : ''}</p>
+                      {e.basico_de && <p className="text-xs text-enlace">Básico de {e.basico_de}</p>}
                       {e.restringido && <p className="text-xs text-alerta">Restringido (lista negra global)</p>}
                       {asignados.length === 0 ? (
                         <p className="mt-1 text-xs text-alerta">Sin músculos asignados</p>

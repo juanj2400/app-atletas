@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-30 · Implementos con salto de carga, básicos por objetivo y menos rangos de reps
+- **db (migración 40):** `exercises.implemento` y `exercises.basico_de` (con CHECK), trigger `limitar_basicos_por_objetivo` (máx. 3 por objetivo), clasificación inicial de implementos por nombre y 9 básicos iniciales. No toca `routine_exercises`. Sin `drop` de datos (solo `drop constraint/trigger if exists` de lo propio, repetible). **Aplicar antes del código.**
+- **feat (rutinas):** al agregar un ejercicio el salto de carga se sugiere según su implemento (polea y máquina 5 kg; barra, mancuernas, disco, peso corporal y otro 2,5 kg); sigue editable. Nuevo atajo «Básicos» (`BasicosRapidos.jsx`) al agregar ejercicios de musculación. La biblioteca permite fijar implemento y básico.
+- **refactor (rangos de reps):** de 13 a 6 rangos de referencia en `lib/rangosReps.js`; los rangos antiguos ya guardados se muestran como «Personalizado» sin perder datos.
+- **Sin verificar en este entorno:** `npm run build` y Postgres real (sin `node_modules` ni servidor); las libs puras sí se probaron con `node`.
+
 ## 2026-11-30 · Lectura más clara para el atleta (entrenar y comidas)
 - **feat (UI atleta):** en «Entrenar» (día): nombre del ejercicio y contador más grandes, **Meta de hoy** destacada (título en grande y borde de color), prescripción y «Última vez» en tamaño normal, campos de peso/reps/RPE con letra grande y etiquetas más legibles. En «Comidas del día»: nombre de la comida y de cada alimento más grandes, **cantidad en grande y negrita** a la derecha, macros y notas de 12 a 14 px. Sin cambios de lógica ni de SQL.
 

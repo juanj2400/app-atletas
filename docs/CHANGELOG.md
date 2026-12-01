@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-02 · Novedades de los atletas para el entrenador
+- **db (migración 42):** `athlete_seen` (última vez que cada admin abrió a cada atleta; sin escritura directa), RPC `marcar_atleta_visto` y `novedades_atletas()` (conteos por atleta desde esa fecha). **Aplicar antes del código** (requiere la 41).
+- **feat (lista de atletas):** punto junto al nombre —azul: actividad nueva; ámbar: para revisar— con una línea de texto y casilla «Solo con novedades». Una sola llamada para todos los atletas.
+- **feat (ficha):** tarjeta «Novedades» al inicio de Resumen con lo ocurrido desde tu última visita; cada línea lleva a su sección. Se marca como visto a los 1,5 s (cancelable).
+- **Nuevos:** `lib/novedades.js`, `lib/useNovedadesAtleta.js`, `admin/NovedadesAtleta.jsx`, `components/PuntoNovedad.jsx`.
+- **Verificado:** `npm run build` OK; `lib/novedades.js` probada con `node`; tarjetas renderizadas en servidor; migración 42 probada en Postgres 16 local con tablas simuladas (permisos, ventana de 7/14 días, «visto» por admin, escritura directa bloqueada). **Sin verificar:** tu Supabase real, la pantalla en un navegador/celular y rendimiento con muchos atletas.
+- **Riesgos/deuda:** series hechas sin señal pueden no contarse si ya viste al atleta después de hacerlas; recargar la ficha después de verla muestra «Sin novedades»; los umbrales (5 h de sueño, 7/14 días) son criterio propio; sin paginación (pensado para decenas de atletas).
+
 ## 2026-12-01 · Catálogo sin duplicados crudo/cocido, reemplazos puntuales del atleta y una opción por comida
 - **db (migración 41):** `foods.variante_de` (cocido → su crudo, con triggers de enlace y de `activo`), RPC `variante_alimento` y `buscar_alimentos_reemplazo`, tabla `meal_swaps` (solo inserción, RLS, trigger `calcular_reemplazo` con misma categoría) y `set_meal_plan` de una sola opción (ignora `alternativas`). **Aplicar antes del código.** Contiene el `delete` interno de `set_meal_plan`.
 - **feat (catálogo):** los buscadores del creador de dieta muestran solo la base (crudo o procesado); «Pasar a cocido» del entrenador convierte los gramos si estaban fijados (mismas calorías). El catálogo de gestión sigue mostrando todo.

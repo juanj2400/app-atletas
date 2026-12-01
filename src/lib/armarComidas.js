@@ -1,11 +1,12 @@
 // =====================================================================
-// src/lib/armarComidas.js — ARMADO AUTOMÁTICO de desayuno, almuerzo y cena con 3 opciones por comida
+// src/lib/armarComidas.js — ARMADO AUTOMÁTICO de desayuno, almuerzo y cena (una opción por comida)
 // (100 % JavaScript, determinista, sin IA ni consultas a la base de datos).
 //
 // Qué resuelve: el entrenador elige una LISTA de alimentos del catálogo y este módulo propone, para
-// cada comida principal, las opciones coherentes que pida (de 1 hasta el tope de la app, MAX_OPCIONES:
-// opción 1 + alternativas) que cumplen el Plan nutricional vigente. Lo propuesto es un BORRADOR: el entrenador lo revisa y lo ajusta con las
-// herramientas de siempre y nada llega al atleta hasta pulsar «Guardar comidas».
+// cada comida principal, el plato coherente que mejor cumple el Plan nutricional vigente (desde la
+// migración 41 cada comida tiene UNA sola opción; el atleta cambia alimentos puntualmente desde su vista).
+// Lo propuesto es un BORRADOR: el entrenador lo revisa y lo ajusta con las herramientas de siempre y
+// nada llega al atleta hasta pulsar «Guardar comidas».
 //
 // Cómo decide (explicado simple):
 //   1. CLASIFICA cada alimento por su nombre y categoría: ¿qué función cumple en un plato (proteína
@@ -22,11 +23,10 @@
 //   3. PUNTÚA cada combinación calculando sus gramos con el MISMO motor del autocálculo
 //      (lib/dieta.js) y comparando lo que logra contra su parte del día; castiga porciones poco
 //      realistas (200 g de aceite, 15 g de pollo...), frituras y comida rápida.
-//   4. ELIGE las opciones de cada comida con VARIEDAD: no repite proteína ni base entre opciones
-//      y evita repetir la misma proteína en las opciones 1 de comidas distintas.
+//   4. ELIGE el mejor plato de cada comida con VARIEDAD: evita repetir la misma proteína y base en
+//      comidas distintas (y un plato preparado como máximo una vez al día).
 //   5. Deja el resultado en el formato de borrador de lib/comidas.js y corre `ajustarAlPlan`, así que
-//      los gramos finales salen igual que cuando el entrenador pulsa «Reajustar al plan»: la opción 1
-//      reparte el día y las alternativas igualan las kcal y macros de la opción 1.
+//      los gramos finales salen igual que cuando el entrenador pulsa «Reajustar al plan».
 //
 // Verduras y frutas van con gramos FIJOS (su porción del catálogo o una estándar): aportan casi
 // nada y, si fueran variables, el motor les asignaría cientos de gramos para "cubrir" carbohidratos.
@@ -35,9 +35,9 @@
 // los del Plan nutricional, repartidos entre las comidas generadas.
 // =====================================================================
 import {
-  aplicarGramos, ajustarAlPlan, calcularGramos, desviacionAlternativa, objetivoDePlan, totalesComida,
+  aplicarGramos, ajustarAlPlan, calcularGramos, objetivoDePlan, totalesComida,
 } from './dieta'
-import { alternativaNueva, comidaNueva, filaDeCatalogo, MAX_OPCIONES } from './comidas'
+import { comidaNueva, filaDeCatalogo } from './comidas'
 
 export const MAX_ALIMENTOS_LISTA = 40
 
@@ -267,8 +267,8 @@ function combinacionesDeComida(slot, grupos, objetivo, paso, nombre) {
   return { combos, avisos }
 }
 
-// Elige hasta `cantidad` combinaciones: las de mejor puntaje, con variedad entre opciones y frente a
-// las demás comidas del día (`usados`: ids de proteína y de base ya usados en la opción 1 de otras comidas).
+// Elige hasta `cantidad` combinaciones: las de mejor puntaje, con variedad frente a las demás comidas
+// del día (`usados`: ids de proteína y de base ya usados en otras comidas).
 function elegirOpciones(combos, cantidad, usados) {
   const elegidos = []
   for (let k = 0; k < cantidad; k++) {
@@ -315,15 +315,13 @@ export function prepararLista(alimentos) {
   return { items, descartados }
 }
 
-// Arma las comidas pedidas con las opciones que se pidan.
+// Arma las comidas pedidas (un plato por comida).
 //   alimentos  filas de `foods` (id, nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g, porcion_g)
 //   plan       plan nutricional vigente (se usa objetivoDePlan: proteína, carbohidratos y grasas del día)
 //   comidas    claves de COMIDAS_ARMABLES a generar (por defecto, las tres)
-//   opciones   opciones por comida, de 1 a MAX_OPCIONES (por defecto, el máximo); con 1 no hay alternativas
 //   paso       redondeo de gramos (1, 5 o 10)
 // Devuelve { comidas (borrador listo para el formulario), avisos } o { error } en español.
-export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((c) => c.clave), opciones = MAX_OPCIONES, paso = 1 }) {
-  const cantidadOpciones = Math.min(MAX_OPCIONES, Math.max(1, Math.floor(Number(opciones)) || MAX_OPCIONES))
+export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((c) => c.clave), paso = 1 }) {
   const objetivoDia = objetivoDePlan(plan)
   if (!objetivoDia) return { error: 'Primero define el Plan nutricional del atleta (con calorías y macros): de ahí salen los objetivos del día.' }
   if (!Array.isArray(alimentos) || alimentos.length === 0) return { error: 'Agrega alimentos a tu lista para armar las comidas.' }
@@ -359,55 +357,40 @@ export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((
       continue
     }
 
-    const elegidos = elegirOpciones(combos, cantidadOpciones, usados)
+    const elegidos = elegirOpciones(combos, 1, usados)
     const principal = elegidos[0]
     if (principal.principalId) usados.principal.add(principal.principalId)
     if (principal.baseId) usados.base.add(principal.baseId)
     if (principal.platoId) { usados.plato.add(principal.platoId); usados.platosOpcion1 += 1 }
-    if (elegidos.length < cantidadOpciones) {
-      avisos.push(`${def.nombre}: con tu lista solo salen ${elegidos.length} ${elegidos.length === 1 ? 'opción' : 'opciones'} de las ${cantidadOpciones} pedidas. Agrega más alimentos (proteínas y bases distintas) para tener más.`)
-    }
-    elegidos.forEach((c, i) => {
-      if (c.score > PUNTAJE_ACEPTABLE) avisos.push(`${def.nombre} (opción ${i + 1}): no logra cubrir bien su parte del día con estos alimentos. Revisa los gramos o cambia algún alimento.`)
-    })
+    if (principal.score > PUNTAJE_ACEPTABLE) avisos.push(`${def.nombre}: no logra cubrir bien su parte del día con estos alimentos. Revisa los gramos o cambia algún alimento.`)
 
-    // Verdura y fruta rotan entre opciones para dar variedad (los gramos fijos no cambian el reparto).
-    const rotar = (lista, i) => (lista.length > 0 ? lista[(i + indice) % lista.length] : null)
-    const filasDeOpcion = (c, i) => {
-      const partes = c.partes.map((x) => {
-        if (x.clase.funcion === 'verdura') return rotar(grupos.verdura, i) ?? x
-        if (x.clase.funcion === 'fruta') return rotar(grupos.fruta, i) ?? x
-        return x
-      })
-      return partes.map((x) => filaPara(x, def.clave))
-    }
+    // Verdura y fruta rotan entre comidas para dar variedad (los gramos fijos no cambian el reparto).
+    const rotar = (lista) => (lista.length > 0 ? lista[indice % lista.length] : null)
+    const partes = principal.partes.map((x) => {
+      if (x.clase.funcion === 'verdura') return rotar(grupos.verdura) ?? x
+      if (x.clase.funcion === 'fruta') return rotar(grupos.fruta) ?? x
+      return x
+    })
     const comida = comidaNueva(def.nombre)
     comida.peso = aTexto(def.peso)
-    comida.alimentos = filasDeOpcion(elegidos[0], 0)
-    comida.alternativas = elegidos.slice(1).map((c, i) => ({ ...alternativaNueva(), alimentos: filasDeOpcion(c, i + 1) }))
+    comida.alimentos = partes.map((x) => filaPara(x, def.clave))
     armadas.push(comida)
   }
 
   if (armadas.length === 0) return { error: avisos.join(' ') || 'No se pudo armar ninguna comida con esa lista.' }
 
-  // Mismo ajuste que el botón «Reajustar al plan»: opción 1 reparte el día, alternativas igualan la opción 1.
+  // Mismo ajuste que el botón «Reajustar al plan».
   const ajuste = ajustarAlPlan({ comidas: armadas, plan, paso })
-  // «Ningún alimento cubre X» es del motor y se repetiría por cada opción: más abajo se avisa una vez, en claro.
+  // «Ningún alimento cubre X» es del motor: más abajo se avisa una vez, en claro.
   avisos.push(...ajuste.avisos.filter((a) => !a.includes('Ningún alimento cubre')))
-  for (const c of ajuste.comidas) {
-    c.alternativas.forEach((alt, i) => {
-      const d = desviacionAlternativa(c, alt)
-      if (d?.fuera) avisos.push(`${c.nombre} (opción ${i + 2}): quedó a más de un 5 % de la opción 1. Revisa sus gramos o cambia algún alimento.`)
-    })
-  }
 
-  // Revisión del día: lo que logró la opción 1 frente al Plan nutricional.
+  // Revisión del día: lo que lograron las comidas frente al Plan nutricional.
   const dia = totalesComida({ alimentos: ajuste.comidas.flatMap((c) => c.alimentos) })
   for (const [clave, texto] of [['proteina', 'proteína'], ['carbohidratos', 'carbohidratos'], ['grasas', 'grasas']]) {
     const meta = objetivoDia[clave]
     const dif = dia[clave] - meta
     if (Math.abs(dif) > Math.max(meta * 0.1, 5)) {
-      avisos.push(`El día queda en ${Math.round(dia[clave])} g de ${texto} frente a ${Math.round(meta)} g del plan (${dif < 0 ? 'faltan' : 'sobran'} ${Math.abs(Math.round(dif))} g). ${dif < 0 ? `Agrega a tu lista alimentos que aporten ${texto}.` : 'Revisa los gramos de la opción 1.'}`)
+      avisos.push(`El día queda en ${Math.round(dia[clave])} g de ${texto} frente a ${Math.round(meta)} g del plan (${dif < 0 ? 'faltan' : 'sobran'} ${Math.abs(Math.round(dif))} g). ${dif < 0 ? `Agrega a tu lista alimentos que aporten ${texto}.` : 'Revisa los gramos de las comidas.'}`)
     }
   }
   // Revisión del reparto: ninguna comida debería llevarse mucho más (o menos) de su parte de las kcal.

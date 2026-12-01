@@ -29,13 +29,14 @@ import { supabase } from '../lib/supabase'
 import { cargarComidas } from '../lib/cargarComidas'
 import { buscarVariante } from '../lib/buscarAlimentos'
 import {
-  COMIDAS_SUGERIDAS, MAX_ALIMENTOS, MAX_ALTERNATIVAS, MAX_COMIDAS, UNIDADES,
-  aBorrador, aPayload, alimentoNuevo, alimentosDeOpcion, alternativaNueva, aplicarAlimentoCatalogo, comidaNueva,
-  conAlimentosDeOpcion, copiarAlimentos, filaDeCatalogo, huellaBorrador, moverComida, resumenComidas,
-  sinAlternativa, ultimaActualizacion, validarComidas,
+  COMIDAS_SUGERIDAS, MAX_ALIMENTOS, MAX_COMIDAS, UNIDADES,
+  aBorrador, aPayload, alimentoNuevo, aplicarAlimentoCatalogo, comidaNueva,
+  filaDeCatalogo, huellaBorrador, moverComida, resumenComidas,
+  ultimaActualizacion, validarComidas,
 } from '../lib/comidas'
+import { gramosEquivalentes } from '../lib/reemplazos'
 import {
-  MACROS, TOLERANCIA_KCAL_ALTERNATIVA, ajustarAlPlan, desviacionAlternativa, esDeCatalogo, macrosDeFila,
+  MACROS, ajustarAlPlan, esDeCatalogo, macrosDeFila,
   objetivoDePlan, rolDeFila, totalesComida, totalesLista,
 } from '../lib/dieta'
 import { usePlanVigente } from '../lib/usePlanVigente'
@@ -45,7 +46,7 @@ import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import BuscadorAlimentos from './BuscadorAlimentos'
 import ObjetivoDieta from './ObjetivoDieta'
 import Plegable from '../components/Plegable'
-import EleccionesComidas from './EleccionesComidas'
+import ReemplazosAtleta from './ReemplazosAtleta'
 import ArmarComidas from './ArmarComidas'
 import CopiarMenuAAtleta from './CopiarMenuAAtleta'
 import { borrarBorradorCopiado, guardarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
@@ -70,7 +71,15 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
     setCambiandoEstado(false)
     if (error) return setAviso(error)
     if (!alimento) return setAviso(`No hay «${a.alimento}» en estado ${otroEstado} en el catálogo. Agrégalo en el catálogo o usa «Cambiar alimento».`)
-    onIntercambiar(alimento)
+    // Si los gramos están fijados, se convierten para mantener las MISMAS calorías (p. ej. 100 g de arroz crudo
+    // ≈ 281 g cocido). Si no están fijados, el ajuste automático al plan los recalcula solo.
+    let cantidad
+    if (a.fijo && macros) {
+      const r = gramosEquivalentes({ aporteOriginal: macros, nuevo: alimento, criterio: 'calorias' })
+      if (!r.error) cantidad = String(r.gramos).replace('.', ',')
+      else setAviso(`${r.error} Se dejaron los mismos gramos: revísalos.`)
+    }
+    onIntercambiar(alimento, cantidad)
   }
 
   // Compacto: nombre + cantidad y macros. Solo un alimento manual vacío (recién agregado) nace abierto.
@@ -190,139 +199,84 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
   )
 }
 
-const signo = (n) => `${n > 0 ? '+' : ''}${numero(n)}`
 // Fila sin nada escrito (recién agregada): sirve para decidir qué bloques nacen abiertos.
 const filaVacia = (a) => !a.base && a.alimento.trim() === '' && a.cantidad.trim() === '' && a.nota.trim() === ''
 
-// Una OPCIÓN de la comida (0 = opción 1, principal; 1 y 2 = alternativas): sus alimentos, su total y,
-// en las alternativas, cuánto se desvía de la opción 1. Plegada por defecto (se abre si está vacía).
-function BloqueOpcion({
-  comida, indice, nombreComida, onAgregarAlimento, onAgregarDelCatalogo, onCambiarAlimento, onQuitarAlimento,
-  onIntercambiarAlimento, onCopiarPrincipal, onQuitarOpcion,
+// Los alimentos de UNA comida (desde la migración 41 cada comida tiene una sola opción; el atleta cambia
+// alimentos puntualmente desde su vista): sus filas, su total y los botones para agregar más.
+function AlimentosDeComida({
+  comida, nombreComida, onAgregarAlimento, onAgregarDelCatalogo, onCambiarAlimento, onQuitarAlimento, onIntercambiarAlimento,
 }) {
   const [buscando, setBuscando] = useState(false)
-  const alimentos = alimentosDeOpcion(comida, indice)
+  const alimentos = comida.alimentos
   const totales = totalesLista(alimentos)
   const lleno = alimentos.length >= MAX_ALIMENTOS
-  const esPrincipal = indice === 0
-  const desv = esPrincipal ? null : desviacionAlternativa(comida, comida.alternativas[indice - 1])
   const hayAlimentos = alimentos.some((a) => !filaVacia(a))
-  const resumen = !hayAlimentos
-    ? 'Sin alimentos'
-    : `${alimentos.length} ${alimentos.length === 1 ? 'alimento' : 'alimentos'} · ${numero(totales.calorias)} kcal · P ${numero(totales.proteina)} · C ${numero(totales.carbohidratos)} · G ${numero(totales.grasas)}`
-  const tol = `±${Math.round(TOLERANCIA_KCAL_ALTERNATIVA * 100)} %`
 
   return (
-    <div className="rounded-xl border border-borde p-3">
-      <Plegable
-        titulo={esPrincipal ? 'Opción 1 · principal' : `Opción ${indice + 1} · alternativa`}
-        resumen={resumen}
-        aviso={desv?.fuera ? `Fuera de ${tol} frente a la opción 1` : null}
-        abiertoInicial={!hayAlimentos}
-        etiquetaAbrir="Abrir"
-      >
-        {esPrincipal && (
-          <p className="text-xs text-suave">
-            Esta opción define las kcal y macros de la comida y cuenta para el total del día. Las alternativas se ajustan a ella.
-          </p>
-        )}
+    <div className="flex flex-col gap-2">
+      {alimentos.length === 0 && <p className="text-sm text-suave">Esta comida aún no tiene alimentos.</p>}
+      {alimentos.map((a, j) => (
+        <FilaAlimento
+          key={a.clave}
+          alimento={a}
+          numero={j + 1}
+          nombreComida={nombreComida}
+          onCambiar={(campo, valor) => onCambiarAlimento(a.clave, campo, valor)}
+          onQuitar={() => onQuitarAlimento(a.clave)}
+          onIntercambiar={(alimento, cantidad) => onIntercambiarAlimento(a.clave, alimento, cantidad)}
+        />
+      ))}
 
-        {alimentos.length === 0 && <p className="text-sm text-suave">Esta opción aún no tiene alimentos.</p>}
-        {alimentos.map((a, j) => (
-          <FilaAlimento
-            key={a.clave}
-            alimento={a}
-            numero={j + 1}
-            nombreComida={`${nombreComida}${esPrincipal ? '' : ` (opción ${indice + 1})`}`}
-            onCambiar={(campo, valor) => onCambiarAlimento(a.clave, campo, valor)}
-            onQuitar={() => onQuitarAlimento(a.clave)}
-            onIntercambiar={(alimento) => onIntercambiarAlimento(a.clave, alimento)}
-          />
-        ))}
-
-        {hayAlimentos && (
-          <p className="rounded-xl bg-hundido p-3 text-sm">
-            <span className="font-semibold">{esPrincipal ? 'Total de la comida: ' : `Total de la opción ${indice + 1}: `}</span>
-            <span className="font-bold">{numero(totales.calorias)} kcal</span>
-            <span className="text-suave"> · P {numero(totales.proteina)} · C {numero(totales.carbohidratos)} · G {numero(totales.grasas)} g</span>
-            {totales.sinMacros > 0 && (
-              <span className="block text-xs text-suave">
-                {totales.sinMacros} {totales.sinMacros === 1 ? 'alimento manual no suma' : 'alimentos manuales no suman'}.
-              </span>
-            )}
-          </p>
-        )}
-
-        {desv?.sinReferencia && (
-          <p role="status" className="rounded-xl bg-hundido p-3 text-sm text-alerta">
-            La opción 1 aún no tiene macros calculados: arma la opción 1 con alimentos del catálogo para poder comparar y ajustar esta alternativa.
-          </p>
-        )}
-        {desv?.sinMacros && (
-          <p role="status" className="rounded-xl bg-hundido p-3 text-sm text-alerta">
-            Esta alternativa no suma macros (solo tiene alimentos manuales): no se puede ajustar ni comparar con la opción 1.
-          </p>
-        )}
-        {desv && !desv.sinReferencia && !desv.sinMacros && (
-          <p role="status" className={`rounded-xl bg-hundido p-3 text-sm ${desv.fuera ? 'text-alerta' : 'text-suave'}`}>
-            <span className="font-semibold">{desv.fuera ? `Fuera de ${tol} frente a la opción 1: ` : `Equivale a la opción 1 (${tol}): `}</span>
-            {signo(desv.difKcal)} kcal ({signo(Math.round(desv.pct * 1000) / 10)} %)
-            {desv.macros.map((m) => ` · ${m.etiqueta[0]} ${signo(m.dif)} g`).join('')}
-            {desv.fuera && (
-              <span className="block text-xs">
-                Ajusta los alimentos o cambia el macro que cubre cada uno («Cubre»): el cálculo automático usa ese rol.
-              </span>
-            )}
-          </p>
-        )}
-
-        {buscando && (
-          <BuscadorAlimentos
-            titulo="Agregar del catálogo"
-            textoBoton="Agregar"
-            onCerrar={() => setBuscando(false)}
-            // El buscador queda abierto para sumar varios alimentos seguidos
-            onElegir={(alimento) => onAgregarDelCatalogo(alimento)}
-          />
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setBuscando((b) => !b)} disabled={lleno} className={BOTON_SEC}>+ Del catálogo</button>
-          <button type="button" onClick={onAgregarAlimento} disabled={lleno} className={BOTON_SEC}>+ Manual</button>
-          {!esPrincipal && !hayAlimentos && comida.alimentos.length > 0 && (
-            <button type="button" onClick={onCopiarPrincipal} className={BOTON_SEC}>Copiar la opción 1 y cambiar alimentos</button>
+      {hayAlimentos && (
+        <p className="rounded-xl bg-hundido p-3 text-sm">
+          <span className="font-semibold">Total de la comida: </span>
+          <span className="font-bold">{numero(totales.calorias)} kcal</span>
+          <span className="text-suave"> · P {numero(totales.proteina)} · C {numero(totales.carbohidratos)} · G {numero(totales.grasas)} g</span>
+          {totales.sinMacros > 0 && (
+            <span className="block text-xs text-suave">
+              {totales.sinMacros} {totales.sinMacros === 1 ? 'alimento manual no suma' : 'alimentos manuales no suman'}.
+            </span>
           )}
-          {!esPrincipal && (
-            <button type="button" onClick={onQuitarOpcion} className={`${BOTON_SEC} text-alerta`}>Quitar esta opción</button>
-          )}
-        </div>
-      </Plegable>
+        </p>
+      )}
+
+      {buscando && (
+        <BuscadorAlimentos
+          titulo="Agregar del catálogo"
+          textoBoton="Agregar"
+          onCerrar={() => setBuscando(false)}
+          // El buscador queda abierto para sumar varios alimentos seguidos
+          onElegir={(alimento) => onAgregarDelCatalogo(alimento)}
+        />
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setBuscando((b) => !b)} disabled={lleno} className={BOTON_SEC}>+ Del catálogo</button>
+        <button type="button" onClick={onAgregarAlimento} disabled={lleno} className={BOTON_SEC}>+ Manual</button>
+      </div>
     </div>
   )
 }
 
-// Una comida: nombre, orden (subir/bajar), sus opciones (la principal y hasta 2 alternativas) y acciones.
+// Una comida: nombre, orden (subir/bajar), sus alimentos y acciones.
 function TarjetaComida({
-  comida, indice, total, onCambiar, onMover, onQuitar, onAgregarAlternativa,
+  comida, indice, total, onCambiar, onMover, onQuitar,
   onAgregarAlimento, onAgregarDelCatalogo, onCambiarAlimento, onQuitarAlimento, onIntercambiarAlimento,
-  onCopiarPrincipal, onQuitarOpcion,
 }) {
   const nombre = comida.nombre.trim()
   const totales = totalesComida(comida)
-  const cantidadOpciones = 1 + comida.alternativas.length
-  // Compacta por defecto (nombre + total de la opción 1). Una comida recién agregada (sin nada escrito) nace abierta.
+  // Compacta por defecto (nombre + total). Una comida recién agregada (sin nada escrito) nace abierta.
   const nueva = nombre === '' || comida.alimentos.every(filaVacia)
   const resumen = comida.alimentos.length === 0
     ? 'Sin alimentos'
-    : `${comida.alimentos.length} ${comida.alimentos.length === 1 ? 'alimento' : 'alimentos'} · ${numero(totales.calorias)} kcal · P ${numero(totales.proteina)} · C ${numero(totales.carbohidratos)} · G ${numero(totales.grasas)}`
-  const fueraDeTolerancia = comida.alternativas.some((alt) => desviacionAlternativa(comida, alt)?.fuera)
+    : `${comida.alimentos.length} ${comida.alimentos.length === 1 ? 'alimento' : 'alimentos'} · ${numero(totales.calorias)} kcal · P ${numero(totales.proteina)} · C ${numero(totales.carbohidratos)} · G ${numero(totales.grasas)} g`
   return (
     <div className={TARJETA}>
      {/* Subir/bajar quedan en el encabezado: se puede reordenar sin abrir cada comida. */}
      <Plegable
       titulo={nombre || `Comida ${indice + 1} (sin nombre)`}
-      resumen={`${resumen}${cantidadOpciones > 1 ? ` · ${cantidadOpciones} opciones` : ''}`}
-      aviso={fueraDeTolerancia ? 'Una alternativa se desvía de la opción 1' : null}
+      resumen={resumen}
       abiertoInicial={nueva}
       etiquetaAbrir="Abrir"
       acciones={(
@@ -352,36 +306,21 @@ function TarjetaComida({
           placeholder="Ej: 1 hora antes de entrenar" className={CAMPO} />
       </div>
 
-      {/* Opciones: el atleta ve cada una y elige cuál tomar. Todas deben aportar lo mismo que la opción 1. */}
-      {Array.from({ length: cantidadOpciones }, (_, i) => (
-        <BloqueOpcion
-          key={i === 0 ? 'principal' : comida.alternativas[i - 1].clave}
-          comida={comida}
-          indice={i}
-          nombreComida={nombre || `la comida ${indice + 1}`}
-          onAgregarAlimento={() => onAgregarAlimento(i)}
-          onAgregarDelCatalogo={(alimento) => onAgregarDelCatalogo(i, alimento)}
-          onCambiarAlimento={(claveAlimento, campo, valor) => onCambiarAlimento(i, claveAlimento, campo, valor)}
-          onQuitarAlimento={(claveAlimento) => onQuitarAlimento(i, claveAlimento)}
-          onIntercambiarAlimento={(claveAlimento, alimento) => onIntercambiarAlimento(i, claveAlimento, alimento)}
-          onCopiarPrincipal={() => onCopiarPrincipal(i)}
-          onQuitarOpcion={() => onQuitarOpcion(i)}
-        />
-      ))}
+      <AlimentosDeComida
+        comida={comida}
+        nombreComida={nombre || `la comida ${indice + 1}`}
+        onAgregarAlimento={onAgregarAlimento}
+        onAgregarDelCatalogo={onAgregarDelCatalogo}
+        onCambiarAlimento={onCambiarAlimento}
+        onQuitarAlimento={onQuitarAlimento}
+        onIntercambiarAlimento={onIntercambiarAlimento}
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {cantidadOpciones <= MAX_ALTERNATIVAS ? (
-          <button type="button" onClick={onAgregarAlternativa} disabled={comida.alimentos.length === 0} className={BOTON_SEC}>
-            + Agregar opción {cantidadOpciones + 1}
-          </button>
-        ) : <span className="text-xs text-suave">Máximo 3 opciones por comida.</span>}
+      <div className="flex justify-end">
         <button type="button" onClick={onQuitar} className={`${BOTON_SEC} text-alerta`}>
           Quitar comida
         </button>
       </div>
-      {comida.alimentos.length === 0 && (
-        <p className="text-xs text-suave">Arma primero la opción 1: las alternativas se ajustan a sus kcal y macros.</p>
-      )}
      </Plegable>
     </div>
   )
@@ -492,38 +431,43 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
     cambiarYAjustar(borrador.filter((c) => c.clave !== comida.clave))
   }
 
-  // Cambia la lista de alimentos de UNA opción de UNA comida (indice 0 = opción 1, 1 y 2 = alternativas).
-  // `fn` recibe la lista actual y devuelve la nueva (sin mutar). Si `reajustar`, se recalculan los gramos.
-  const modificarOpcion = (claveComida, indice, fn, reajustar) => {
-    const nuevo = borrador.map((c) => (c.clave !== claveComida ? c : conAlimentosDeOpcion(c, indice, fn(alimentosDeOpcion(c, indice)))))
+  // Cambia la lista de alimentos de UNA comida. `fn` recibe la lista actual y devuelve la nueva (sin mutar).
+  // Si `reajustar`, se recalculan los gramos con el Plan nutricional.
+  const modificarAlimentos = (claveComida, fn, reajustar) => {
+    const nuevo = borrador.map((c) => (c.clave !== claveComida ? c : { ...c, alimentos: fn(c.alimentos) }))
     return reajustar ? cambiarYAjustar(nuevo) : cambiar(nuevo)
   }
 
   // La unidad del alimento anterior se repite: suele ser la misma (gramos, gramos...).
-  const agregarAlimento = (claveComida, indice) =>
-    modificarOpcion(claveComida, indice, (lista) => (
+  const agregarAlimento = (claveComida) =>
+    modificarAlimentos(claveComida, (lista) => (
       lista.length >= MAX_ALIMENTOS ? lista : [...lista, alimentoNuevo(lista.at(-1)?.unidad)]
     ), false)
 
-  // Agrega un alimento del catálogo a la opción; sus gramos los calcula el plan (si hay ajuste automático).
-  // Si la opción solo tiene la fila vacía inicial, la reemplaza en vez de dejarla sobrando.
-  const agregarDelCatalogo = (claveComida, indice, alimento) =>
-    modificarOpcion(claveComida, indice, (lista) => {
+  // Agrega un alimento del catálogo; sus gramos los calcula el plan (si hay ajuste automático).
+  // Si la comida solo tiene la fila vacía inicial, la reemplaza en vez de dejarla sobrando.
+  const agregarDelCatalogo = (claveComida, alimento) =>
+    modificarAlimentos(claveComida, (lista) => {
       const base = lista.length === 1 && filaVacia(lista[0]) ? [] : lista
       return base.length >= MAX_ALIMENTOS ? lista : [...base, filaDeCatalogo(alimento)]
     }, true)
 
   // INTERCAMBIO: la misma fila pasa a otro alimento del catálogo; los gramos se recalculan
-  // (el alimento nuevo tiene otros macros), salvo que la fila esté fijada.
-  const intercambiarAlimento = (claveComida, indice, claveAlimento, alimento) =>
-    modificarOpcion(claveComida, indice, (lista) => (
-      lista.map((a) => (a.clave === claveAlimento ? aplicarAlimentoCatalogo(a, alimento) : a))
+  // (el alimento nuevo tiene otros macros), salvo que la fila esté fijada. `cantidad` (texto) solo llega
+  // al pasar de crudo a cocido con la fila fijada: son los gramos equivalentes en calorías.
+  const intercambiarAlimento = (claveComida, claveAlimento, alimento, cantidad) =>
+    modificarAlimentos(claveComida, (lista) => (
+      lista.map((a) => {
+        if (a.clave !== claveAlimento) return a
+        const nueva = aplicarAlimentoCatalogo(a, alimento)
+        return cantidad === undefined ? nueva : { ...nueva, cantidad }
+      })
     ), true)
 
-  const cambiarAlimento = (claveComida, indice, claveAlimento, campo, valor) => {
+  const cambiarAlimento = (claveComida, claveAlimento, campo, valor) => {
     // Rol y fijo cambian el reparto; los gramos escritos también (los demás se reajustan).
     const afectaReparto = campo === 'rol' || campo === 'fijo' || campo === 'cantidad'
-    modificarOpcion(claveComida, indice, (lista) => lista.map((a) => {
+    modificarAlimentos(claveComida, (lista) => lista.map((a) => {
       if (a.clave !== claveAlimento) return a
       // Escribir los gramos de un alimento del catálogo lo FIJA: el resto se ajusta a su alrededor.
       if (campo === 'cantidad' && esDeCatalogo(a)) return { ...a, cantidad: valor, fijo: true }
@@ -531,30 +475,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
     }), afectaReparto)
   }
 
-  const quitarAlimento = (claveComida, indice, claveAlimento) =>
-    modificarOpcion(claveComida, indice, (lista) => lista.filter((a) => a.clave !== claveAlimento), true)
-
-  // Nueva alternativa (opción 2 o 3) vacía al final de las existentes. Necesita la opción 1 armada.
-  const agregarAlternativa = (claveComida) =>
-    cambiar(borrador.map((c) => (
-      c.clave !== claveComida || c.alternativas.length >= MAX_ALTERNATIVAS
-        ? c
-        : { ...c, alternativas: [...c.alternativas, alternativaNueva()] }
-    )))
-
-  // Parte la alternativa de una copia de la opción 1 (alimentos con gramos sin fijar): después el entrenador
-  // cambia los alimentos y el ajuste automático recalcula los gramos para igualar las kcal y macros.
-  const copiarPrincipal = (claveComida, indice) =>
-    modificarOpcion(claveComida, indice, () => {
-      const comida = borrador.find((c) => c.clave === claveComida)
-      return copiarAlimentos(comida.alimentos)
-    }, true)
-
-  const quitarOpcion = (claveComida, indice) => {
-    const comida = borrador.find((c) => c.clave === claveComida)
-    if (alimentosDeOpcion(comida, indice).length > 0 && !window.confirm(`¿Quitar la opción ${indice + 1} con sus alimentos? (Se aplica al guardar.)`)) return
-    cambiar(borrador.map((c) => (c.clave === claveComida ? sinAlternativa(c, indice) : c)))
-  }
+  const quitarAlimento = (claveComida, claveAlimento) =>
+    modificarAlimentos(claveComida, (lista) => lista.filter((a) => a.clave !== claveAlimento), true)
 
   const cambiarAuto = (valor) => {
     setAuto(valor)
@@ -630,10 +552,10 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
       <div>
         <h3 className="text-lg font-bold">Comidas del día</h3>
         <p className="text-sm text-suave">
-          Arma el menú del atleta: cada comida con sus alimentos. Con alimentos del catálogo (crudo o cocido) los
-          gramos se calculan solos para cumplir el Plan nutricional. Cada comida puede tener hasta 3 opciones: la
-          opción 1 define las kcal y macros y las alternativas se ajustan a ella. Él ve las opciones en su sección
-          Nutrición y elige cuál tomar.
+          Arma el menú del atleta: cada comida con sus alimentos. Con alimentos del catálogo (se eligen en crudo; usa «Pasar a
+          cocido» si el menú es cocinado) los gramos se calculan solos para cumplir el Plan nutricional. Cada comida
+          tiene una sola opción: desde su sección Nutrición el atleta puede cambiar un alimento (pasarlo a cocido o
+          reemplazarlo por otro) solo por un día o de ahí en adelante, y aquí ves esos cambios.
         </p>
       </div>
 
@@ -688,14 +610,11 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
               onCambiar={(campo, valor) => cambiarComida(comida.clave, campo, valor)}
               onMover={(delta) => cambiar(moverComida(borrador, i, delta))}
               onQuitar={() => quitarComida(comida)}
-              onAgregarAlternativa={() => agregarAlternativa(comida.clave)}
-              onAgregarAlimento={(op) => agregarAlimento(comida.clave, op)}
-              onAgregarDelCatalogo={(op, alimento) => agregarDelCatalogo(comida.clave, op, alimento)}
-              onCambiarAlimento={(op, claveAlimento, campo, valor) => cambiarAlimento(comida.clave, op, claveAlimento, campo, valor)}
-              onQuitarAlimento={(op, claveAlimento) => quitarAlimento(comida.clave, op, claveAlimento)}
-              onIntercambiarAlimento={(op, claveAlimento, alimento) => intercambiarAlimento(comida.clave, op, claveAlimento, alimento)}
-              onCopiarPrincipal={(op) => copiarPrincipal(comida.clave, op)}
-              onQuitarOpcion={(op) => quitarOpcion(comida.clave, op)}
+              onAgregarAlimento={() => agregarAlimento(comida.clave)}
+              onAgregarDelCatalogo={(alimento) => agregarDelCatalogo(comida.clave, alimento)}
+              onCambiarAlimento={(claveAlimento, campo, valor) => cambiarAlimento(comida.clave, claveAlimento, campo, valor)}
+              onQuitarAlimento={(claveAlimento) => quitarAlimento(comida.clave, claveAlimento)}
+              onIntercambiarAlimento={(claveAlimento, alimento, cantidad) => intercambiarAlimento(comida.clave, claveAlimento, alimento, cantidad)}
             />
           ))}
 
@@ -753,7 +672,7 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
               </div>
             )}
           </div>
-          <EleccionesComidas atletaId={atletaId} version={version} />
+          <ReemplazosAtleta atletaId={atletaId} version={version} />
 
           <p className="text-xs text-suave">
             Al guardar, el menú anterior se reemplaza por este y el atleta ve el nuevo al instante. Se guardan los macros

@@ -99,8 +99,7 @@ export function totalesLista(alimentos) {
   return { ...sumarMacros(macros), sinMacros: macros.filter((m) => m === null).length }
 }
 
-// Totales de una comida = los de su opción 1 (la principal). Las alternativas (opciones 2 y 3) NO se
-// suman: el día se cumple con UNA opción por comida y la opción 1 es la referencia del día.
+// Totales de una comida = los de sus alimentos (cada comida tiene una sola opción).
 export function totalesComida(comida) {
   return totalesLista(comida.alimentos)
 }
@@ -304,89 +303,18 @@ export function pesosDeComidas(comidas) {
 export function ajustarAlPlan({ comidas, plan, paso = 1 }) {
   const objetivo = objetivoDePlan(plan)
   if (!objetivo) return { comidas, avisos: [], aplicado: false }
-  // 1) Opción 1 de cada comida: se reparte el objetivo del día (como siempre).
   const { gramos, avisos } = calcularGramos({ comidas, objetivo, pesos: pesosDeComidas(comidas), paso })
-  const principal = aplicarGramos(comidas, gramos)
-  // 2) Alternativas (opciones 2 y 3): cada una se ajusta a las kcal y macros que logró la opción 1.
-  const alternativas = calcularGramosAlternativas({ comidas: principal, paso })
-  return {
-    comidas: aplicarGramos(principal, alternativas.gramos),
-    avisos: [...avisos, ...alternativas.avisos],
-    aplicado: true,
-  }
-}
-
-// Gramos de las ALTERNATIVAS de cada comida. Cada alternativa se calcula sola, como si fuera una
-// comida con todo el objetivo: la meta son los macros (P, C y G) que suma la opción 1 con sus gramos
-// ya calculados. Así las 3 opciones aportan lo mismo aunque usen alimentos distintos. Sin macros en la
-// opción 1 no hay referencia: se avisa y las alternativas se dejan como están.
-// Devuelve { gramos: { [clave de alimento]: número }, avisos }. No muta lo que recibe.
-export function calcularGramosAlternativas({ comidas, paso = 1 }) {
-  const gramos = {}
-  const avisos = []
-  for (const comida of comidas) {
-    const alternativas = comida.alternativas ?? []
-    if (!alternativas.some((alt) => alt.alimentos.some(esDeCatalogo))) continue
-    const nombre = comida.nombre.trim() || 'Comida sin nombre'
-    const ref = totalesComida(comida)
-    if (!(ref.calorias > 0)) {
-      avisos.push(`«${nombre}»: la opción 1 no tiene macros calculados. Arma la opción 1 con alimentos del catálogo para poder ajustar sus alternativas.`)
-      continue
-    }
-    const objetivo = { proteina: ref.proteina, carbohidratos: ref.carbohidratos, grasas: ref.grasas }
-    alternativas.forEach((alt, i) => {
-      if (!alt.alimentos.some(esDeCatalogo)) return
-      const r = calcularGramos({ comidas: [{ clave: `alternativa-${alt.clave}`, nombre, alimentos: alt.alimentos }], objetivo, paso })
-      Object.assign(gramos, r.gramos)
-      for (const aviso of r.avisos) avisos.push(`«${nombre}» (opción ${i + 2}): ${aviso}`)
-    })
-  }
-  return { gramos, avisos }
-}
-
-// ---------------------------------------------------------------------
-// Revisión de las alternativas frente a la opción 1
-// ---------------------------------------------------------------------
-// Criterio propio (no es una norma científica): una alternativa se considera equivalente si sus kcal están
-// a ±5 % de las de la opción 1 y cada macro a ±5 % (con un margen mínimo de 3 g para no alarmar por
-// macros pequeños). Es solo un AVISO para el entrenador: la base de datos no obliga a cumplirlo.
-export const TOLERANCIA_KCAL_ALTERNATIVA = 0.05
-export const TOLERANCIA_MACRO_ALTERNATIVA = 0.05
-export const MARGEN_MIN_MACRO_G = 3
-
-const a1 = (n) => Math.round(n * 10) / 10
-
-// Compara una alternativa con la opción 1 de su comida. Devuelve null si la alternativa está vacía, o
-//   { sinReferencia: true }  si la opción 1 no tiene macros,
-//   { sinMacros: true }      si la alternativa no tiene macros (solo alimentos manuales),
-//   { ref, alt, difKcal, pct, macros: [{ clave, etiqueta, dif, fuera }], fuera } en los demás casos.
-export function desviacionAlternativa(comida, alternativa) {
-  if (!alternativa || alternativa.alimentos.length === 0) return null
-  const ref = totalesComida(comida)
-  if (!(ref.calorias > 0)) return { sinReferencia: true }
-  const alt = totalesLista(alternativa.alimentos)
-  if (!(alt.calorias > 0)) return { sinMacros: true }
-  const difKcal = a1(alt.calorias - ref.calorias)
-  const pct = difKcal / ref.calorias
-  const macros = MACROS.map((m) => {
-    const dif = a1(alt[m.clave] - ref[m.clave])
-    return { clave: m.clave, etiqueta: m.etiqueta, dif, fuera: Math.abs(dif) > Math.max(ref[m.clave] * TOLERANCIA_MACRO_ALTERNATIVA, MARGEN_MIN_MACRO_G) }
-  })
-  const fuera = Math.abs(pct) > TOLERANCIA_KCAL_ALTERNATIVA || macros.some((m) => m.fuera)
-  return { ref, alt, difKcal, pct, macros, fuera }
+  return { comidas: aplicarGramos(comidas, gramos), avisos, aplicado: true }
 }
 
 // Devuelve una copia de las comidas con los gramos calculados aplicados (cantidad como texto
-// con coma decimal, como la escribiría el entrenador), tanto en la opción 1 como en las
-// alternativas. No muta lo que recibe.
+// con coma decimal, como la escribiría el entrenador). No muta lo que recibe.
 export function aplicarGramos(comidas, gramos) {
-  const aplicar = (alimentos) => alimentos.map((a) => (
-    Object.hasOwn(gramos, a.clave) ? { ...a, cantidad: String(gramos[a.clave]).replace('.', ',') } : a
-  ))
   return comidas.map((c) => ({
     ...c,
-    alimentos: aplicar(c.alimentos),
-    ...(c.alternativas ? { alternativas: c.alternativas.map((alt) => ({ ...alt, alimentos: aplicar(alt.alimentos) })) } : {}),
+    alimentos: c.alimentos.map((a) => (
+      Object.hasOwn(gramos, a.clave) ? { ...a, cantidad: String(gramos[a.clave]).replace('.', ',') } : a
+    )),
   }))
 }
 

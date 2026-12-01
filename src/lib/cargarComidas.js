@@ -22,6 +22,7 @@ export async function cargarComidas(userId) {
       // autocálculo de la 26 (rol_macro, gramos_fijos; y peso_reparto en las comidas).
       .select('id, meal_id, opcion, alimento, cantidad, unidad, nota, orden, food_id, estado, rol_macro, gramos_fijos, base_calorias, base_proteina_g, base_carbohidratos_g, base_grasas_g, calorias, proteina_g, carbohidratos_g, grasas_g')
       .eq('user_id', userId)
+      .eq('opcion', 1) // solo la opción principal: las opciones 2 y 3 (migración 31) ya no se usan
       .order('orden', { ascending: true }),
   ])
   // errorBD: el error crudo, para que cargarConCache distinga "sin red" de "la base rechazó algo"

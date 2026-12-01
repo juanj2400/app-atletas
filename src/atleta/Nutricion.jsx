@@ -1,12 +1,13 @@
 // =====================================================================
-// Nutricion — sección principal "Nutrición" del atleta (/atleta/nutricion), solo lectura.
+// Nutricion — sección principal "Nutrición" del atleta (/atleta/nutricion).
 // Es una pestaña de la barra inferior (junto a Entrenar y Mis datos). Muestra, en este orden:
-//   1. Sus COMIDAS del día: qué comer en cada una y en qué cantidad (lo arma su entrenador).
+//   1. Sus COMIDAS del día: qué comer en cada una y en qué cantidad (lo arma su entrenador). Puede cambiar
+//      un alimento (pasarlo a cocido o reemplazarlo) solo por hoy o de hoy en adelante (migración 41).
 //   2. Su objetivo diario: calorías, macros y notas del plan nutricional.
 //   3. Cómo van sus calorías de los últimos 7 días frente a ese objetivo.
 // Como es hija de PantallaAtleta, pasa por el portero del check-in igual que el resto.
 // =====================================================================
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -16,8 +17,8 @@ import { tablaSemana } from '../lib/planNutricional'
 import { hayMacros, resumenComidas, totalesAsignados, ultimaActualizacion } from '../lib/comidas'
 import { cargarComidas } from '../lib/cargarComidas'
 import { cargarConCache } from '../lib/cacheOffline'
-import { leerCola, registrar } from '../lib/colaOffline'
-import { eleccionesVigentes, unirEleccionesPendientes } from '../lib/eleccionesComidas'
+import { leerCola, mensajeRechazo, registrar } from '../lib/colaOffline'
+import { aplicarReemplazos, filaDeReemplazo, unirReemplazosPendientes } from '../lib/reemplazos'
 import { useConexion } from '../lib/useConexion'
 import { useCola } from '../lib/useCola'
 import { fechaCortaDeTimestamp } from '../lib/records'
@@ -33,8 +34,8 @@ export default function Nutricion() {
   const [plan, setPlan] = useState(null)
   const [mediciones, setMediciones] = useState([])
   const [comidas, setComidas] = useState([])
-  const [filasElecciones, setFilasElecciones] = useState([]) // elecciones de hoy: servidor + pendientes + recién hechas
-  const [errorEleccion, setErrorEleccion] = useState('')
+  const [filasReemplazos, setFilasReemplazos] = useState([]) // reemplazos vigentes: servidor + pendientes + recién hechos
+  const [errorReemplazo, setErrorReemplazo] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [guardadoEn, setGuardadoEn] = useState(null) // si se ve una copia guardada (sin conexión)
@@ -53,18 +54,19 @@ export default function Nutricion() {
           .select('id, fecha, peso_corporal_kg, perimetro_cintura_cm, calorias_consumidas, estado_calorico, notas')
           .eq('user_id', perfil.id).order('fecha', { ascending: false }).limit(30),
         cargarComidas(perfil.id),
-        // Elecciones de hoy entre las opciones de cada comida (migración 32). Si falla (p. ej. la tabla aún no
-        // existe) NO tumba la pantalla: simplemente no hay elecciones.
-        supabase.from('meal_choices')
-          .select('id, fecha, comida, opcion, elegido_en')
-          .eq('user_id', perfil.id).gte('fecha', hoy)
-          .order('elegido_en', { ascending: false }).limit(50),
+        // Reemplazos que cubren HOY: los de solo ese día y los de «en adelante» ya iniciados (migración 41).
+        // Si falla (p. ej. la tabla aún no existe) NO tumba la pantalla: simplemente no hay reemplazos.
+        supabase.from('meal_swaps')
+          .select('id, comida, alimento_original, food_original_id, food_id, alimento, estado, cantidad_g, calorias, proteina_g, carbohidratos_g, grasas_g, fecha_desde, fecha_hasta, creado_en')
+          .eq('user_id', perfil.id).lte('fecha_desde', hoy)
+          .or(`fecha_hasta.is.null,fecha_hasta.gte.${hoy}`)
+          .order('creado_en', { ascending: false }).limit(200),
       ])
       const errorBD = p.error ?? m.error ?? c.errorBD
       if (errorBD) return { error: errorBD }
-      return { plan: p.data, mediciones: m.data, comidas: c.comidas, elecciones: ce.error ? [] : ce.data }
+      return { plan: p.data, mediciones: m.data, comidas: c.comidas, reemplazos: ce.error ? [] : ce.data }
     }).then(async (r) => {
-      // Lo elegido sin internet (cola) se suma a lo del servidor o de la copia guardada.
+      // Lo cambiado sin internet (cola) se suma a lo del servidor o de la copia guardada.
       const cola = r.error ? [] : await leerCola(perfil.id)
       if (cancelado) return
       if (r.error) {
@@ -73,7 +75,7 @@ export default function Nutricion() {
           : 'No se pudo cargar tu información de nutrición.')
       } else {
         setPlan(r.plan); setMediciones(r.mediciones); setComidas(r.comidas)
-        setFilasElecciones(unirEleccionesPendientes(r.elecciones ?? [], cola))
+        setFilasReemplazos(unirReemplazosPendientes(r.reemplazos ?? [], cola))
         setGuardadoEn(r.desdeCache ? r.guardadoEn : null)
         setError('')
       }
@@ -82,19 +84,23 @@ export default function Nutricion() {
     return () => { cancelado = true }
   }, [perfil.id, conectado, hoy, subidos])
 
-  // El atleta elige una opción de una comida: se muestra al instante y se guarda (o queda en la cola si no hay señal).
-  async function elegirOpcion(comida, opcion) {
-    setErrorEleccion('')
-    const fila = { id: crypto.randomUUID(), user_id: perfil.id, fecha: hoy, comida: comida.nombre, opcion, elegido_en: new Date().toISOString() }
-    setFilasElecciones((filas) => [...filas, { ...fila, pendiente: true }])
-    const r = await registrar({ userId: perfil.id, tipo: 'comida', fecha: hoy, payload: fila })
+  // El atleta cambia un alimento (reemplazo, pasar a cocido o volver al original): se muestra al instante y se
+  // guarda (o queda en la cola si no hay señal). `cambio` = { nuevo (fila de foods | null), gramos, alcance }.
+  async function guardarReemplazo(comida, alimento, { nuevo, gramos, alcance }) {
+    setErrorReemplazo('')
+    const fila = filaDeReemplazo({ userId: perfil.id, comida, alimento, nuevo, gramos, alcance, hoy })
+    setFilasReemplazos((filas) => [...filas, { ...fila, pendiente: true }])
+    const r = await registrar({ userId: perfil.id, tipo: 'reemplazo', fecha: hoy, payload: fila })
     if (r.estado === 'subido') {
-      setFilasElecciones((filas) => filas.map((f) => (f.id === fila.id ? { ...f, pendiente: false } : f)))
+      setFilasReemplazos((filas) => filas.map((f) => (f.id === fila.id ? { ...f, pendiente: false } : f)))
     } else if (r.estado === 'rechazado' || r.estado === 'sin_almacen') {
-      setFilasElecciones((filas) => filas.filter((f) => f.id !== fila.id)) // no quedó guardada: se deshace
-      setErrorEleccion('No se pudo guardar tu elección. Inténtalo de nuevo.')
-    } // 'en_cola': sigue marcada como pendiente hasta que suba
+      setFilasReemplazos((filas) => filas.filter((f) => f.id !== fila.id)) // no quedó guardado: se deshace
+      setErrorReemplazo(r.estado === 'rechazado' ? mensajeRechazo({ tipo: 'reemplazo' }, r.error) : 'No se pudo guardar tu cambio en este dispositivo. Inténtalo de nuevo.')
+    } // 'en_cola': sigue marcado como pendiente hasta que suba
   }
+
+  // Las comidas con los reemplazos de HOY ya aplicados (los totales salen de aquí).
+  const comidasHoy = useMemo(() => aplicarReemplazos(comidas, filasReemplazos, hoy), [comidas, filasReemplazos, hoy])
 
   if (cargando) return <p className="text-suave">Cargando...</p>
   if (error) return <p role="alert" className="text-alerta">{error}</p>
@@ -119,8 +125,8 @@ export default function Nutricion() {
   const adherencia = plan ? textoAdherencia(promedioKcal7, tablaSemana(plan).promedioKcal) : null
   const actualizado = ultimaActualizacion(comidas)
   // Total del día de las comidas (suma de los macros guardados con cada alimento del catálogo)
-  const totalComidas = hayMacros(comidas)
-    ? totalesAsignados(comidas.flatMap((c) => c.alimentos))
+  const totalComidas = hayMacros(comidasHoy)
+    ? totalesAsignados(comidasHoy.flatMap((c) => c.alimentos))
     : null
   const num = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 
@@ -144,12 +150,12 @@ export default function Nutricion() {
             <p className="text-sm text-suave">Tu entrenador aún no ha armado tus comidas del día.</p>
           </div>
         ) : (
-          <ListaComidas comidas={comidas} elecciones={eleccionesVigentes(filasElecciones, hoy)} onElegir={elegirOpcion} />
+          <ListaComidas comidas={comidasHoy} conectado={conectado} onReemplazar={guardarReemplazo} />
         )}
-        {errorEleccion && <p role="alert" className="text-sm text-alerta">{errorEleccion}</p>}
+        {errorReemplazo && <p role="alert" className="text-sm text-alerta">{errorReemplazo}</p>}
         {totalComidas && (
           <div className={TARJETA}>
-            <p className="text-sm text-suave">Total de tus comidas del día (con la opción 1 de cada comida)</p>
+            <p className="text-sm text-suave">Total de tus comidas del día</p>
             <p className="text-2xl font-bold">
               {num(totalComidas.calorias)} <span className="text-base font-normal text-suave">kcal</span>
             </p>

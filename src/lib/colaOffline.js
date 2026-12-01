@@ -4,7 +4,10 @@
 // Qué se encola (cada tipo = una tabla de Supabase):
 //   checkin -> daily_check_ins        serie  -> routine_logs
 //   cierre  -> exercise_closures      dia    -> routine_day_completions
-//   comida  -> meal_choices           (opción de comida elegida; solo inserción: cambiar de opción = fila nueva)
+//   reemplazo -> meal_swaps           (reemplazo puntual de un alimento del menú; solo inserción: cambiar de idea o
+//                                      volver al original = fila nueva; migración 41)
+//   comida  -> meal_choices           (LEGADO: elección de opción de comida, ya sin uso; se conserva para subir lo que
+//                                      haya quedado pendiente en celulares con la versión anterior)
 //
 // Reglas que hacen segura la subida diferida:
 //   - El registro se guarda con TODOS sus datos finales: el `id` (series) y la fecha/hora
@@ -36,6 +39,7 @@ export const TABLAS = {
   cierre: 'exercise_closures',
   dia: 'routine_day_completions',
   comida: 'meal_choices',
+  reemplazo: 'meal_swaps',
 }
 
 // Clave única de cada registro: dos registros con la misma clave son "el mismo".
@@ -46,6 +50,8 @@ export const CLAVES = {
   dia: (p) => `dia:${p.routine_day_id}:${p.semana_inicio}`,
   // Cada elección es un evento propio (el id lo genera el celular): elegir A, luego B, luego A son 3 filas.
   comida: (p) => `comida:${p.id}`,
+  // Cada cambio es un evento propio (el id lo genera el celular): cambiar, deshacer y volver a cambiar son filas distintas.
+  reemplazo: (p) => `reemplazo:${p.id}`,
 }
 
 // ---------------------------------------------------------------------
@@ -80,6 +86,7 @@ const IDENTIDAD = {
   cierre: (p) => ({ user_id: p.user_id, routine_exercise_id: p.routine_exercise_id, fecha: p.fecha }),
   dia: (p) => ({ user_id: p.user_id, routine_day_id: p.routine_day_id, semana_inicio: p.semana_inicio }),
   comida: (p) => ({ id: p.id }),
+  reemplazo: (p) => ({ id: p.id }),
 }
 
 // ¿Este registro ya está guardado en la base de datos? (false si no está o si no se pudo comprobar)
@@ -106,6 +113,7 @@ export function mensajeRechazo(item, error) {
     return `El check-in del ${formatearFechaCorta(item.fecha)} ya no se pudo subir: solo se aceptan check-ins de ayer, hoy o mañana.`
   }
   if (item.tipo === 'comida') return 'No se pudo guardar tu elección de comida. Vuelve a elegirla.'
+  if (item.tipo === 'reemplazo') return 'No se pudo guardar tu cambio de alimento. Vuelve a hacerlo.'
   if (error?.code === '42501' || error?.code === '23503') {
     return 'Tu entrenador cambió o desactivó la rutina, y este registro ya no aplica.'
   }

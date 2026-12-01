@@ -20,7 +20,7 @@ export const COLUMNAS_ALIMENTO =
 //   estado       '' o 'crudo' | 'cocido' | 'n/a'
 //   limite       máximo de filas (por defecto 20)
 //   soloActivos  true: oculta los alimentos desactivados
-//   soloBase     true (por defecto): oculta los cocidos que tienen su par crudo (`variante_de`, migración 40),
+//   soloBase     true (por defecto): oculta los cocidos que tienen su par crudo (`variante_de`, migración 41),
 //                para que un alimento natural aparezca UNA sola vez (en crudo). Los procesados (estado n/a)
 //                y los cocidos sin crudo siguen apareciendo. El catálogo del entrenador usa false para poder
 //                editar también los cocidos.

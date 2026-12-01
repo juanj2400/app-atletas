@@ -4,6 +4,16 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-01 · Catálogo sin duplicados crudo/cocido, reemplazos puntuales del atleta y una opción por comida
+- **db (migración 41):** `foods.variante_de` (cocido → su crudo, con triggers de enlace y de `activo`), RPC `variante_alimento` y `buscar_alimentos_reemplazo`, tabla `meal_swaps` (solo inserción, RLS, trigger `calcular_reemplazo` con misma categoría) y `set_meal_plan` de una sola opción (ignora `alternativas`). **Aplicar antes del código.** Contiene el `delete` interno de `set_meal_plan`.
+- **feat (catálogo):** los buscadores del creador de dieta muestran solo la base (crudo o procesado); «Pasar a cocido» del entrenador convierte los gramos si estaban fijados (mismas calorías). El catálogo de gestión sigue mostrando todo.
+- **feat (atleta):** botón «Cambiar» por alimento: pasar a cocido/crudo, reemplazar por otro de la misma categoría (cantidad calculada con `lib/reemplazos.js`) o volver al original, «solo hoy» o «de hoy en adelante»; funciona sin señal para guardar (cola tipo `reemplazo`).
+- **refactor:** se retira el sistema de 3 opciones por comida (`comidas.js`, `dieta.js`, `armarComidas.js`, `ListaComidas`, `PlanComidas`, `ArmarComidas`; se eliminan `EleccionesComidas` y `lib/eleccionesComidas.js`). `meal_choices` y las filas con `opcion` 2/3 quedan sin uso. Nuevo `admin/ReemplazosAtleta` (solo lectura).
+- **fix (admin, ficha del atleta):** la pestaña activa vive en la URL (`?pestana=`): ya no vuelve a «Resumen» al recargar ni al volver del editor de rutinas; aviso del navegador al recargar con comidas sin guardar.
+- **Renumeración:** mi migración era la 40, pero ya existía `migracion_40_implementos_y_basicos`; quedó como la **41**.
+- **Verificado:** `npm run build` OK; lógica pura (`reemplazos`, `comidas`, `dieta`, `armarComidas`) probada con `node`; migración 41 probada en Postgres 16 local con tablas simuladas (no el Supabase real). **Sin verificar:** RLS real de tu proyecto, uso en celular y la UI en el navegador.
+- **Deuda/riesgos:** el check-in sigue mostrando crudo y cocido por separado; desactivar el crudo desactiva su cocido; sin tope de filas de `meal_swaps` por atleta.
+
 ## 2026-11-30 · Implementos con salto de carga, básicos por objetivo y menos rangos de reps
 - **db (migración 40):** `exercises.implemento` y `exercises.basico_de` (con CHECK), trigger `limitar_basicos_por_objetivo` (máx. 3 por objetivo), clasificación inicial de implementos por nombre y 9 básicos iniciales. No toca `routine_exercises`. Sin `drop` de datos (solo `drop constraint/trigger if exists` de lo propio, repetible). **Aplicar antes del código.**
 - **feat (rutinas):** al agregar un ejercicio el salto de carga se sugiere según su implemento (polea y máquina 5 kg; barra, mancuernas, disco, peso corporal y otro 2,5 kg); sigue editable. Nuevo atajo «Básicos» (`BasicosRapidos.jsx`) al agregar ejercicios de musculación. La biblioteca permite fijar implemento y básico.

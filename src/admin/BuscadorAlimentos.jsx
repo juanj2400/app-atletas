@@ -1,5 +1,7 @@
 // =====================================================================
-// BuscadorAlimentos — el entrenador elige un alimento del catálogo (con su estado crudo/cocido).
+// BuscadorAlimentos — el entrenador elige un alimento del catálogo.
+// Los naturales salen UNA vez, en su estado base (crudo); para pasarlos a cocido se usa el botón
+// «Pasar a cocido» de la fila del menú. Solo si eliges el estado «Cocido» a propósito se listan los cocidos.
 //
 // Lo usa el creador de dieta tanto para AGREGAR un alimento a una comida como para INTERCAMBIAR
 // uno ya puesto. Es ligero: no consulta hasta que escribas 2 letras o elijas un filtro, espera
@@ -19,7 +21,7 @@ export default function BuscadorAlimentos({ titulo = 'Elegir alimento', textoBot
   const [estado, setEstado] = useState('')
 
   const { alimentos, cargando, error, consultando, hayMas } = useBusquedaAlimentos({
-    texto: busqueda, categoria, estado, limite: LIMITE, soloActivos: true, exigirFiltro: true,
+    texto: busqueda, categoria, estado, limite: LIMITE, soloActivos: true, soloBase: estado !== 'cocido', exigirFiltro: true,
   })
 
   return (
@@ -38,7 +40,7 @@ export default function BuscadorAlimentos({ titulo = 'Elegir alimento', textoBot
           {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
         </select>
         <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Estado" className={CAMPO}>
-          <option value="">Crudo y cocido</option>
+          <option value="">Base (crudo o procesado)</option>
           {ESTADOS.map((s) => <option key={s.valor} value={s.valor}>{s.etiqueta}</option>)}
         </select>
       </div>

@@ -15,7 +15,7 @@ import { terminosBusqueda } from './alimentos'
 const ESPERA_MS = 300
 
 export function useBusquedaAlimentos({
-  texto, categoria = '', estado = '', limite = 20, soloActivos = true,
+  texto, categoria = '', estado = '', limite = 20, soloActivos = true, soloBase = true,
   exigirFiltro = false, version = 0,
 }) {
   const [textoEstable, setTextoEstable] = useState(texto)
@@ -33,13 +33,13 @@ export function useBusquedaAlimentos({
     if (!consultar) { setResultado({ alimentos: [], cargando: false, error: '' }); return }
     let cancelado = false
     setResultado((r) => ({ ...r, cargando: true, error: '' }))
-    buscarAlimentos({ texto: textoEstable, categoria, estado, limite, soloActivos }).then(({ alimentos, error }) => {
+    buscarAlimentos({ texto: textoEstable, categoria, estado, limite, soloActivos, soloBase }).then(({ alimentos, error }) => {
       if (cancelado) return
       if (error) setResultado({ alimentos: [], cargando: false, error })
       else setResultado({ alimentos, cargando: false, error: '' })
     })
     return () => { cancelado = true }
-  }, [consultar, textoEstable, categoria, estado, limite, soloActivos, version])
+  }, [consultar, textoEstable, categoria, estado, limite, soloActivos, soloBase, version])
 
   return { ...resultado, hayMas: resultado.alimentos.length >= limite, consultando: consultar }
 }

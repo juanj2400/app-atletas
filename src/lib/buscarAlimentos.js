@@ -12,7 +12,7 @@ import { terminosBusqueda } from './alimentos'
 
 // Columnas mínimas para mostrar, elegir y calcular un alimento.
 export const COLUMNAS_ALIMENTO =
-  'id, nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g, macro_dominante, activo, porcion_g, porcion_nombre'
+  'id, nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g, macro_dominante, activo, porcion_g, porcion_nombre, variante_de'
 
 // Busca alimentos.
 //   texto        palabras a buscar en el nombre (todas deben aparecer); '' = sin filtro de nombre
@@ -20,7 +20,11 @@ export const COLUMNAS_ALIMENTO =
 //   estado       '' o 'crudo' | 'cocido' | 'n/a'
 //   limite       máximo de filas (por defecto 20)
 //   soloActivos  true: oculta los alimentos desactivados
-export async function buscarAlimentos({ texto = '', categoria = '', estado = '', limite = 20, soloActivos = true } = {}) {
+//   soloBase     true (por defecto): oculta los cocidos que tienen su par crudo (`variante_de`, migración 40),
+//                para que un alimento natural aparezca UNA sola vez (en crudo). Los procesados (estado n/a)
+//                y los cocidos sin crudo siguen apareciendo. El catálogo del entrenador usa false para poder
+//                editar también los cocidos.
+export async function buscarAlimentos({ texto = '', categoria = '', estado = '', limite = 20, soloActivos = true, soloBase = true } = {}) {
   let consulta = supabase
     .from('foods')
     .select(COLUMNAS_ALIMENTO)
@@ -32,6 +36,7 @@ export async function buscarAlimentos({ texto = '', categoria = '', estado = '',
   if (categoria) consulta = consulta.eq('categoria', categoria)
   if (estado) consulta = consulta.eq('estado', estado)
   if (soloActivos) consulta = consulta.eq('activo', true)
+  if (soloBase) consulta = consulta.is('variante_de', null)
 
   const { data, error } = await consulta
   if (error) return { error: 'No se pudo buscar en el catálogo de alimentos.' }

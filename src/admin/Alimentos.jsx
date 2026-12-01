@@ -33,7 +33,7 @@ export default function Alimentos() {
   const [claveNuevo, setClaveNuevo] = useState(0) // al cambiar, el formulario de «Nuevo» se vacía
 
   const { alimentos, cargando, error, hayMas } = useBusquedaAlimentos({
-    texto: busqueda, categoria, estado, limite, soloActivos: !verInactivos, version,
+    texto: busqueda, categoria, estado, limite, soloActivos: !verInactivos, soloBase: false, version,
   })
 
   // Al cambiar un filtro se vuelve a la primera página

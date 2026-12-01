@@ -1024,7 +1024,7 @@ export default function EditorRutina() {
     if (!window.confirm('¿Eliminar esta rutina completa? No se puede deshacer.')) return
     const res = await supabase.from('routines').delete().eq('id', rutina.id).select('id')
     if (fallo(res)) return setMensaje({ tipo: 'error', texto: 'No se pudo eliminar la rutina.' })
-    navigate(`/admin/atletas/${rutina.user_id}`)
+    navigate(`/admin/atletas/${rutina.user_id}?pestana=entrenamiento`)
   }
 
   if (cargando) {
@@ -1043,7 +1043,7 @@ export default function EditorRutina() {
 
   return (
     <MarcoAdmin>
-      <Encabezado titulo={rutina.nombre} volverA={`/admin/atletas/${rutina.user_id}`} textoVolver="Atleta" />
+      <Encabezado titulo={rutina.nombre} volverA={`/admin/atletas/${rutina.user_id}?pestana=entrenamiento`} textoVolver="Atleta" />
       <main className={`${CONTENIDO_ADMIN} flex flex-col gap-4`}>
         {/* Aviso fijo arriba: así se ve aunque estés editando más abajo en la página. */}
         {mensaje && (

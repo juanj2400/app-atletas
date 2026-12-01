@@ -8,12 +8,13 @@
 // Al abrir la ficha siempre se ve el panel. Cada tarjeta del panel (y cada "chip" del índice
 // de las otras pestañas) lleva directo a su sección: cambia de pestaña y baja hasta ella
 // (`irA`). La barra de pestañas queda fija arriba para volver al panel en cualquier momento.
-// (La pestaña activa es un simple estado local: al salir de la ficha vuelve a "Resumen".)
+// La pestaña activa vive en la URL (`?pestana=entrenamiento|cuerpo`; sin parámetro = Resumen): al recargar o
+// al volver del editor de rutinas (o de otra pantalla) se queda donde estabas, y el enlace se puede compartir.
 // Si el editor de comidas tiene cambios sin guardar, `irA` pregunta antes de cambiar de
 // pestaña (al cambiar de pestaña esa sección se cierra y el borrador se perdería).
 // =====================================================================
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
@@ -88,7 +89,11 @@ export default function DetalleAtleta() {
   const [checkIns, setCheckIns] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [pestana, setPestana] = useState('resumen')
+  const [params, setParams] = useSearchParams()
+  const pedida = params.get('pestana')
+  const pestana = PESTANAS.some((p) => p.id === pedida) ? pedida : 'resumen'
+  // `replace`: cambiar de pestaña no llena el historial (el botón Atrás sale de la ficha, no recorre pestañas).
+  const setPestana = useCallback((nueva) => setParams(nueva === 'resumen' ? {} : { pestana: nueva }, { replace: true }), [setParams])
   // Sección a la que hay que bajar tras cambiar de pestaña (objeto nuevo en cada salto)
   const [destino, setDestino] = useState(null)
   const [versionPlan, setVersionPlan] = useState(0) // sube cuando se cambia el plan, para refrescar el gráfico de Mediciones
@@ -96,6 +101,13 @@ export default function DetalleAtleta() {
   // solo se consulta al cambiar de pestaña y no hace falta volver a dibujar la ficha.
   const comidasSinGuardar = useRef(false)
   const marcarComidasSinGuardar = useCallback((hay) => { comidasSinGuardar.current = hay }, [])
+
+  // Recargar o cerrar la pestaña del navegador con comidas sin guardar: el navegador pide confirmación.
+  useEffect(() => {
+    const avisar = (e) => { if (comidasSinGuardar.current) { e.preventDefault(); e.returnValue = '' } }
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [])
 
   // El efecto depende de [id]: si el id de la URL cambia, se vuelve a ejecutar.
   useEffect(() => {
@@ -146,7 +158,7 @@ export default function DetalleAtleta() {
     if (location.state?.abrir !== 'comidas') return
     setPestana('cuerpo')
     setDestino({ seccion: 'seccion-comidas' })
-  }, [location.key, location.state])
+  }, [location.key, location.state, setPestana])
 
   useEffect(() => {
     if (!destino) return

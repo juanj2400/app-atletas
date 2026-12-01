@@ -2,7 +2,8 @@
 // DetalleAtleta — pantalla del entrenador para UN atleta (/admin/atletas/:id).
 //
 // Como la ficha ya tiene muchas secciones, se ordena en TRES pestañas:
-//   - Resumen:          el PANEL general (avisos + una tarjeta por apartado) y los check-ins.
+//   - Resumen:          las NOVEDADES desde tu última visita (migración 42), el PANEL general (avisos + una tarjeta
+//                       por apartado) y los check-ins.
 //   - Entrenamiento:    rutinas, cargas, ciclos, volumen, lista negra, récords y series recientes.
 //   - Cuerpo y nutrición: plan nutricional y mediciones.
 // Al abrir la ficha siempre se ve el panel. Cada tarjeta del panel (y cada "chip" del índice
@@ -36,6 +37,8 @@ import LesionesAtleta from './LesionesAtleta'
 import CaloriasSemana from '../components/CaloriasSemana'
 import RecordsAtleta from '../components/RecordsAtleta'
 import PanelAtleta from './PanelAtleta'
+import NovedadesAtleta from './NovedadesAtleta'
+import { useNovedadesAtleta } from '../lib/useNovedadesAtleta'
 import { formatearFecha } from '../lib/fechas'
 import { textoAnimo, textoSiNo, textoCumplimientoCalorias } from '../lib/opciones'
 import { textoKg } from '../lib/records'
@@ -84,6 +87,8 @@ export default function DetalleAtleta() {
   // useParams lee los parámetros de la URL definidos en App.jsx con ":id".
   const { id } = useParams()
   const location = useLocation()
+  // Novedades desde la última visita: se cargan aquí (no en la pestaña) para no perderlas al cambiar de pestaña.
+  const novedades = useNovedadesAtleta(id)
 
   const [atleta, setAtleta] = useState(null)
   const [checkIns, setCheckIns] = useState([])
@@ -216,6 +221,7 @@ export default function DetalleAtleta() {
 
             {pestana === 'resumen' && (
               <>
+                <NovedadesAtleta estado={novedades} onIr={irA} />
                 <PanelAtleta atletaId={atleta.id} checkIns={checkIns} onIr={irA} />
 
                 <div id="seccion-lesiones" className="scroll-mt-20"><LesionesAtleta atletaId={atleta.id} /></div>

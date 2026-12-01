@@ -1,6 +1,12 @@
 // =====================================================================
 // EntrenarDia — el atleta entrena un día: ve lo que le toca y anota CADA SERIE.
 //
+// MODO ENTRENADOR: con la prop `atleta` ({ id, nombre_completo }) el ENTRENADOR registra el día POR el atleta
+// (entrenamiento presencial): mismas series, cierres y «Terminar rutina», pero escritos con el id del atleta
+// y con los enlaces del lado admin (`/admin/atletas/<id>/entrenar`). Sin la prop es la pantalla del atleta
+// de siempre. Las políticas de la base ya dejan escribir al admin sobre las series, cierres y días de cualquier
+// atleta; el enlace entre pantallas lo hace `admin/RegistrarEntrenamiento.jsx`.
+//
 // Secuencia:
 //   1) Se carga el día con sus ejercicios (lo prescrito por el entrenador).
 //   2) Se cargan las series que ya anotó HOY (por si recarga la página).
@@ -332,9 +338,14 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
 // ---------------------------------------------------------------------
 // Pantalla del día
 // ---------------------------------------------------------------------
-export default function EntrenarDia() {
+export default function EntrenarDia({ atleta = null }) {
   const { diaId } = useParams()
   const { perfil } = useAuth()
+  // A quién pertenece lo que se anota y a dónde se vuelve (el atleta, o el entrenador registrando por él)
+  const usuarioId = atleta?.id ?? perfil.id
+  const base = atleta ? `/admin/atletas/${atleta.id}/entrenar` : '/atleta/entrenar'
+  const nombreAtleta = atleta?.nombre_completo || 'el atleta'
+  const textoVolver = atleta ? `Rutina de ${nombreAtleta}` : 'Mi rutina'
   const navigate = useNavigate()
   const [dia, setDia] = useState(null)
   // Si ya terminó este día esta semana: { fecha }. Entonces no puede volver a registrarlo.
@@ -358,8 +369,8 @@ export default function EntrenarDia() {
   // Al volver el internet o terminar de subir registros pendientes, la pantalla se recarga sola.
   const conectado = useConexion()
   // Peso, edad y sexo propios para las calorías estimadas del cardio (con copia para usar sin señal).
-  const { datos: datosCardio, cargando: cargandoDatosCardio } = useDatosCardio(perfil.id, { cache: true })
-  const { subidos } = useCola(perfil.id)
+  const { datos: datosCardio, cargando: cargandoDatosCardio } = useDatosCardio(usuarioId, { cache: true })
+  const { subidos } = useCola(usuarioId)
   const [guardadoEn, setGuardadoEn] = useState(null) // si se ve una copia guardada (sin conexión)
 
   useEffect(() => {
@@ -367,7 +378,7 @@ export default function EntrenarDia() {
     async function cargar() {
       // Con internet se lee de Supabase y se guarda una copia de este día; sin él se usa esa copia
       // (cargarConCache). La meta de la progresión se calcula acá con esas series guardadas.
-      const r = await cargarConCache(perfil.id, `dia:${diaId}`, async () => {
+      const r = await cargarConCache(usuarioId, `dia:${diaId}`, async () => {
         const res = await supabase
           .from('routine_days')
           .select(`
@@ -394,21 +405,21 @@ export default function EntrenarDia() {
 
         const [hoy, previos, cierres, completado, des] = await Promise.all([
           supabase.from('routine_logs').select(COLUMNAS_LOG)
-            .eq('user_id', perfil.id).in('routine_exercise_id', idsFilas)
+            .eq('user_id', usuarioId).in('routine_exercise_id', idsFilas)
             .gte('realizado_en', inicio).order('numero_serie'),
           // Últimas series de CADA ejercicio por separado (migración 21): así la meta de la
           // progresión no se pierde aunque pasen semanas sin entrenar un ejercicio.
           supabase.rpc('ultimas_series_por_ejercicio', {
-            p_user_id: perfil.id, p_exercise_ids: idsEjercicios, p_antes: inicio,
+            p_user_id: usuarioId, p_exercise_ids: idsEjercicios, p_antes: inicio,
           }),
           // Ejercicios que el atleta finalizó hoy sin completar las series (con su nota)
           supabase.from('exercise_closures').select('id, routine_exercise_id, nota, series_hechas, series_objetivo')
-            .eq('user_id', perfil.id).eq('fecha', fechaLocalISO()).in('routine_exercise_id', idsFilas),
+            .eq('user_id', usuarioId).eq('fecha', fechaLocalISO()).in('routine_exercise_id', idsFilas),
           // ¿Ya terminó este día en la semana actual (lunes a domingo, fecha local)?
           supabase.from('routine_day_completions').select('fecha')
-            .eq('user_id', perfil.id).eq('routine_day_id', diaId).eq('semana_inicio', inicioSemanaISO()).maybeSingle(),
+            .eq('user_id', usuarioId).eq('routine_day_id', diaId).eq('semana_inicio', inicioSemanaISO()).maybeSingle(),
           // ¿Hay una semana de descarga en curso hoy (fecha local)?
-          cargarDescargaVigente(perfil.id, fechaLocalISO()),
+          cargarDescargaVigente(usuarioId, fechaLocalISO()),
         ])
         const errorBD = hoy.error ?? previos.error ?? cierres.error ?? completado.error ?? des.errorBD
         if (errorBD) return { error: errorBD }
@@ -422,10 +433,10 @@ export default function EntrenarDia() {
           const hasta = inicioDeFechaISO(inicioSemanaSiguienteISO())
           const [logsSemana, cierresSemana] = await Promise.all([
             supabase.from('routine_logs').select(COLUMNAS_LOG)
-              .eq('user_id', perfil.id).in('routine_exercise_id', idsFilas)
+              .eq('user_id', usuarioId).in('routine_exercise_id', idsFilas)
               .gte('realizado_en', desde).lt('realizado_en', hasta).order('realizado_en').limit(500),
             supabase.from('exercise_closures').select('id, routine_exercise_id, fecha, nota, series_hechas, series_objetivo')
-              .eq('user_id', perfil.id).in('routine_exercise_id', idsFilas)
+              .eq('user_id', usuarioId).in('routine_exercise_id', idsFilas)
               .gte('fecha', inicioSemanaISO()).lt('fecha', inicioSemanaSiguienteISO()),
           ])
           const errorSemana = logsSemana.error ?? cierresSemana.error
@@ -456,7 +467,7 @@ export default function EntrenarDia() {
       // 1) la copia se ajusta a hoy (si es de otro día, lo de ayer pasa a ser "última vez"); 2) se le
       // suma lo hecho sin señal que aún no sube (series, ejercicios finalizados, día terminado).
       const base = ajustarCopiaDia(r, hoyISO, semanaISO)
-      const cola = await leerCola(perfil.id)
+      const cola = await leerCola(usuarioId)
       if (cancelado) return
       const u = unirPendientesDia(base, cola, { idsFilas, diaId, hoy: hoyISO, semana: semanaISO })
 
@@ -480,7 +491,7 @@ export default function EntrenarDia() {
     }
     cargar()
     return () => { cancelado = true }
-  }, [diaId, perfil.id, version, conectado, subidos])
+  }, [diaId, usuarioId, version, conectado, subidos])
 
   if (cargando) return <p className="text-suave">Cargando entrenamiento...</p>
   if (error) return <p role="alert" className="text-alerta">{error}</p>
@@ -488,7 +499,7 @@ export default function EntrenarDia() {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-suave">No encontramos este día de entrenamiento.</p>
-        <Link to="/atleta/entrenar" className="text-enlace">‹ Volver a mi rutina</Link>
+        <Link to={base} className="text-enlace">‹ Volver a {atleta ? `la rutina de ${nombreAtleta}` : 'mi rutina'}</Link>
       </div>
     )
   }
@@ -499,18 +510,18 @@ export default function EntrenarDia() {
     const resumenHecho = resumenDiaRealizado(dia.routine_exercises, datosSemana.logs, datosSemana.cierres, Boolean(dia.routines?.modo_hibrido))
     return (
       <div className="flex flex-col gap-4">
-        <Link to="/atleta/entrenar" className="text-sm text-enlace">‹ Mi rutina</Link>
+        <Link to={base} className="text-sm text-enlace">‹ {textoVolver}</Link>
         <div role="status" className={`${TARJETA} border-exito/50`}>
           <h2 className="text-xl font-bold">{dia.nombre}</h2>
           <p className="mt-1 font-semibold text-exito">Día realizado ✓</p>
           <p className="mt-1 text-sm text-suave">
-            Lo completaste el {formatearFecha(realizado.fecha)}. Podrás volver a entrenarlo desde el {formatearFecha(inicioSemanaSiguienteISO())}.
+            {atleta ? 'Lo completó' : 'Lo completaste'} el {formatearFecha(realizado.fecha)}. {atleta ? 'Podrá volver a entrenarlo' : 'Podrás volver a entrenarlo'} desde el {formatearFecha(inicioSemanaSiguienteISO())}.
           </p>
         </div>
         <ResumenDiaRealizado resumen={resumenHecho} />
         <SeccionCardioAtleta cardio={dia.routine_cardio} datos={datosCardio} cargando={cargandoDatosCardio} />
-        <Link to="/atleta/entrenar" className={`${BOTON_SEC} flex items-center justify-center`}>
-          Volver a mi rutina
+        <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
+          Volver a {atleta ? 'la rutina' : 'mi rutina'}
         </Link>
       </div>
     )
@@ -537,11 +548,11 @@ export default function EntrenarDia() {
     // series anotadas antes suben ANTES que este cierre (si no, el trigger de la base las rechazaría).
     const fecha = fechaLocalISO()
     const r = await registrar({
-      userId: perfil.id,
+      userId: usuarioId,
       tipo: 'dia',
       fecha,
       payload: {
-        user_id: perfil.id,
+        user_id: usuarioId,
         routine_day_id: dia.id,
         fecha,
         semana_inicio: inicioSemanaISO(),
@@ -554,13 +565,13 @@ export default function EntrenarDia() {
       setTerminando(false)
       return setErrorTerminar('No se pudo cerrar la rutina. Revisa tu conexión e inténtalo de nuevo.')
     }
-    navigate('/atleta/entrenar', { state: { rutinaCompletada: dia.nombre } })
+    navigate(base, { state: { rutinaCompletada: dia.nombre } })
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to="/atleta/entrenar" className="text-sm text-enlace">‹ Mi rutina</Link>
+        <Link to={base} className="text-sm text-enlace">‹ {textoVolver}</Link>
         <h2 className="text-xl font-bold">{dia.nombre}</h2>
         {dia.notas && <p className="text-sm text-suave">{dia.notas}</p>}
       </div>
@@ -604,7 +615,7 @@ export default function EntrenarDia() {
                 ultimaVez={ultimaVez[fila.exercise_id]}
                 cierre={cierresHoy.find((c) => c.routine_exercise_id === fila.id)}
                 descarga={descarga}
-                userId={perfil.id}
+                userId={usuarioId}
                 sesionId={sesionId}
                 onCambio={() => setVersion((v) => v + 1)}
               />
@@ -628,11 +639,11 @@ export default function EntrenarDia() {
         <>
           {resumen.total > 0 && (
             <p className="text-center text-sm text-suave">
-              Te {resumen.pendientes === 1 ? 'falta 1 ejercicio' : `faltan ${resumen.pendientes} ejercicios`} por completar o finalizar.
+              {atleta ? 'Le' : 'Te'} {resumen.pendientes === 1 ? 'falta 1 ejercicio' : `faltan ${resumen.pendientes} ejercicios`} por completar o finalizar.
             </p>
           )}
-          <Link to="/atleta/entrenar" className={`${BOTON_SEC} flex items-center justify-center`}>
-            Terminar y volver a mi rutina
+          <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
+            Terminar y volver a {atleta ? 'la rutina' : 'mi rutina'}
           </Link>
         </>
       )}

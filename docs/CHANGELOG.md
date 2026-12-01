@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-03 · El entrenador registra el entrenamiento por el atleta
+- **feat (admin):** botón «Registrar entrenamiento por el atleta» en la ficha › Entrenamiento y pantalla `admin/RegistrarEntrenamiento` (`/admin/atletas/:id/entrenar[/:diaId]`) para anotar series, cerrar ejercicios y terminar la rutina del día POR el atleta en sesiones presenciales. Aviso fijo de por quién se registra.
+- **refactor:** `Entrenar` y `EntrenarDia` aceptan la prop `atleta` (`usuarioId` en lugar de `perfil.id`; enlaces según el modo; sin el ciclo en modo entrenador). Sin la prop se comportan igual que antes.
+- **Sin SQL:** las políticas existentes ya permiten escribir al admin (series, cierres, días realizados) y los triggers dependen de `new.user_id`. Al salir se marca al atleta como visto para que no cuente como novedad.
+- **Verificado:** `npm run build` OK; políticas y triggers revisados en los SQL. **Sin verificar:** probar el flujo completo en tu Supabase y en el celular (serie → cierre → terminar día, con y sin señal).
+- **Riesgos/deuda:** solo HOY y rutina activa; lo anotado sin señal sube solo con esa pantalla abierta; no incluye check-in ni nutrición; si el atleta y tú anotan el mismo día, comparten la misma sesión (el tope de series lo impone la base).
+
 ## 2026-12-02 · Novedades de los atletas para el entrenador
 - **db (migración 42):** `athlete_seen` (última vez que cada admin abrió a cada atleta; sin escritura directa), RPC `marcar_atleta_visto` y `novedades_atletas()` (conteos por atleta desde esa fecha). **Aplicar antes del código** (requiere la 41).
 - **feat (lista de atletas):** punto junto al nombre —azul: actividad nueva; ámbar: para revisar— con una línea de texto y casilla «Solo con novedades». Una sola llamada para todos los atletas.

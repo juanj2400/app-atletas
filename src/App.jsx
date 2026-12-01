@@ -19,6 +19,7 @@ import EntrenarDia from './atleta/EntrenarDia'
 import ListaAtletas from './admin/ListaAtletas'
 import DetalleAtleta from './admin/DetalleAtleta'
 import EditorRutina from './admin/EditorRutina'
+import RegistrarEntrenamiento from './admin/RegistrarEntrenamiento'
 import Ejercicios from './admin/Ejercicios'
 import Alimentos from './admin/Alimentos'
 import GestionUsuarios from './admin/GestionUsuarios'
@@ -69,6 +70,15 @@ export default function App() {
       <Route
         path="/admin/atletas/:id"
         element={<RutaProtegida rol="admin"><DetalleAtleta /></RutaProtegida>}
+      />
+      {/* El entrenador registra el entrenamiento POR el atleta (sesión presencial) */}
+      <Route
+        path="/admin/atletas/:id/entrenar"
+        element={<RutaProtegida rol="admin"><RegistrarEntrenamiento /></RutaProtegida>}
+      />
+      <Route
+        path="/admin/atletas/:id/entrenar/:diaId"
+        element={<RutaProtegida rol="admin"><RegistrarEntrenamiento /></RutaProtegida>}
       />
       <Route
         path="/admin/rutinas/:rutinaId"

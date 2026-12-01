@@ -15,11 +15,11 @@
 // pestaña (al cambiar de pestaña esa sección se cierra y el borrador se perdería).
 // =====================================================================
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
-import { CONTENIDO_ADMIN } from '../lib/estilos'
+import { BOTON, CONTENIDO_ADMIN } from '../lib/estilos'
 import Mediciones from './Mediciones'
 import PlanNutricional from './PlanNutricional'
 import PlanComidas from './PlanComidas'
@@ -265,6 +265,10 @@ export default function DetalleAtleta() {
             {pestana === 'entrenamiento' && (
               <>
                 <IndiceSecciones items={INDICE.entrenamiento} onIr={irA} pestana="entrenamiento" />
+                {/* Sesión presencial: el entrenador anota las series por el atleta (admin/RegistrarEntrenamiento) */}
+                <Link to={`/admin/atletas/${atleta.id}/entrenar`} className={`${BOTON} flex items-center justify-center`}>
+                  Registrar entrenamiento por el atleta
+                </Link>
                 <div id="seccion-rutinas" className="scroll-mt-20"><RutinasAtleta atletaId={atleta.id} /></div>
                 <div id="seccion-descarga" className="scroll-mt-20"><DescargaAtleta atletaId={atleta.id} /></div>
                 <div id="seccion-cargas" className="scroll-mt-20"><CargasAtleta atletaId={atleta.id} /></div>

@@ -3,6 +3,9 @@
 // Si el entrenador aún no le asignó una (o está en borrador), no aparece nada:
 // lo decide la base de datos (RLS), no esta pantalla.
 //
+// MODO ENTRENADOR: con la prop `atleta` ({ id, nombre_completo }) el entrenador ve la rutina ACTIVA de ese atleta
+// y elige el día que va a registrar POR él (entrenamiento presencial). Los enlaces van a `/admin/atletas/<id>/entrenar`.
+//
 // Novedad: si llega aquí justo después de guardar el check-in, muestra un aviso.
 // El aviso viaja en "location.state" (un dato que se pasa al navegar).
 // =====================================================================
@@ -24,8 +27,11 @@ import AvisoDescarga from '../components/AvisoDescarga'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
 import CicloActual from './CicloActual'
 
-export default function Entrenar() {
+export default function Entrenar({ atleta = null }) {
   const { perfil } = useAuth()
+  const usuarioId = atleta?.id ?? perfil.id
+  const base = atleta ? `/admin/atletas/${atleta.id}/entrenar` : '/atleta/entrenar'
+  const nombreAtleta = atleta?.nombre_completo || 'el atleta'
   const { state } = useLocation()
   const [rutina, setRutina] = useState(null)
   // Días de la rutina que ya terminó ESTA semana (lunes a domingo, fecha local)
@@ -42,36 +48,36 @@ export default function Entrenar() {
   const semana = inicioSemanaISO()
   // Al volver el internet o terminar de subir registros pendientes, la pantalla se recarga sola.
   const conectado = useConexion()
-  const { subidos } = useCola(perfil.id)
+  const { subidos } = useCola(usuarioId)
 
   useEffect(() => {
     let cancelado = false
     // Con internet se lee de Supabase y se guarda copia; sin él se usa la última copia (cargarConCache).
-    cargarConCache(perfil.id, 'entrenar', async () => {
+    cargarConCache(usuarioId, 'entrenar', async () => {
       const [res, comp, des] = await Promise.all([
         supabase
           .from('routines')
           .select('id, nombre, objetivo, notas, modo_hibrido, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque ), routine_cardio ( id ) )')
-          .eq('user_id', perfil.id)
+          .eq('user_id', usuarioId)
           .eq('estado', 'activa')
           .maybeSingle(),
         supabase
           .from('routine_day_completions')
           .select('routine_day_id, fecha')
-          .eq('user_id', perfil.id)
+          .eq('user_id', usuarioId)
           .eq('semana_inicio', semana),
-        cargarDescargaVigente(perfil.id, hoy),
+        cargarDescargaVigente(usuarioId, hoy),
       ])
       const errorBD = res.error ?? comp.error ?? des.errorBD
       if (errorBD) return { error: errorBD }
       return { rutina: res.data, realizados: comp.data, descarga: des.descarga, semanaCache: semana }
     }).then(async (r) => {
-      const cola = await leerCola(perfil.id) // días terminados sin señal que aún no suben
+      const cola = await leerCola(usuarioId) // días terminados sin señal que aún no suben
       if (cancelado) return
       if (r.error) {
         setError(r.error.sinCache
           ? 'Sin conexión. Abre esta pantalla una vez con internet para poder usarla sin señal.'
-          : 'No se pudo cargar tu rutina.')
+          : 'No se pudo cargar la rutina.')
       } else {
         setRutina(r.rutina)
         // Los días realizados de una copia vieja solo valen si es la misma semana
@@ -83,7 +89,7 @@ export default function Entrenar() {
       setCargando(false)
     })
     return () => { cancelado = true }
-  }, [perfil.id, semana, hoy, conectado, subidos])
+  }, [usuarioId, semana, hoy, conectado, subidos])
 
   const aviso = state?.rutinaCompletada ? (
     <p role="status" className="rounded-xl border border-exito/40 bg-exito/10 p-3 font-semibold text-exito">
@@ -95,18 +101,20 @@ export default function Entrenar() {
     </p>
   ) : null
 
-  if (cargando) return <p className="text-suave">Cargando tu rutina...</p>
+  if (cargando) return <p className="text-suave">{atleta ? 'Cargando la rutina...' : 'Cargando tu rutina...'}</p>
   if (error) return <p role="alert" className="text-alerta">{error}</p>
   if (!rutina) {
     return (
       <div className="flex flex-col gap-4">
         {aviso}
-        <CicloActual />
+        {!atleta && <CicloActual />}
       <AvisoDescarga descarga={descarga} hoy={hoy} />
       <NotaDatosGuardados guardadoEn={guardadoEn} />
         <div className={TARJETA}>
           <h2 className="text-xl font-bold">Entrenar</h2>
-          <p className="mt-1 text-suave">Tu entrenador aún no te ha asignado una rutina.</p>
+          <p className="mt-1 text-suave">
+            {atleta ? `${nombreAtleta} no tiene una rutina activa. Actívala desde su ficha (pestaña Entrenamiento).` : 'Tu entrenador aún no te ha asignado una rutina.'}
+          </p>
         </div>
       </div>
     )
@@ -118,7 +126,7 @@ export default function Entrenar() {
   return (
     <div className="flex flex-col gap-4">
       {aviso}
-      <CicloActual />
+      {!atleta && <CicloActual />}
       <AvisoDescarga descarga={descarga} hoy={hoy} />
       <NotaDatosGuardados guardadoEn={guardadoEn} />
       <div className={`${TARJETA} flex flex-col gap-3`}>
@@ -139,7 +147,7 @@ export default function Entrenar() {
         </div>
       </div>
 
-      <p className="text-sm text-suave">Elige el día que vas a entrenar hoy.</p>
+      <p className="text-sm text-suave">{atleta ? `Elige el día que ${nombreAtleta} va a entrenar hoy.` : 'Elige el día que vas a entrenar hoy.'}</p>
       <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {dias.map((d) => {
           const hecho = realizados.find((r) => r.routine_day_id === d.id)
@@ -148,10 +156,10 @@ export default function Entrenar() {
           if (hecho) {
             return (
               <li key={d.id}>
-                <Link to={`/atleta/entrenar/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between gap-2 border-exito/40 transition-colors hover:bg-elevada`}>
+                <Link to={`${base}/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between gap-2 border-exito/40 transition-colors hover:bg-elevada`}>
                   <div>
                     <p className="font-semibold">{d.nombre}</p>
-                    <p className="text-sm text-suave">Realizado el {formatearFecha(hecho.fecha)}. Toca para ver lo que hiciste.</p>
+                    <p className="text-sm text-suave">Realizado el {formatearFecha(hecho.fecha)}. Toca para ver lo que {atleta ? 'hizo' : 'hiciste'}.</p>
                   </div>
                   <span className="whitespace-nowrap text-sm font-bold text-exito">Realizado ✓</span>
                 </Link>
@@ -160,7 +168,7 @@ export default function Entrenar() {
           }
           return (
           <li key={d.id}>
-            <Link to={`/atleta/entrenar/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between transition-colors hover:bg-elevada`}>
+            <Link to={`${base}/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between transition-colors hover:bg-elevada`}>
               <div>
                 <p className="font-semibold">{d.nombre}</p>
                 <p className="text-sm text-suave">

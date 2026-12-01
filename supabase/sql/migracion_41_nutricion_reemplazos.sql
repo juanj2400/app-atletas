@@ -1,5 +1,5 @@
 -- =====================================================================
--- Migración 40 — Catálogo con base cruda, reemplazos puntuales del atleta y una sola opción
+-- Migración 41 — Catálogo con base cruda, reemplazos puntuales del atleta y una sola opción
 --                por comida (cambios de nutrición 1, 2 y 3)
 --
 -- Qué hace:
@@ -349,7 +349,7 @@ declare
   v_peso      numeric;
   v_rol       text;
   v_fijo      boolean;
-  -- Opción única (migración 40): se conserva el bucle por opción con una sola vuelta
+  -- Opción única (migración 41): se conserva el bucle por opción con una sola vuelta
   v_opciones  jsonb;
   v_lista     jsonb;
   v_op        bigint;
@@ -414,7 +414,7 @@ begin
       raise exception '«%» puede tener como máximo 30 alimentos.', v_nombre;
     end if;
 
-    -- Migración 40: cada comida tiene UNA sola opción (la principal). Si un cliente antiguo
+    -- Migración 41: cada comida tiene UNA sola opción (la principal). Si un cliente antiguo
     -- (PWA en caché) manda "alternativas", se IGNORAN sin error: no se guardan.
     v_opciones := jsonb_build_array(v_alimentos);
 

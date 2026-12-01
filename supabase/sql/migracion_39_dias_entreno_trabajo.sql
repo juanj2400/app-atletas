@@ -146,7 +146,7 @@ begin
   -- Días del atleta y reducción opcional de los días libres (sin entreno ni trabajo)
   if p_reduccion_pct is not null then
     if p_reduccion_pct < 1 or p_reduccion_pct > 50 then
-      raise exception 'La reducción de calorías debe estar entre 1 y 50 %.';
+      raise exception 'La reducción de calorías debe estar entre 1 y 50 %%.';
     end if;
     if p_dias_entrena is null or p_dias_trabaja is null then
       raise exception 'Para reducir calorías en los días libres indica qué días entrena y qué días trabaja el atleta.';

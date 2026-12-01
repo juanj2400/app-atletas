@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-11-30 · Lectura más clara para el atleta (entrenar y comidas)
+- **feat (UI atleta):** en «Entrenar» (día): nombre del ejercicio y contador más grandes, **Meta de hoy** destacada (título en grande y borde de color), prescripción y «Última vez» en tamaño normal, campos de peso/reps/RPE con letra grande y etiquetas más legibles. En «Comidas del día»: nombre de la comida y de cada alimento más grandes, **cantidad en grande y negrita** a la derecha, macros y notas de 12 a 14 px. Sin cambios de lógica ni de SQL.
+
 ## 2026-11-30 · Días de entreno/trabajo y reducción opcional en días libres
 - **db (migración 39):** `nutrition_plans.dias_entrena`, `dias_trabaja` y `reduccion_dias_libres_pct` (con CHECK); `set_nutrition_plan` se reemplaza con 3 parámetros nuevos opcionales (contiene `drop function`; se puede repetir).
 - **feat (plan nutricional):** el configurador pregunta qué días entrena y trabaja el atleta y, opcionalmente, reduce un % de las calorías (1–50) los días libres, **solo de carbohidratos**. Vista previa de la semana con avisos (sin días libres, carbohidratos insuficientes, kcal bajo el TMB).

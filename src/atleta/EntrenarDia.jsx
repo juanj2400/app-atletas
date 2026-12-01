@@ -201,23 +201,23 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           </p>
         )}
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-lg font-bold">{ej.nombre}</h3>
-          <span className={`whitespace-nowrap text-sm font-semibold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
+          <h3 className="text-xl font-bold leading-tight">{ej.nombre}</h3>
+          <span className={`whitespace-nowrap text-base font-bold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
             {seriesHoy.length} de {seriesObjetivo}{completado ? ' ✓' : cerrado ? ' · finalizado' : ''}
           </span>
         </div>
-        <p className="text-sm text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
+        <p className="text-base text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
         {fila.pausa_estiramiento && <p className="text-sm font-semibold text-enlace">Con pausa en el máximo estiramiento</p>}
         {textoDeMeta && (
-          <div className="mt-2 rounded-xl border border-borde bg-hundido p-3">
-            <p className="text-xs text-suave">{descarga ? 'Meta de hoy · Descarga' : 'Meta de hoy'}</p>
-            <p className="font-semibold text-enlace">{textoDeMeta.titulo}</p>
-            <p className="text-sm text-suave">{textoDeMeta.nota}</p>
+          <div className="mt-2 rounded-xl border border-primario bg-hundido p-3">
+            <p className="text-sm text-suave">{descarga ? 'Meta de hoy · Descarga' : 'Meta de hoy'}</p>
+            <p className="text-2xl font-bold leading-tight text-enlace">{textoDeMeta.titulo}</p>
+            <p className="mt-1 text-sm text-suave">{textoDeMeta.nota}</p>
           </div>
         )}
-        {fila.notas && <p className="mt-1 text-sm">{fila.notas}</p>}
+        {fila.notas && <p className="mt-1 text-base">{fila.notas}</p>}
         {ultimaVez && (
-          <p className="mt-1 text-sm text-suave">
+          <p className="mt-1 text-base text-suave">
             Última vez ({formatearFechaCorta(ultimaVez.fecha)}): {ultimaVez.series.map(textoSerie).join(' · ')}
           </p>
         )}
@@ -239,7 +239,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           {seriesHoy.map((s) => (
             <li key={s.id} className="flex items-center justify-between rounded-xl border border-borde bg-hundido px-3 py-2">
               <span>
-                Serie {s.numero_serie}: <span className="font-semibold">{textoSerie(s)}</span>
+                Serie {s.numero_serie}: <span className="text-lg font-bold">{textoSerie(s)}</span>
                 {s.pendiente && <span className="ml-2 text-xs text-suave">sin subir</span>}
               </span>
               <button type="button" onClick={() => borrarSerie(s)} className="min-h-11 px-2 text-sm text-alerta">
@@ -271,20 +271,20 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       ) : (
         <>
           <form onSubmit={guardarSerie} className="flex flex-col gap-2">
-            <p className="text-sm font-semibold">Serie {siguiente} de {seriesObjetivo}</p>
+            <p className="text-lg font-bold">Serie {siguiente} de {seriesObjetivo}</p>
             <div className={`grid gap-2 ${pideRpe ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <div>
-                <label htmlFor={`p-${fila.id}`} className="text-xs text-suave">Peso (kg)</label>
-                <input id={`p-${fila.id}`} inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setError('') }} className={CAMPO} />
+                <label htmlFor={`p-${fila.id}`} className="text-sm text-suave">Peso (kg)</label>
+                <input id={`p-${fila.id}`} inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
               </div>
               <div>
-                <label htmlFor={`r-${fila.id}`} className="text-xs text-suave">Reps</label>
-                <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={CAMPO} />
+                <label htmlFor={`r-${fila.id}`} className="text-sm text-suave">Reps</label>
+                <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
               </div>
               {pideRpe && (
                 <div>
-                  <label htmlFor={`e-${fila.id}`} className="text-xs text-suave">RPE (1-10)</label>
-                  <input id={`e-${fila.id}`} inputMode="decimal" value={rpe} onChange={(e) => { setRpe(e.target.value); setError('') }} className={CAMPO} />
+                  <label htmlFor={`e-${fila.id}`} className="text-sm text-suave">RPE (1-10)</label>
+                  <input id={`e-${fila.id}`} inputMode="decimal" value={rpe} onChange={(e) => { setRpe(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
                 </div>
               )}
             </div>

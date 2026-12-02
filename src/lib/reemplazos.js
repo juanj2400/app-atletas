@@ -2,7 +2,8 @@
 // src/lib/reemplazos.js — reemplazo puntual de alimentos por el ATLETA (migración 41). Funciones PURAS.
 //
 // El menú del atleta tiene UNA opción por comida (la que arma el entrenador). Desde su vista, el
-// atleta puede cambiar un alimento por otro de la misma categoría, o pasarlo de crudo a cocido, y
+// atleta puede cambiar un alimento por CUALQUIERA del catálogo (los parecidos se sugieren primero, ver
+// `sugerenciasReemplazo.js`), o pasarlo de crudo a cocido, y
 // elegir si vale solo para un día o de hoy en adelante. La cantidad del alimento nuevo se calcula
 // aquí para que aporte lo mismo que el original (kcal o macro dominante).
 //
@@ -15,6 +16,9 @@ import { macroAsignado } from './dieta'
 import { macroDominante } from './alimentos'
 
 export const MAX_GRAMOS = 10000 // mismo tope que la base de datos (meal_swaps.cantidad_g)
+// Desde la migración 45 se puede reemplazar por cualquier alimento. Si igualar el macro dominante pide más
+// de esto (p. ej. pollo -> banano para igualar proteína), se igualan las calorías. Criterio propio, no una norma.
+export const GRAMOS_RAZONABLES_MAX = 1500
 
 // Alcance elegido por el atleta (se guarda en las fechas, no como columna).
 export const ALCANCES = [
@@ -75,12 +79,37 @@ export function diferenciaDeAporte(original, nuevo) {
 
 // Cambio completo para mostrar y guardar: gramos, aporte del nuevo y diferencia con el original.
 // `criterio` por defecto = macro dominante del original; «pasar a cocido» usa 'calorias'.
+// Si con ese criterio no hay cantidad posible o sale exagerada (> GRAMOS_RAZONABLES_MAX), se intenta
+// igualar las calorías; `criterioPedido` conserva el criterio original para poder avisarlo.
 // `original` es el alimento tal como lo ve el atleta ({ base, asignado, cantidad... }).
 export function calcularReemplazo({ original, nuevo, criterio = criterioDeReemplazo(original) }) {
-  const r = gramosEquivalentes({ aporteOriginal: original.asignado, nuevo, criterio })
-  if (r.error) return r
-  const aporte = aporteDe(nuevo, r.gramos)
-  return { gramos: r.gramos, criterio, aporte, diferencia: diferenciaDeAporte(original.asignado, aporte) }
+  const criterios = criterio === 'calorias' ? ['calorias'] : [criterio, 'calorias']
+  let exagerado = null // primer resultado válido pero demasiado grande, por si ninguno es razonable
+  let primerError = null
+  for (const c of criterios) {
+    const r = gramosEquivalentes({ aporteOriginal: original.asignado, nuevo, criterio: c })
+    if (r.error) { primerError = primerError ?? r.error; continue }
+    if (r.gramos <= GRAMOS_RAZONABLES_MAX) return armarCambio(original, nuevo, c, criterio, r.gramos)
+    exagerado = exagerado ?? { c, gramos: r.gramos }
+  }
+  if (exagerado) return armarCambio(original, nuevo, exagerado.c, criterio, exagerado.gramos)
+  return { error: primerError }
+}
+
+function armarCambio(original, nuevo, criterio, criterioPedido, gramos) {
+  const aporte = aporteDe(nuevo, gramos)
+  return { gramos, criterio, criterioPedido, aporte, diferencia: diferenciaDeAporte(original.asignado, aporte) }
+}
+
+// Recalcula el aporte cuando el atleta EDITA la cantidad a mano (1 decimal, como la base de datos).
+// Devuelve { gramos, aporte, diferencia } o { error } (texto en español).
+export function recalcularConGramos({ original, nuevo, gramos }) {
+  if (!Number.isFinite(gramos) || gramos <= 0) return { error: 'Escribe una cantidad mayor que 0.' }
+  if (gramos > MAX_GRAMOS) return { error: `La cantidad no puede pasar de ${MAX_GRAMOS} g.` }
+  const g = Math.round(gramos * 10) / 10
+  if (g <= 0) return { error: 'Escribe una cantidad mayor que 0.' }
+  const aporte = aporteDe(nuevo, g)
+  return { gramos: g, aporte, diferencia: diferenciaDeAporte(original.asignado, aporte) }
 }
 
 // ---------------------------------------------------------------------

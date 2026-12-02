@@ -16,7 +16,9 @@ export async function buscarVarianteDeAlimento(foodId) {
   return { alimento: data?.[0] ?? null }
 }
 
-// Alimentos de la MISMA categoría que `foodId` para reemplazarlo (máx. 15; con texto vacío, sugerencias).
+// Alimentos del catálogo para reemplazar a `foodId` (migración 45: cualquier categoría, máx. 30 filas).
+// Cada fila trae `sugerido` (misma categoría y mismo macro dominante que el original); la app termina de
+// ordenarlos con `ordenarReemplazos` (lib/sugerenciasReemplazo.js). Con texto vacío, trae los primeros.
 export async function buscarAlimentosParaReemplazo(foodId, texto = '') {
   const { data, error } = await supabase.rpc('buscar_alimentos_reemplazo', { p_food_id: foodId, p_texto: texto })
   if (error) return { error: esErrorDeRed(error) ? SIN_CONEXION : 'No se pudo buscar en el catálogo de alimentos.' }

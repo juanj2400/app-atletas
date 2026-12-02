@@ -92,7 +92,7 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar }) {
 
                 {onReemplazar && sePuedeReemplazar(a) && (
                   cambiando === a.clave ? (
-                    <CambiarAlimento alimento={a} conectado={conectado} onCerrar={() => setCambiando(null)}
+                    <CambiarAlimento alimento={a} comida={comida.nombre} conectado={conectado} onCerrar={() => setCambiando(null)}
                       onConfirmar={(cambio) => confirmar(a, cambio)} />
                   ) : (
                     <button type="button" onClick={() => setCambiando(a.clave)} className={`${BOTON_SEC} mt-2`}

@@ -20,6 +20,7 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
     // En un ejercicio nuevo no hay tipo por defecto: el entrenador debe elegirlo a conciencia.
     tipo: ejercicio?.tipo_ejercicio ?? '',
     calcula1rm: ejercicio?.calcula_1rm ?? true, // false = solo récord (peso/reps), sin 1RM estimado
+    isometrico: ejercicio?.es_isometrico ?? false, // true = se mide en segundos, no en repeticiones (migración 46)
     implemento: ejercicio?.implemento ?? '', // con qué se hace (migración 40); vacío = sin clasificar
     basico: ejercicio?.basico_de ?? '', // básico de fuerza/hipertrofia/resistencia (migración 40); vacío = no es básico
     descripcion: ejercicio?.descripcion ?? '',
@@ -47,7 +48,9 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
       nombre,
       grupo_muscular: f.grupo.trim() || null,
       tipo_ejercicio: f.tipo,
-      calcula_1rm: f.calcula1rm,
+      // Un isométrico nunca estima 1RM (la base también lo fuerza).
+      calcula_1rm: f.isometrico ? false : f.calcula1rm,
+      es_isometrico: f.isometrico,
       implemento: f.implemento || null,
       basico_de: f.basico || null,
       descripcion: f.descripcion.trim() || null,
@@ -93,7 +96,14 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
       <p className="-mt-0.5 text-xs text-suave">
         Compuesto, fuerza y halterofilia muestran 1RM estimado en los récords. Aislado solo guarda las mejores repeticiones con cada peso.
       </p>
-      {f.tipo !== 'aislado' && (
+      <label className="flex min-h-11 items-start gap-2 text-sm">
+        <input type="checkbox" checked={f.isometrico} onChange={(e) => cambiar('isometrico', e.target.checked)} className="mt-1" />
+        <span>
+          Isométrico (plancha, sentadilla isométrica...): se mide en segundos, no en repeticiones. En la rutina solo llevará series, tiempo,
+          peso (opcional) y descanso, y nunca estima 1RM. Una vez que esté en una rutina o tenga series registradas, ya no se podrá cambiar.
+        </span>
+      </label>
+      {f.tipo !== 'aislado' && !f.isometrico && (
         <label className="flex min-h-11 items-start gap-2 text-sm">
           <input type="checkbox" checked={f.calcula1rm} onChange={(e) => cambiar('calcula1rm', e.target.checked)} className="mt-1" />
           <span>

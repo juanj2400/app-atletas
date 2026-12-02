@@ -103,6 +103,8 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
     motivo: 'descarga',
     series: reducirSeries(series),
     reps: reps ?? null,
+    // Isométrico (migración 46): mismo tiempo por serie, sin repeticiones.
+    tiempo_seg: fila.tiempo_seg ?? null,
     peso_kg: reducirCarga(pesoBase, factorCarga),
     pesoTrabajo,
     factorCarga,
@@ -123,9 +125,11 @@ export function textoMetaDescarga(meta) {
   const base = meta.pesoTrabajo != null
     ? `${rebaja} % menos que tu peso de trabajo (${formatearKg(meta.pesoTrabajo)} kg). `
     : ''
-  const enfoque = meta.halterofilia
-    ? 'Cuida la técnica y la velocidad; no busques máximos.'
-    : `RPE máximo ${meta.rpeMax}: deja al menos 3 repeticiones en reserva.`
+  const enfoque = meta.tiempo_seg != null
+    ? 'Mantén el tiempo con buena técnica; no busques el fallo.'
+    : meta.halterofilia
+      ? 'Cuida la técnica y la velocidad; no busques máximos.'
+      : `RPE máximo ${meta.rpeMax}: deja al menos 3 repeticiones en reserva.`
   return { titulo, nota: `Semana de descarga. ${base}${enfoque}` }
 }
 

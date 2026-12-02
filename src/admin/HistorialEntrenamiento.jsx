@@ -20,7 +20,7 @@ export default function HistorialEntrenamiento({ atletaId }) {
     Promise.all([
       supabase
         .from('routine_logs')
-        .select('id, exercise_id, numero_serie, repeticiones, peso_kg, rpe, realizado_en, exercises ( nombre )')
+        .select('id, exercise_id, numero_serie, repeticiones, tiempo_seg, peso_kg, rpe, realizado_en, exercises ( nombre )')
         .eq('user_id', atletaId)
         .order('realizado_en', { ascending: false })
         .limit(300),

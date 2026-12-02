@@ -33,6 +33,7 @@ import {
 } from '../lib/progresion'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { DESCANSOS_RAPIDOS, textoDescanso, textoPrescripcion } from '../lib/rutinas'
+import { SISTEMAS_PROGRESION_ISOMETRICO, TIEMPOS_RAPIDOS, textoTiempo, validarTiempo } from '../lib/isometricos'
 import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombreConNumero, nombreParaCopia, sugerirTituloDia } from '../lib/nombresDia'
 
 const porOrden = (a, b) => a.orden - b.orden
@@ -108,6 +109,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     pausa: fila.pausa_estiramiento === true, // ¿se hace con pausa en el máximo estiramiento? (migración 35)
     descanso: String(fila.descanso_seg ?? ''),
     notas: fila.notas ?? '',
+    // Isométricos (migración 46): tiempo por serie y peso opcional (el peso de partida va en peso_sugerido_kg).
+    tiempo: String(fila.tiempo_seg ?? ''),
+    pesoIso: String(fila.peso_sugerido_kg ?? ''),
     // Progresión automática (migración 11). escalera = lista de parejas [[series, reps], ...].
     progresion: fila.progresion_tipo ?? 'ninguna',
     escalera: Array.isArray(fila.escalera) ? fila.escalera : [],
@@ -136,15 +140,17 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
   // Modo del ejercicio según lo que hay en pantalla (cambia al instante al elegir bloque o progresión).
   // Halterofilia = bloque de halterofilia (rutina híbrida) O ejercicio de tipo «halterofilia» (también en rutinas normales).
-  const esHalter = (hibrido && f.bloque === 'halterofilia') || fila.exercises?.tipo_ejercicio === 'halterofilia'
-  const esEscalera = f.progresion === 'escalera'
+  // Isométrico (migración 46): se mide en segundos. Solo lleva series, tiempo, peso opcional, descanso y progresión por peso.
+  const esIso = fila.exercises?.es_isometrico === true || fila.tiempo_seg != null
+  const esHalter = !esIso && ((hibrido && f.bloque === 'halterofilia') || fila.exercises?.tipo_ejercicio === 'halterofilia')
+  const esEscalera = !esIso && f.progresion === 'escalera'
   // Halterofilia: repeticiones FIJAS (mín. = máx.). Si la fila trae un rango antiguo, se avisa y no se pisa.
   const textoRepsFijas = f.repsMin === f.repsMax ? f.repsMin : ''
   const repsFijas = aNumero(textoRepsFijas)
   const hayRangoAntiguo = (f.repsMin !== '' || f.repsMax !== '') && f.repsMin !== f.repsMax
   const fijarReps = (texto) => { setF((a) => ({ ...a, repsMin: texto, repsMax: texto })); setError('') }
   const resumenPorcentaje = esHalter ? resumenCargaPorcentaje(f.porcentaje, f.rmRef) : ''
-  const mostrarProgresion = !esHalter || verProgresion || f.progresion !== 'ninguna'
+  const mostrarProgresion = esIso || !esHalter || verProgresion || f.progresion !== 'ninguna'
 
   const aviso = fila.exercises.restringido
     ? 'Ejercicio restringido'
@@ -152,6 +158,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
   // Valida y envía. Devuelve true solo si TODO quedó guardado (si no, muestra el error y devuelve undefined).
   async function enviar() {
+    if (esIso) return enviarIsometrico()
     // Fuerza simple: las series salen de la secuencia (más abajo). El campo "Series" no se muestra ni se exige.
     const series = esEscalera ? null : aNumero(f.series)
     const repsMin = aNumero(f.repsMin)
@@ -232,6 +239,51 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     }
 
     // Todo salió bien: se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina.
+    return aplicar(Promise.resolve({ data: [{ id: fila.id }], error: null }), 'Ejercicio guardado.')
+  }
+
+  // Isométrico: series, tiempo, peso opcional, descanso y progresión por peso (o ninguna). Sin reps, RPE ni % del RM.
+  // La base (trigger de la migración 46) también impone estas reglas y limpia lo que no aplica.
+  async function enviarIsometrico() {
+    const series = aNumero(f.series)
+    const descanso = aNumero(f.descanso)
+    const peso = aNumero(f.pesoIso)
+    if ([series, descanso, peso].some(Number.isNaN)) return setError('Revisa los números.')
+    if (series === null || !Number.isInteger(series) || series < 1 || series > 20) {
+      return setError('Las series deben ser un número entero entre 1 y 20.')
+    }
+    const t = validarTiempo(aNumero(f.tiempo))
+    if (t.error) return setError(t.error)
+    if (peso !== null && (peso < 0 || peso > 1000)) return setError('El peso debe estar entre 0 y 1.000 kg (vacío = peso corporal).')
+    if (descanso !== null && (!Number.isInteger(descanso) || descanso < 0 || descanso > 900)) {
+      return setError('El descanso debe ser un entero entre 0 y 900 segundos.')
+    }
+    if (!SISTEMAS_PROGRESION_ISOMETRICO.some((s) => s.valor === f.progresion)) {
+      return setError('Un ejercicio isométrico solo admite progresión por peso o ninguna.')
+    }
+
+    // 1) Datos básicos (el trigger de la base deja en vacío reps, RPE, % del RM y pausa).
+    const base = await supabase.from('routine_exercises')
+      .update({
+        series, tiempo_seg: t.tiempo, peso_sugerido_kg: peso,
+        bloque: hibrido ? f.bloque : 'musculacion',
+        descanso_seg: descanso, notas: f.notas.trim() || null,
+      })
+      .eq('id', fila.id).select('id')
+    if (fallo(base)) return setError('No se pudo guardar el ejercicio. Inténtalo de nuevo.')
+
+    // 2) Progresión por peso: el peso de partida ya va en «Peso» (peso_sugerido_kg), por eso no se manda peso inicial.
+    const { error: errorProg } = await supabase.rpc('set_progresion', {
+      p_routine_exercise_id: fila.id,
+      p_tipo: f.progresion,
+      p_escalera: null,
+      p_incremento_kg: f.salto,
+      p_peso_inicial_kg: null,
+    })
+    if (errorProg) {
+      const redactado = errorProg.code === 'P0001' || errorProg.code === '42501'
+      return setError(redactado ? errorProg.message : 'No se pudo guardar la progresión. Inténtalo de nuevo.')
+    }
     return aplicar(Promise.resolve({ data: [{ id: fila.id }], error: null }), 'Ejercicio guardado.')
   }
 
@@ -318,7 +370,36 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
         </div>
       )}
 
-      {esHalter ? (
+      {esIso ? (
+        /* Isométrico: series, tiempo por serie y peso opcional. Sin repeticiones, RPE ni pausa. */
+        <div className="mt-3 flex flex-col gap-2 rounded-xl border border-primario p-3">
+          <p className="text-sm font-semibold">Ejercicio isométrico (se mide en segundos)</p>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className={mini} htmlFor={`s-${fila.id}`}>Series</label>
+              <input id={`s-${fila.id}`} inputMode="numeric" value={f.series} onChange={(e) => cambiar('series', e.target.value)} className={CAMPO} />
+            </div>
+            <div>
+              <label className={mini} htmlFor={`t-${fila.id}`}>Tiempo por serie (s)</label>
+              <input id={`t-${fila.id}`} inputMode="numeric" value={f.tiempo} onChange={(e) => cambiar('tiempo', e.target.value)} className={CAMPO} />
+            </div>
+            <div>
+              <label className={mini} htmlFor={`pe-${fila.id}`}>Peso (kg, opcional)</label>
+              <input id={`pe-${fila.id}`} inputMode="decimal" value={f.pesoIso} onChange={(e) => cambiar('pesoIso', e.target.value)} className={CAMPO} />
+            </div>
+          </div>
+          <div role="group" aria-label="Tiempos rápidos" className="grid grid-cols-4 gap-2">
+            {TIEMPOS_RAPIDOS.map((seg) => (
+              <button key={seg} type="button" aria-pressed={aNumero(f.tiempo) === seg} onClick={() => cambiar('tiempo', String(seg))} className={claseToggle(aNumero(f.tiempo) === seg)}>
+                {textoTiempo(seg)}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-suave">
+            Solo series y tiempo, sin repeticiones ni RPE. Deja el peso vacío si se hace con peso corporal; el atleta puede anotar otro peso en cada serie.
+          </p>
+        </div>
+      ) : esHalter ? (
         /* Halterofilia: repeticiones fijas por serie, series/rondas y porcentaje del RM, sin rangos de musculación. */
         <div className="mt-3 flex flex-col gap-2 rounded-xl border border-primario p-3">
           <p className="text-sm font-semibold">Trabajo de halterofilia</p>
@@ -385,13 +466,13 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {/* Fuerza simple define las series en su secuencia: el campo "Series" sobra. */}
-        {!esHalter && !esEscalera && (
+        {!esIso && !esHalter && !esEscalera && (
           <div>
             <label className={mini} htmlFor={`s-${fila.id}`}>Series</label>
             <input id={`s-${fila.id}`} inputMode="numeric" value={f.series} onChange={(e) => cambiar('series', e.target.value)} className={CAMPO} />
           </div>
         )}
-        {!esHalter && (
+        {!esIso && !esHalter && (
           <>
             <div>
               <label className={mini} htmlFor={`rmin-${fila.id}`}>Reps mín.</label>
@@ -427,7 +508,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           <input id={`d-${fila.id}`} inputMode="numeric" value={f.descanso} onChange={(e) => cambiar('descanso', e.target.value)} className={CAMPO} />
         </div>
       </div>
-      {!esHalter && (
+      {!esIso && !esHalter && (
         <p className="mt-1 text-xs text-suave">
           {esEscalera
             ? 'En fuerza simple las series salen de la secuencia que armas abajo.'
@@ -437,6 +518,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
       {/* RPE: primero se decide si se usa. El atleta solo ve y llena el campo RPE si aquí está en "Sí".
           Con "No" no se muestra el desplegable (el objetivo se guarda vacío al pulsar Guardar). */}
+      {!esIso && (
       <div className="mt-3">
         <p className={mini}>¿Usar RPE en este ejercicio?</p>
         <div className="mt-1 grid grid-cols-2 gap-2">
@@ -462,8 +544,10 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           </div>
         )}
       </div>
+      )}
 
       {/* Pausa en máximo estiramiento: es una variante distinta; en Récords no se mezcla con la normal. */}
+      {!esIso && (
       <div className="mt-3">
         <p className={mini}>¿Con pausa en el máximo estiramiento?</p>
         <div className="mt-1 grid grid-cols-2 gap-2">
@@ -478,6 +562,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           Las series con pausa y sin pausa tienen récords separados. Cambiarlo no modifica las series ya hechas.
         </p>
       </div>
+      )}
 
       {/* Progresión automática: la meta de cada sesión se calcula con lo que el atleta anota. */}
       {!mostrarProgresion && (
@@ -499,8 +584,15 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           }}
           className={CAMPO}
         >
-          {SISTEMAS_PROGRESION.map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
+          {(esIso ? SISTEMAS_PROGRESION_ISOMETRICO : SISTEMAS_PROGRESION).map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
         </select>
+
+        {esIso && f.progresion === 'carga' && (
+          <p className="text-xs text-suave">
+            Series y tiempo se mantienen fijos. Cuando el atleta completa el tiempo en todas las series, la meta del día sube el peso;
+            si no, repite el mismo peso. Parte del peso que escribiste arriba (vacío = peso corporal).
+          </p>
+        )}
 
         {f.progresion === 'doble' && (
           <p className="text-xs text-suave">
@@ -514,7 +606,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           <FuerzaSimple f={f} idBase={fila.id} cambiar={cambiar} />
         )}
 
-        {f.progresion !== 'ninguna' && (
+        {f.progresion !== 'ninguna' && !esIso && (
           <div>
             <label className={mini} htmlFor={`pi-${fila.id}`}>Peso inicial de este atleta (kg, opcional)</label>
             <input id={`pi-${fila.id}`} inputMode="decimal" value={f.pesoInicial} onChange={(e) => cambiar('pesoInicial', e.target.value)} className={CAMPO} />
@@ -524,7 +616,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
         {f.progresion !== 'ninguna' && (
           <div>
-            <p className={mini}>Al terminar la secuencia, subir:</p>
+            <p className={mini}>{esIso ? 'Al completar el tiempo en todas las series, subir:' : 'Al terminar la secuencia, subir:'}</p>
             {textoSaltoSugerido(fila.exercises?.implemento) && (
               <p className="text-xs text-suave">{textoSaltoSugerido(fila.exercises.implemento)}. Puedes elegir otro.</p>
             )}
@@ -562,6 +654,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
             pregunta="¿Usarlo de todos modos?"
             grupoInicial={fila.exercises.grupo_muscular || ''}
             excluirId={fila.exercise_id}
+            esIsometrico={esIso}
             listaNegra={listaNegra}
             onElegir={reemplazar}
             onCerrar={() => setReemplazando(false)}
@@ -1051,7 +1144,8 @@ export default function EditorRutina() {
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
-              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento )
+              tiempo_seg, peso_sugerido_kg,
+              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento, es_isometrico )
             ),
             routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           )

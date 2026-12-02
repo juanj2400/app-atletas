@@ -5,6 +5,7 @@
 // =====================================================================
 import { metaDelDia } from './descarga'
 import { bloqueDe } from './bloques'
+import { textoTiempo } from './isometricos'
 
 export const NOTA_MIN = 3
 export const NOTA_MAX = 500
@@ -61,15 +62,17 @@ export function unirCierres(dias, cierres) {
 
 // Resume las series de un ejercicio en pocas palabras: agrupa las consecutivas iguales.
 // [8×60, 8×60, 6×60] -> "2 × 8 con 60 kg · 1 × 6 con 60 kg". Peso 0 = peso corporal.
+// Isométrico: "3 × 45 s con 20 kg" (tiempo en vez de repeticiones).
 export function textoResumenSeries(series) {
   const grupos = []
   for (const s of series) {
     const ultimo = grupos.at(-1)
-    if (ultimo && ultimo.peso_kg === s.peso_kg && ultimo.repeticiones === s.repeticiones) ultimo.n += 1
-    else grupos.push({ peso_kg: s.peso_kg, repeticiones: s.repeticiones, n: 1 })
+    const tiempo = s.tiempo_seg ?? null
+    if (ultimo && ultimo.peso_kg === s.peso_kg && ultimo.repeticiones === s.repeticiones && ultimo.tiempo_seg === tiempo) ultimo.n += 1
+    else grupos.push({ peso_kg: s.peso_kg, repeticiones: s.repeticiones, tiempo_seg: tiempo, n: 1 })
   }
   return grupos
-    .map((g) => `${g.n} × ${g.repeticiones} ${g.peso_kg > 0 ? `con ${g.peso_kg} kg` : 'con peso corporal'}`)
+    .map((g) => `${g.n} × ${g.tiempo_seg != null ? textoTiempo(g.tiempo_seg) : g.repeticiones} ${g.peso_kg > 0 ? `con ${g.peso_kg} kg` : 'con peso corporal'}`)
     .join(' · ')
 }
 

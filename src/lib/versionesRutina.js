@@ -12,6 +12,7 @@ import { formatearPorcentaje } from './porcentajeRm'
 import { etiquetaModalidad, nombreCardio } from './cardio'
 import { fechaLocalISO, formatearFechaCorta, formatearFechaConAnio } from './fechas'
 import { opcionDe } from './opcionesRutina'
+import { textoTiempo } from './isometricos'
 
 // Todos los ejercicios de una foto en una sola lista, con el nombre de su día.
 export function ejerciciosDeFoto(foto) {
@@ -23,6 +24,7 @@ export function ejerciciosDeFoto(foto) {
 function textoProgresion(e) {
   if (e.progresion_tipo === 'doble') return `Rango de repeticiones (+${formatearKg(e.incremento_kg)} kg)`
   if (e.progresion_tipo === 'escalera') return `Fuerza simple (+${formatearKg(e.incremento_kg)} kg)`
+  if (e.progresion_tipo === 'carga') return `Peso al completar el tiempo (+${formatearKg(e.incremento_kg)} kg)`
   return 'Sin progresión'
 }
 
@@ -34,6 +36,8 @@ function descripcion(e) {
   return [
     ['Series', String(e.series)],
     ['Repeticiones', textoReps(e)],
+    // Isométricos (migración 46). Las fotos anteriores no lo traen: se leen como «no aplica» (sin falsos cambios).
+    ['Tiempo por serie', e.tiempo_seg == null ? 'no aplica' : textoTiempo(e.tiempo_seg)],
     ['RPE objetivo', e.pide_rpe === false ? 'no se pide' : (e.rpe_objetivo === null || e.rpe_objetivo === undefined ? 'sin objetivo' : String(e.rpe_objetivo))],
     ['Descanso', e.descanso_seg === null || e.descanso_seg === undefined ? 'sin definir' : textoDescanso(e.descanso_seg)],
     ['Peso sugerido', kgONada(e.peso_sugerido_kg, 'sin peso')],

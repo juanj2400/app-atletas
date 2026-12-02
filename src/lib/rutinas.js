@@ -4,8 +4,9 @@
 // pantalla ni la base de datos, por eso es fácil comprobar que funcionan.
 // =====================================================================
 import { fechaLocalISO } from './fechas'
-import { normalizarEscalera, textoEscalera } from './progresion'
+import { formatearKg, normalizarEscalera, textoEscalera } from './progresion'
 import { textoPorcentaje } from './porcentajeRm'
+import { esFilaIsometrica, textoTiempo } from './isometricos'
 
 // "5-6", "5" o "—"
 export function textoReps(fila) {
@@ -30,6 +31,18 @@ export function textoDescanso(seg) {
 // meta actual (`meta`, de calcularMeta). Sin meta se muestra el primer paso; el entrenador ve el
 // resumen de la escalera (textoEscalera) en sus pantallas.
 export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
+  // Isométrico: series × tiempo (con peso si lo hay). Sin repeticiones, RPE ni porcentaje del RM.
+  if (esFilaIsometrica(fila)) {
+    const series = meta?.series ?? fila.series
+    const tiempo = meta?.tiempo_seg ?? fila.tiempo_seg
+    const peso = meta?.peso_kg ?? fila.peso_sugerido_kg
+    return [
+      `${series} × ${textoTiempo(tiempo)}`,
+      peso > 0 && `con ${formatearKg(Number(peso))} kg`,
+      resumen && fila.progresion_tipo === 'carga' && 'sube peso al completar el tiempo',
+      fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`,
+    ].filter(Boolean).join(' · ')
+  }
   let base
   if (fila.progresion_tipo === 'escalera' && fila.escalera) {
     if (resumen) base = `Fuerza simple ${textoEscalera(fila.escalera)}`
@@ -49,8 +62,11 @@ export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
   ].filter(Boolean).join(' · ')
 }
 
-// "80 kg × 5 @ RPE 8"
+// "80 kg × 5 @ RPE 8". Serie de un isométrico: "45 s con 20 kg" (o "45 s" sin peso).
 export function textoSerie(serie) {
+  if (serie.tiempo_seg != null) {
+    return `${textoTiempo(serie.tiempo_seg)}${serie.peso_kg > 0 ? ` con ${formatearKg(Number(serie.peso_kg))} kg` : ''}`
+  }
   return `${serie.peso_kg} kg × ${serie.repeticiones}${serie.rpe !== null ? ` @ RPE ${serie.rpe}` : ''}`
 }
 

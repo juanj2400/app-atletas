@@ -18,6 +18,8 @@ export default function SelectorEjercicio({
   listaNegra, onElegir, onCerrar,
   avisarRestringidos = true, textoBoton = 'Agregar', titulo = 'Elegir ejercicio',
   grupoInicial = '', excluirId = null, pregunta = '¿Agregarlo de todos modos?',
+  // Al reemplazar: true = solo isométricos, false = solo NO isométricos (la base no deja mezclarlos); null = todos.
+  esIsometrico = null,
 }) {
   const [ejercicios, setEjercicios] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -28,7 +30,7 @@ export default function SelectorEjercicio({
   useEffect(() => {
     supabase
       .from('exercises')
-      .select('id, nombre, grupo_muscular, restringido, implemento')
+      .select('id, nombre, grupo_muscular, restringido, implemento, es_isometrico')
       .order('nombre')
       .then(({ data, error }) => {
         if (error) setError('No se pudo cargar la biblioteca de ejercicios.')
@@ -41,7 +43,8 @@ export default function SelectorEjercicio({
   const grupos = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
   const texto = normalizar(busqueda)
   const resultados = ejercicios
-    .filter((e) => e.id !== excluirId && (!grupo || e.grupo_muscular === grupo) && normalizar(e.nombre).includes(texto))
+    .filter((e) => e.id !== excluirId && (esIsometrico === null || Boolean(e.es_isometrico) === esIsometrico)
+      && (!grupo || e.grupo_muscular === grupo) && normalizar(e.nombre).includes(texto))
     .slice(0, 30) // mostramos máximo 30 para que la lista no sea eterna
 
   function elegir(ejercicio) {

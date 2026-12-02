@@ -23,6 +23,7 @@ import { fechaLocalISO, formatearFecha, formatearFechaCorta, inicioDeFechaISO, i
 import { calcularUltimaVez, inicioDeHoyISO, textoPrescripcion, textoSerie } from '../lib/rutinas'
 import { kgPorcentajeDe } from '../lib/porcentajeRm'
 import { textoMeta } from '../lib/progresion'
+import { esFilaIsometrica, validarTiempo } from '../lib/isometricos'
 import { metaDelDia, prescripcionDescarga, textoMetaDescarga } from '../lib/descarga'
 import { cargarDescargaVigente } from '../lib/cargarDescarga'
 import { cargarConCache } from '../lib/cacheOffline'
@@ -47,7 +48,7 @@ import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
 import SeccionCardioAtleta from '../components/SeccionCardioAtleta'
 import { useDatosCardio } from '../lib/cargarDatosCardio'
 
-const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_serie, repeticiones, peso_kg, rpe, realizado_en'
+const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_serie, repeticiones, peso_kg, rpe, tiempo_seg, realizado_en'
 
 // ---------------------------------------------------------------------
 // Un ejercicio con su lista de series y el formulario de la siguiente
@@ -63,9 +64,13 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   // Peso sugerido para la próxima serie: la última de hoy, si no la meta, si no la del
   // entrenamiento anterior, si no el peso sugerido por el entrenador.
   // Halterofilia con % del RM y RM de referencia: los kilos del porcentaje mandan sobre "la última vez".
-  const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? ''
+  // Isométrico (migración 46): sin ningún peso previo ni prescrito se parte de 0 (peso corporal).
+  const esIso = esFilaIsometrica(fila)
+  const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? (esIso ? 0 : '')
   const [peso, setPeso] = useState(String(pesoInicial))
   const [reps, setReps] = useState(String(meta?.reps ?? fila.reps_max ?? fila.reps_min ?? ''))
+  // Isométrico: se anota el TIEMPO en segundos, no repeticiones ni RPE.
+  const [tiempo, setTiempo] = useState(String(meta?.tiempo_seg ?? fila.tiempo_seg ?? ''))
   const [rpe, setRpe] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -80,23 +85,35 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   // Finalizado a mano con nota (solo cuenta si no completó todas: si completó, manda "completado").
   const cerrado = !completado && Boolean(cierre)
   // El entrenador decide por ejercicio si se pide RPE (si la columna no llegó, se pide).
-  const pideRpe = fila.pide_rpe !== false
+  const pideRpe = !esIso && fila.pide_rpe !== false
 
   async function guardarSerie(evento) {
     evento.preventDefault()
     if (completado) return setError('Ya registraste todas las series de este ejercicio.')
-    const repeticiones = aNumero(reps)
     const pesoKg = aNumero(peso)
-    const rpeN = pideRpe ? aNumero(rpe) : null
+    let repeticiones
+    let tiempoSeg = null
+    let rpeN = null
 
-    if (repeticiones === null || pesoKg === null || (pideRpe && rpeN === null) || [repeticiones, pesoKg, rpeN].some(Number.isNaN)) {
-      return setError(pideRpe ? 'Completa peso, repeticiones y RPE con números.' : 'Completa peso y repeticiones con números.')
-    }
-    if (!Number.isInteger(repeticiones) || repeticiones < 1 || repeticiones > 100) {
-      return setError('Las repeticiones deben ser un número entero entre 1 y 100.')
+    if (esIso) {
+      // Isométrico: tiempo sostenido en segundos. Se guarda con repeticiones = 1 (así lo exige la base de datos).
+      const t = validarTiempo(aNumero(tiempo))
+      if (t.error) return setError(t.error)
+      if (pesoKg === null || Number.isNaN(pesoKg)) return setError('Anota el peso con un número (0 si es peso corporal).')
+      repeticiones = 1
+      tiempoSeg = t.tiempo
+    } else {
+      repeticiones = aNumero(reps)
+      rpeN = pideRpe ? aNumero(rpe) : null
+      if (repeticiones === null || pesoKg === null || (pideRpe && rpeN === null) || [repeticiones, pesoKg, rpeN].some(Number.isNaN)) {
+        return setError(pideRpe ? 'Completa peso, repeticiones y RPE con números.' : 'Completa peso y repeticiones con números.')
+      }
+      if (!Number.isInteger(repeticiones) || repeticiones < 1 || repeticiones > 100) {
+        return setError('Las repeticiones deben ser un número entero entre 1 y 100.')
+      }
+      if (pideRpe && (rpeN < 1 || rpeN > 10)) return setError('El RPE debe estar entre 1 y 10.')
     }
     if (pesoKg < 0 || pesoKg > 1000) return setError('El peso debe estar entre 0 y 1000 kg (0 si es peso corporal).')
-    if (pideRpe && (rpeN < 1 || rpeN > 10)) return setError('El RPE debe estar entre 1 y 10.')
 
     setError('')
     setGuardando(true)
@@ -118,6 +135,8 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
         repeticiones,
         peso_kg: pesoKg,
         rpe: rpeN, // null si el entrenador no pide RPE en este ejercicio
+        // Solo en isométricos (migración 46). En los demás se omite: la base rechaza tiempo en ejercicios normales.
+        ...(esIso ? { tiempo_seg: tiempoSeg } : {}),
         realizado_en: ahora.toISOString(),
       },
     })
@@ -134,7 +153,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       setError('Sin conexión y este navegador no puede guardar en el teléfono. Conéctate e inténtalo de nuevo.')
     } else {
       // 'subido' o 'en_cola' (sin señal: queda guardada en el teléfono y se sube sola)
-      setRpe('') // el peso y las reps suelen repetirse; el RPE se anota cada vez
+      setRpe('') // el peso y las reps (o el tiempo) suelen repetirse; el RPE se anota cada vez
       onCambio()
     }
   }
@@ -286,10 +305,17 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
                 <label htmlFor={`p-${fila.id}`} className="text-sm text-suave">Peso (kg)</label>
                 <input id={`p-${fila.id}`} inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
               </div>
-              <div>
-                <label htmlFor={`r-${fila.id}`} className="text-sm text-suave">Reps</label>
-                <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
-              </div>
+              {esIso ? (
+                <div>
+                  <label htmlFor={`t-${fila.id}`} className="text-sm text-suave">Tiempo (s)</label>
+                  <input id={`t-${fila.id}`} inputMode="numeric" value={tiempo} onChange={(e) => { setTiempo(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor={`r-${fila.id}`} className="text-sm text-suave">Reps</label>
+                  <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+                </div>
+              )}
               {pideRpe && (
                 <div>
                   <label htmlFor={`e-${fila.id}`} className="text-sm text-suave">RPE (1-10)</label>
@@ -393,7 +419,8 @@ export default function EntrenarDia({ atleta = null }) {
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe, pausa_estiramiento,
-              exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio )
+              tiempo_seg,
+              exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio, es_isometrico )
             ),
             routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           `)

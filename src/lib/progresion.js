@@ -20,6 +20,8 @@
 // el sistema lo detecta solo, sin que nadie tenga que avisarle.
 // =====================================================================
 
+import { textoTiempo } from './isometricos'
+
 export const SISTEMAS_PROGRESION = [
   { valor: 'ninguna', texto: 'Sin progresión automática' },
   { valor: 'doble', texto: 'Rango de repeticiones (una más cada semana)' },
@@ -196,6 +198,7 @@ function metaMantener(fila, sistema, seriesMejora, salto) {
 // MANTENER lo logrado ('mantener_semana') en vez de pedir más; la progresión sigue la semana siguiente.
 export function calcularMeta(fila, seriesUltimaVez, semana = null) {
   const sistema = fila.progresion_tipo
+  if (sistema === 'carga') return calcularMetaCarga(fila, seriesUltimaVez, semana)
   if (sistema !== 'doble' && sistema !== 'escalera') return null
 
   const salto = Number(fila.incremento_kg) || 2.5
@@ -261,15 +264,63 @@ export function calcularMeta(fila, seriesUltimaVez, semana = null) {
   }
 }
 
+// ---------------------------------------------------------------------
+// Isométricos (migración 46): progresión 'carga'
+//   Series y tiempo por serie son FIJOS (los pone el entrenador). Si en la última sesión el atleta completó
+//   el tiempo prescrito en TODAS las series con su peso de trabajo, la meta sube el peso (incremento_kg);
+//   si no, se repite el mismo peso. Si ya mejoró esta semana (más peso que antes), se mantiene lo logrado.
+//   Devuelve { sistema: 'carga', series, tiempo_seg, peso_kg, motivo, salto, ... } o null si falta el tiempo.
+//   motivo: 'inicio' | 'mantener' | 'subir_peso' | 'mantener_semana'
+// ---------------------------------------------------------------------
+function calcularMetaCarga(fila, seriesUltimaVez, semana) {
+  const tiempo = Number(fila.tiempo_seg)
+  if (!Number.isFinite(tiempo) || tiempo < 1) return null
+  const salto = Number(fila.incremento_kg) || 2.5
+  const base = { sistema: 'carga', series: fila.series, tiempo_seg: tiempo, salto }
+
+  // Ya subió el peso esta semana: se repite lo logrado hasta la semana siguiente (no se sobrecarga).
+  // En un isométrico la repetición siempre es 1, así que `mejoraDeLaSemana` compara solo el peso.
+  const mejora = mejoraDeLaSemana('doble', semana)
+  if (mejora) {
+    const pesos = mejora.map((s) => Number(s.peso_kg)).filter(Number.isFinite)
+    if (pesos.length) return { ...base, peso_kg: Math.max(...pesos), motivo: 'mantener_semana' }
+  }
+
+  const previas = (seriesUltimaVez ?? []).filter(
+    (s) => Number.isFinite(Number(s.peso_kg)) && Number(s.tiempo_seg) >= 1
+  )
+  if (previas.length === 0) {
+    const arranque = fila.peso_inicial_kg ?? fila.peso_sugerido_kg
+    return { ...base, peso_kg: arranque == null ? null : Number(arranque), motivo: 'inicio' }
+  }
+
+  const pesoTrabajo = Math.max(...previas.map((s) => Number(s.peso_kg)))
+  const alPeso = previas.filter((s) => IGUAL(Number(s.peso_kg), pesoTrabajo))
+  const completadas = alPeso.filter((s) => Number(s.tiempo_seg) >= tiempo).length
+  if (completadas >= fila.series) {
+    return {
+      ...base, peso_kg: Math.round((pesoTrabajo + salto) * 100) / 100,
+      motivo: 'subir_peso', pesoAnterior: pesoTrabajo,
+    }
+  }
+  return { ...base, peso_kg: pesoTrabajo, motivo: 'mantener', completadas }
+}
+
 // Meta -> { titulo, nota } listos para mostrar al atleta.
 export function textoMeta(meta) {
   const peso = meta.peso_kg == null
     ? ''
     : meta.peso_kg === 0 ? ' con peso corporal' : ` con ${formatearKg(meta.peso_kg)} kg`
-  const titulo = `${meta.series} × ${meta.reps} reps${peso}`
+  // Isométrico: series × tiempo (no hay repeticiones). Aplica también a la meta de la semana de descarga.
+  const titulo = meta.tiempo_seg != null
+    ? `${meta.series} × ${textoTiempo(meta.tiempo_seg)}${peso}`
+    : `${meta.series} × ${meta.reps} reps${peso}`
 
   let nota
   switch (meta.motivo) {
+    case 'mantener':
+      nota = `La última vez completaste ${meta.completadas} de ${meta.series} series con el tiempo pedido: repite este peso hasta lograrlo en todas.`
+      break
     case 'inicio':
       nota = 'Primera vez con esta progresión: empieza aquí.'
       break
@@ -286,6 +337,12 @@ export function textoMeta(meta) {
       nota = 'Esta semana ya mejoraste en este ejercicio: repite lo logrado y no subas más hasta la próxima semana, para no sobrecargarte.'
       break
     case 'subir_peso':
+      if (meta.sistema === 'carga') {
+        nota = meta.pesoAnterior === 0
+          ? `Completaste el tiempo en todas las series: agrega ${formatearKg(meta.salto)} kg de lastre.`
+          : `Completaste el tiempo en todas las series: sube ${formatearKg(meta.salto)} kg (antes ${formatearKg(meta.pesoAnterior)} kg).`
+        break
+      }
       nota = meta.pesoAnterior === 0
         ? `Llegaste al tope: agrega ${formatearKg(meta.salto)} kg de lastre y vuelve a empezar la secuencia.`
         : `Llegaste al tope: sube ${formatearKg(meta.salto)} kg (antes ${formatearKg(meta.pesoAnterior)} kg) y vuelve a empezar la secuencia.`

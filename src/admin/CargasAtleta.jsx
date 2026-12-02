@@ -22,8 +22,9 @@ import {
 import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { etiquetaImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
+import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometricos'
 
-const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple' }
+const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple', carga: 'Peso al completar el tiempo' }
 const claseToggle = (activo) =>
   `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
 
@@ -127,7 +128,9 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
         <div className="mt-3 flex flex-col gap-2 rounded-xl border border-borde p-3">
           <label htmlFor={`cg-t-${fila.id}`} className="text-xs text-suave">Progresión</label>
           <select id={`cg-t-${fila.id}`} value={f.tipo} onChange={(e) => cambiar('tipo', e.target.value)} className={CAMPO}>
-            {SISTEMAS_PROGRESION.map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
+            {/* Un isométrico solo admite progresión por peso o ninguna (lo impone también la base de datos). */}
+            {(esFilaIsometrica(fila) ? SISTEMAS_PROGRESION_ISOMETRICO : SISTEMAS_PROGRESION)
+              .map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
           </select>
 
           <label htmlFor={`cg-i-${fila.id}`} className="text-xs text-suave">Incremento de peso al llegar al tope (kg)</label>
@@ -183,7 +186,7 @@ export default function CargasAtleta({ atletaId }) {
             id, orden, nombre,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg,
               exercises ( nombre, implemento )
             )
           )

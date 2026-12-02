@@ -48,6 +48,7 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 
 ## 4. Pendientes y Hoja de Ruta
 - **Hecho (2026-12-04):** opciones A/B por día (migración 43) y asistente de creación guiada de rutinas (migración 44). **Siguiente:** ampliar la biblioteca de ejercicios de casa (bandas) y agregar «banda» como implemento.
+- **Hecho (2026-12-02):** ejercicios isométricos (migración 46): series + tiempo + peso opcional y progresión «subir peso». **Pendiente:** «mejor tiempo» en Récords/gráficos de récord (hoy muestran × 1 repetición); evaluar tratamiento propio para halterofilia y otros tipos.
 - **En pausa (dejar para el final) — Paso 11 (IA):** desplegar `generate-weekly-proposals` + secrets Gemini, botón generar propuestas y bandeja de aprobación admin (`ai_load_suggestions`, `ai_nutrition_suggestions`), filtrando `profiles.activo = true`.
 - **Pendientes operativos (Paso 12):** configurar SMTP propio en Supabase para recuperación de contraseña, pantalla admin para corregir check-ins erróneos y respaldos periódicos manuales de Supabase.
 - **Backlog opcional:** renombrar automáticamente los días al reordenarlos (hoy el número del nombre no cambia), mostrar el aporte de cada día al volumen de los grupos prioritarios, enlazar `routines.cycle_id` a mesociclos, cronómetro de descanso, modo offline para series, indicadores en `ListaAtletas` usando `v_athlete_overview`.

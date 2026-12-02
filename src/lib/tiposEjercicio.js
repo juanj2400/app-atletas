@@ -19,8 +19,10 @@ export function aplica1RM(tipo, calcula = true) {
   return tipo !== 'aislado' && calcula !== false
 }
 
-// Texto corto para listas: "Aislado · sin 1RM", "Fuerza · con 1RM"
-export function textoTipo(tipo, calcula = true) {
+// Texto corto para listas: "Aislado · sin 1RM", "Fuerza · con 1RM", "Fuerza · isométrico (segundos) · sin 1RM"
+// Un ejercicio isométrico (exercises.es_isometrico, migración 46) se mide en segundos y nunca estima 1RM.
+export function textoTipo(tipo, calcula = true, isometrico = false) {
   const nombre = { compuesto: 'Compuesto', fuerza: 'Fuerza', halterofilia: 'Halterofilia', aislado: 'Aislado' }[tipo] ?? 'Sin clasificar'
+  if (isometrico) return `${nombre} · isométrico (segundos) · sin 1RM`
   return `${nombre} · ${aplica1RM(tipo, calcula) ? 'con' : 'sin'} 1RM`
 }

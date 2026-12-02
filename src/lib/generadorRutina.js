@@ -106,6 +106,7 @@ function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos 
   const compuesto = rol !== 'aislado'
   const candidatos = biblioteca.filter((ej) => {
     if (ej.restringido || prohibidos.has(ej.id)) return false
+    if (ej.es_isometrico) return false // el asistente no sabe prescribir tiempo (migración 46): se agregan a mano
     if (ej.tipo_ejercicio === 'halterofilia') return false
     if (compuesto && ej.tipo_ejercicio === 'aislado') return false
     if (!compuesto && ej.tipo_ejercicio !== 'aislado') return false
@@ -129,7 +130,7 @@ function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos 
 }
 
 const buscarPorNombre = (biblioteca, nombre, prohibidos) =>
-  biblioteca.find((ej) => !ej.restringido && !prohibidos.has(ej.id) && sinTildes(ej.nombre) === sinTildes(nombre)) ?? null
+  biblioteca.find((ej) => !ej.restringido && !ej.es_isometrico && !prohibidos.has(ej.id) && sinTildes(ej.nombre) === sinTildes(nombre)) ?? null
 
 function filaMusculacion(ej, presc, { series, pesoInicial = null } = {}) {
   const peso = ej.implemento === 'peso_corporal' || ej.implemento == null

@@ -6,15 +6,15 @@
 //      que aporte las mismas calorías.
 //   2. «Reemplazar por otro»: CUALQUIER alimento del catálogo (migración 45). Primero van los SUGERIDOS
 //      (parecidos al original y que encajan con la comida; ver `lib/sugerenciasReemplazo.js`). La cantidad
-//      se calcula para igualar el macro principal del original, el atleta puede editarla, y se muestra
-//      cuánto cambian las calorías.
+//      se calcula para igualar las CALORÍAS del original (así la comida y el día mantienen sus kcal), el
+//      atleta puede editarla, y se muestra cuánto cambian las calorías y los macros.
 //   3. «Volver al original» (si ya está reemplazado).
 // Es de PRESENTACIÓN: no guarda nada; al confirmar llama a `onConfirmar({ nuevo, gramos, alcance })`
 // (`nuevo` null = volver al original). Buscar en el catálogo necesita internet; guardar no (cola).
 // =====================================================================
 import { useEffect, useMemo, useState } from 'react'
 import { buscarAlimentosParaReemplazo, buscarVarianteDeAlimento } from '../lib/buscarReemplazos'
-import { ALCANCES, ETIQUETA_CRITERIO, GRAMOS_RAZONABLES_MAX, calcularReemplazo, recalcularConGramos } from '../lib/reemplazos'
+import { ALCANCES, GRAMOS_RAZONABLES_MAX, calcularReemplazo, recalcularConGramos } from '../lib/reemplazos'
 import { ordenarReemplazos } from '../lib/sugerenciasReemplazo'
 import { textoCategoria, textoEstado } from '../lib/alimentos'
 import { aNumero } from '../lib/numeros'
@@ -84,9 +84,9 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
   const sugeridos = alimentosOrdenados.filter((f) => f.sugerido)
   const otros = alimentosOrdenados.filter((f) => !f.sugerido)
 
-  function elegir(nuevo, criterio) {
+  function elegir(nuevo) {
     setError('')
-    const calculo = calcularReemplazo({ original: a, nuevo, criterio })
+    const calculo = calcularReemplazo({ original: a, nuevo })
     if (calculo.error) { setError(calculo.error); return }
     setGramosTexto(String(calculo.gramos))
     setElegido({ nuevo, calculo })
@@ -154,11 +154,8 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
               <p className="text-sm text-suave">
                 {cantidadCambiada
                   ? 'Cantidad ajustada por ti'
-                  : `Cantidad calculada para igualar tus ${ETIQUETA_CRITERIO[elegido.calculo.criterio]}`}
+                  : 'Cantidad calculada para igualar tus calorías'}
                 {' '}({numero(a.asignado.calorias)} kcal antes).
-                {!cantidadCambiada && elegido.calculo.criterio !== elegido.calculo.criterioPedido && (
-                  <span> «{elegido.nuevo.nombre}» aporta muy poca {ETIQUETA_CRITERIO[elegido.calculo.criterioPedido]}, por eso se igualaron las calorías.</span>
-                )}
                 {vista.diferencia.pctKcal !== null && vista.diferencia.pctKcal !== 0 && (
                   <span className="font-semibold text-alerta"> Las calorías cambian {signo(vista.diferencia.calorias)} kcal ({signo(vista.diferencia.pctKcal)} %).</span>
                 )}
@@ -179,7 +176,7 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             {otroEstado && (
-              <button type="button" onClick={() => elegir(variante.alimento, 'calorias')} className={BOTON_SEC}>
+              <button type="button" onClick={() => elegir(variante.alimento)} className={BOTON_SEC}>
                 {`Pasar a ${otroEstado}`}
               </button>
             )}

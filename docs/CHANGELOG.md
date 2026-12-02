@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-02 · Reemplazo de alimentos del atleta: la cantidad iguala calorías (sin macro dominante)
+- **feat (atleta, Nutrición › «Cambiar» › «Reemplazar por otro alimento»):** la cantidad calculada ahora SIEMPRE aporta las mismas kcal que el alimento original, así las calorías de esa comida y del día no cambian. Se elimina el criterio por macro dominante y el respaldo «si pide más de 1500 g». Los macros P/C/G del alimento nuevo pueden variar: se muestran, pero no se compensan en otros alimentos. Sin SQL ni migración.
+- **refactor:** `calcularReemplazo` ya no recibe criterio; se eliminan `criterioDeReemplazo` y `ETIQUETA_CRITERIO` (exportada) y los campos `criterio`/`criterioPedido`. Los sugeridos se ordenan por cercanía en kcal por 100 g (antes, macro dominante). `ajustarAlPlan` y los roles del entrenador (`dieta.js`) NO cambian.
+- **Nuevos/tocados:** `lib/reemplazos.js`, `lib/sugerenciasReemplazo.js`, `components/CambiarAlimento.jsx`. Docs: `AGENTS.md` (invariante 23), `docs/ARQUITECTURA.md` (6d).
+- **Verificado:** `npm run build` OK; lógica pura probada con `node` (150 g de pechuga → 190 g de arroz cocido o 278 g de banano ≈ 247 kcal; alimento con 0 kcal da error; cantidad editada a mano; orden de sugeridos). **Sin verificar:** la pantalla en navegador/celular y tu Supabase real.
+- **Riesgos/deuda:** con kcal iguales la proteína puede caer mucho (pechuga → arroz: −41 g) y la pantalla solo avisa de cambios en kcal, no de macros; la marca «Sugerido» de la RPC (migración 45) sigue usando el macro dominante (cambiarla requiere migración); el entrenador no ve compensación ni aviso de macros del día.
+
 ## 2026-12-02 · Botón de video junto al nombre del ejercicio (atleta)
 - **feat (atleta, Entrenar › día):** si el ejercicio tiene `video_url`, aparece un botón «Video» (icono de play; solo el icono en pantallas muy angostas) a la derecha del nombre, antes del contador de series. Abre el video en otra pestaña sin perder la rutina. «Cómo se hace» queda solo con la descripción escrita (el enlace ya no vive ahí). Sin SQL ni migración: `exercises.video_url` ya existía y la consulta ya lo traía.
 - **Nuevos/tocados:** `components/BotonVideoEjercicio.jsx` (nuevo), `lib/enlaces.js` (nuevo, `esEnlaceWeb`: solo http/https, segunda barrera tras el `CHECK` SQL), `atleta/EntrenarDia.jsx`. Docs: `REQUERIMIENTOS.md`, `ARQUITECTURA.md`.

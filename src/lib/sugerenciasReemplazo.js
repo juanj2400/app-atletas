@@ -9,16 +9,13 @@
 //   2. ENCAJA con la comida: desayuno, almuerzo o cena según la heurística por nombre y categoría de
 //      `clasificarAlimento` (la misma del armado automático; el catálogo no guarda el momento del día).
 //      Si la comida tiene otro nombre (merienda, media mañana...) este criterio se omite.
-// Los sugeridos se ordenan por cercanía al original en su macro dominante (g por 100 g). Es criterio
+// Los sugeridos se ordenan por cercanía al original en calorías por 100 g (la cantidad del reemplazo se calcula
+// igualando calorías). Es criterio
 // propio, no una norma nutricional: por eso el atleta siempre puede elegir otro.
 // =====================================================================
 import { clasificarAlimento } from './armarComidas'
-import { criterioDeReemplazo } from './reemplazos'
 
 const norm = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
-// Campo de `foods` (por 100 g) de cada criterio de reemplazo.
-const CAMPO_POR_CRITERIO = { calorias: 'calorias', proteina: 'proteina_g', carbohidratos: 'carbohidratos_g', grasas: 'grasas_g' }
 
 // «Desayuno», «  almuerzo » o «Cena» -> 'desayuno' | 'almuerzo' | 'cena'; cualquier otro nombre -> null.
 export function comidaDeNombre(nombre) {
@@ -44,7 +41,7 @@ export function encajaEnComida(alimento, comida) {
 // primero) y después el resto en el orden que ya traía (misma categoría antes que las demás).
 export function ordenarReemplazos(lista, { original, comida } = {}) {
   const momento = comidaDeNombre(comida)
-  const campo = CAMPO_POR_CRITERIO[criterioDeReemplazo(original)]
+  const campo = 'calorias' // kcal por 100 g, igual que `foods.calorias`
   const referencia = Number(original?.base?.[campo])
 
   const marcadas = lista.map((f) => ({ ...f, sugerido: f.sugerido === true && encajaEnComida(f, momento) }))

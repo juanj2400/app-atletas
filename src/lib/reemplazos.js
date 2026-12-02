@@ -5,7 +5,8 @@
 // atleta puede cambiar un alimento por CUALQUIERA del catálogo (los parecidos se sugieren primero, ver
 // `sugerenciasReemplazo.js`), o pasarlo de crudo a cocido, y
 // elegir si vale solo para un día o de hoy en adelante. La cantidad del alimento nuevo se calcula
-// aquí para que aporte lo mismo que el original (kcal o macro dominante).
+// aquí para que aporte las MISMAS CALORÍAS que el original: así las kcal de esa comida y las del día
+// no cambian. Los macros (P/C/G) del alimento nuevo pueden variar y solo se muestran como diferencia.
 //
 // Cada cambio es una FILA de `meal_swaps` (solo inserción; la vigente es la más reciente que cubre
 // el día). El alimento original se identifica por el NOMBRE de la comida y el NOMBRE del alimento
@@ -13,11 +14,10 @@
 // «Volver al original» = fila con `food_id` null.
 // =====================================================================
 import { macroAsignado } from './dieta'
-import { macroDominante } from './alimentos'
 
 export const MAX_GRAMOS = 10000 // mismo tope que la base de datos (meal_swaps.cantidad_g)
-// Desde la migración 45 se puede reemplazar por cualquier alimento. Si igualar el macro dominante pide más
-// de esto (p. ej. pollo -> banano para igualar proteína), se igualan las calorías. Criterio propio, no una norma.
+// Desde la migración 45 se puede reemplazar por cualquier alimento. Si igualar las calorías pide más de esto
+// (p. ej. lechuga por pollo), la pantalla avisa que revise la cantidad. Criterio propio, no una norma.
 export const GRAMOS_RAZONABLES_MAX = 1500
 
 // Alcance elegido por el atleta (se guarda en las fechas, no como columna).
@@ -27,7 +27,7 @@ export const ALCANCES = [
 ]
 
 const MACROS = ['calorias', 'proteina', 'carbohidratos', 'grasas']
-export const ETIQUETA_CRITERIO = { calorias: 'calorías', proteina: 'proteína', carbohidratos: 'carbohidratos', grasas: 'grasas' }
+const ETIQUETA_CRITERIO = { calorias: 'calorías', proteina: 'proteína', carbohidratos: 'carbohidratos', grasas: 'grasas' }
 
 // «Desayuno» = «  desayuno » (se compara sin mayúsculas ni espacios sobrantes).
 export const claveTexto = (texto) => String(texto ?? '').trim().toLowerCase()
@@ -39,17 +39,8 @@ const por100 = (f) => ({
   carbohidratos: Number(f.carbohidratos_g), grasas: Number(f.grasas_g),
 })
 
-// Macro que ordena el reemplazo: el dominante del alimento original (como en el resto de la app).
-// Devuelve 'calorias' si el original no tiene macros.
-export function criterioDeReemplazo(original) {
-  const b = original?.base
-  if (!b) return 'calorias'
-  const dominante = macroDominante(b) // 'proteina' | 'carbohidratos' | 'grasas' | null
-  return dominante ?? 'calorias'
-}
-
 // Gramos del alimento `nuevo` (fila de `foods`) que aportan lo mismo que lo asignado al original
-// en el criterio elegido. Redondea al gramo. Devuelve { gramos } o { error } (texto en español).
+// en el criterio indicado (el reemplazo del atleta y «pasar a cocido» usan 'calorias'). Redondea al gramo. Devuelve { gramos } o { error } (texto en español).
 export function gramosEquivalentes({ aporteOriginal, nuevo, criterio }) {
   if (!aporteOriginal) return { error: 'Este alimento no tiene macros calculados: no se puede reemplazar automáticamente.' }
   const meta = aporteOriginal[criterio]
@@ -77,28 +68,14 @@ export function diferenciaDeAporte(original, nuevo) {
   return { ...dif, pctKcal }
 }
 
-// Cambio completo para mostrar y guardar: gramos, aporte del nuevo y diferencia con el original.
-// `criterio` por defecto = macro dominante del original; «pasar a cocido» usa 'calorias'.
-// Si con ese criterio no hay cantidad posible o sale exagerada (> GRAMOS_RAZONABLES_MAX), se intenta
-// igualar las calorías; `criterioPedido` conserva el criterio original para poder avisarlo.
-// `original` es el alimento tal como lo ve el atleta ({ base, asignado, cantidad... }).
-export function calcularReemplazo({ original, nuevo, criterio = criterioDeReemplazo(original) }) {
-  const criterios = criterio === 'calorias' ? ['calorias'] : [criterio, 'calorias']
-  let exagerado = null // primer resultado válido pero demasiado grande, por si ninguno es razonable
-  let primerError = null
-  for (const c of criterios) {
-    const r = gramosEquivalentes({ aporteOriginal: original.asignado, nuevo, criterio: c })
-    if (r.error) { primerError = primerError ?? r.error; continue }
-    if (r.gramos <= GRAMOS_RAZONABLES_MAX) return armarCambio(original, nuevo, c, criterio, r.gramos)
-    exagerado = exagerado ?? { c, gramos: r.gramos }
-  }
-  if (exagerado) return armarCambio(original, nuevo, exagerado.c, criterio, exagerado.gramos)
-  return { error: primerError }
-}
-
-function armarCambio(original, nuevo, criterio, criterioPedido, gramos) {
-  const aporte = aporteDe(nuevo, gramos)
-  return { gramos, criterio, criterioPedido, aporte, diferencia: diferenciaDeAporte(original.asignado, aporte) }
+// Cambio completo para mostrar y guardar: gramos que igualan las CALORÍAS del original, aporte del nuevo
+// y diferencia con el original (los macros pueden cambiar; las kcal quedan iguales salvo redondeo).
+// `original` es el alimento tal como lo ve el atleta ({ asignado, cantidad... }).
+export function calcularReemplazo({ original, nuevo }) {
+  const r = gramosEquivalentes({ aporteOriginal: original.asignado, nuevo, criterio: 'calorias' })
+  if (r.error) return { error: r.error }
+  const aporte = aporteDe(nuevo, r.gramos)
+  return { gramos: r.gramos, aporte, diferencia: diferenciaDeAporte(original.asignado, aporte) }
 }
 
 // Recalcula el aporte cuando el atleta EDITA la cantidad a mano (1 decimal, como la base de datos).
@@ -176,7 +153,7 @@ export function aplicarReemplazos(comidas, filas, fecha) {
           carbohidratos: Number(r.carbohidratos_g), grasas: Number(r.grasas_g),
         },
         // Macros por 100 g aproximados desde lo asignado (el reemplazo no guarda la base): solo sirven
-        // para saber el macro dominante si el atleta vuelve a cambiar este alimento.
+        // para ordenar las sugerencias si el atleta vuelve a cambiar este alimento.
         base: baseDesdeAsignado(r),
         reemplazo: {
           id: r.id, pendiente: Boolean(r.pendiente), original: a.alimento, estadoOriginal: a.estado,

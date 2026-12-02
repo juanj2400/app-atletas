@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-02 · Botón de video junto al nombre del ejercicio (atleta)
+- **feat (atleta, Entrenar › día):** si el ejercicio tiene `video_url`, aparece un botón «Video» (icono de play; solo el icono en pantallas muy angostas) a la derecha del nombre, antes del contador de series. Abre el video en otra pestaña sin perder la rutina. «Cómo se hace» queda solo con la descripción escrita (el enlace ya no vive ahí). Sin SQL ni migración: `exercises.video_url` ya existía y la consulta ya lo traía.
+- **Nuevos/tocados:** `components/BotonVideoEjercicio.jsx` (nuevo), `lib/enlaces.js` (nuevo, `esEnlaceWeb`: solo http/https, segunda barrera tras el `CHECK` SQL), `atleta/EntrenarDia.jsx`. Docs: `REQUERIMIENTOS.md`, `ARQUITECTURA.md`.
+- **Verificado:** `npm run build` OK; `esEnlaceWeb` probada con `node` (https, http, espacios, `javascript:`, vacío, null). **Sin verificar:** la pantalla en un celular real ni con tu rutina real.
+- **Riesgos/deuda:** el video necesita internet (la app offline abre el botón pero el navegador no cargará el video sin señal); el modo entrenador (`/admin/atletas/:id/entrenar`) usa el mismo `EntrenarDia`, así que también lo muestra.
+
+---
+
 ## 2026-12-02 · Reemplazar un alimento por cualquiera del catálogo, con sugeridos primero
 - **db (migración 45):** `buscar_alimentos_reemplazo(uuid, text)` ya no se limita a la categoría: busca en todo el catálogo activo (solo bases, máx. 30 filas) y agrega `sugerido` (misma categoría y mismo macro dominante que el original; orden: sugeridos, misma categoría, resto). El trigger `calcular_reemplazo` deja de exigir la misma categoría (sigue validando que el alimento exista y esté activo, y calcula el snapshot). Sin cambios de tablas ni datos. Contiene `drop function if exists` de la RPC de la 41 (repetible). **Aplicar antes del código** (requiere la 41).
 - **feat (atleta, Nutrición › «Cambiar» › «Reemplazar por otro alimento»):** lista con **Sugeridos** (marca «Sugerido»: parecidos al original y que encajan con desayuno, almuerzo o cena) y **Otros alimentos**; el atleta puede buscar y elegir cualquiera. La cantidad sale calculada y ahora es **editable** (1–10 000 g, 1 decimal) con el aporte y el cambio de kcal en vivo.

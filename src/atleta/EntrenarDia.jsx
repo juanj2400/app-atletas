@@ -33,6 +33,7 @@ import { useConexion } from '../lib/useConexion'
 import { useCola } from '../lib/useCola'
 import AvisoDescarga from '../components/AvisoDescarga'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
+import BotonVideoEjercicio from '../components/BotonVideoEjercicio'
 import { agruparPorBloque, textoBloques } from '../lib/bloques'
 import {
   conteoOpcion, etiquetaOpcion, filasDeOpcion, opcionConSeries, opcionDe, opcionesDelDia, opcionVigente,
@@ -213,8 +214,9 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           </p>
         )}
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-xl font-bold leading-tight">{ej.nombre}</h3>
-          <span className={`whitespace-nowrap text-base font-bold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
+          <h3 className="min-w-0 flex-1 pt-2 text-xl font-bold leading-tight">{ej.nombre}</h3>
+          <BotonVideoEjercicio url={ej.video_url} nombre={ej.nombre} />
+          <span className={`whitespace-nowrap pt-2.5 text-base font-bold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
             {seriesHoy.length} de {seriesObjetivo}{completado ? ' ✓' : cerrado ? ' · finalizado' : ''}
           </span>
         </div>
@@ -233,15 +235,10 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
             Última vez ({formatearFechaCorta(ultimaVez.fecha)}): {ultimaVez.series.map(textoSerie).join(' · ')}
           </p>
         )}
-        {(ej.descripcion || ej.video_url) && (
+        {ej.descripcion && (
           <details className="mt-2 text-sm">
             <summary className="cursor-pointer text-enlace">Cómo se hace</summary>
-            {ej.descripcion && <p className="mt-1 text-suave">{ej.descripcion}</p>}
-            {ej.video_url && (
-              <a href={ej.video_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-enlace">
-                Ver video
-              </a>
-            )}
+            <p className="mt-1 text-suave">{ej.descripcion}</p>
           </details>
         )}
       </div>

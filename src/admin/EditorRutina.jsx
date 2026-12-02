@@ -216,7 +216,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     // 1) Datos básicos del ejercicio. Va primero porque set_progresion revisa las reps ya guardadas.
     const base = await supabase.from('routine_exercises')
       .update({
-        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe, pausa_estiramiento: f.pausa,
+        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe, pausa_estiramiento: esHalter ? false : f.pausa,
         bloque: hibrido ? f.bloque : 'musculacion',
         porcentaje_rm: trabajo.porcentaje, rm_referencia_kg: trabajo.rm,
         descanso_seg: descanso, notas: f.notas.trim() || null,
@@ -546,8 +546,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
       </div>
       )}
 
-      {/* Pausa en máximo estiramiento: es una variante distinta; en Récords no se mezcla con la normal. */}
-      {!esIso && (
+      {/* Pausa en máximo estiramiento: es una variante distinta; en Récords no se mezcla con la normal.
+          No aplica a isométricos ni a halterofilia (levantamientos olímpicos): allí se guarda siempre sin pausa. */}
+      {!esIso && !esHalter && (
       <div className="mt-3">
         <p className={mini}>¿Con pausa en el máximo estiramiento?</p>
         <div className="mt-1 grid grid-cols-2 gap-2">

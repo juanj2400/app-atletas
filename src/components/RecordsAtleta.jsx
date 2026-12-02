@@ -18,13 +18,17 @@
 //   - v_athlete_prs            1 fila por ejercicio (mejor serie; 1RM estimado solo si aplica_1rm).
 //   - v_best_reps_by_weight    1 fila por ejercicio y PESO (mejores repeticiones).
 //   - routine_logs             solo al elegir un ejercicio: hasta 500 series recientes del ejercicio ELEGIDO.
+//   - Isométricos (migración 46): la marca es el TIEMPO (mayor peso y, con él, mayor tiempo). Se calcula aquí
+//     desde routine_logs.tiempo_seg porque las vistas los resumen como «× 1 repetición».
 // =====================================================================
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calcularUltimaVez, textoSerie } from '../lib/rutinas'
 import {
   calcularProgreso1RM, calcularEvolucionPesoReps, esRecordReciente, fechaCortaDeTimestamp, filtrarEjercicios, textoKg,
+  mejorMarcaTiempo, mejoresTiemposPorPeso, calcularEvolucionTiempo, textoMarcaTiempo,
 } from '../lib/records'
+import { textoTiempo } from '../lib/isometricos'
 import { formatearFechaCorta } from '../lib/fechas'
 import { claveVariante, nombreConVariante } from '../lib/variantes'
 import { BOTON_SEC, CAMPO, TARJETA } from '../lib/estilos'
@@ -66,10 +70,10 @@ function RankingRecords({ records }) {
 // ---------------------------------------------------------------------
 // Detalle de un ejercicio (se carga SOLO cuando se despliega)
 // ---------------------------------------------------------------------
-function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM }) {
+function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM, esIso }) {
   const [marcas, setMarcas] = useState([])
   const [progreso, setProgreso] = useState([])
-  const [evolucion, setEvolucion] = useState([]) // peso máximo y reps por entrenamiento
+  const [evolucion, setEvolucion] = useState([]) // peso máximo y reps (o tiempo, en isométricos) por entrenamiento
   const [ultimaVez, setUltimaVez] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -82,7 +86,7 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM }) {
         .eq('user_id', userId).eq('exercise_id', exerciseId).eq('con_pausa', conPausa) // solo esta variante
         .order('peso_kg', { ascending: false }),
       supabase.from('routine_logs')
-        .select('exercise_id, numero_serie, repeticiones, peso_kg, rpe, realizado_en')
+        .select('exercise_id, numero_serie, repeticiones, tiempo_seg, peso_kg, rpe, realizado_en')
         .eq('user_id', userId).eq('exercise_id', exerciseId).eq('con_pausa', conPausa) // solo esta variante
         .order('realizado_en', { ascending: false })
         .limit(500), // tope de seguridad: Supabase entrega máximo 1.000 filas
@@ -90,22 +94,22 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM }) {
       if (cancelado) return
       if (m.error || l.error) setError('No se pudieron cargar los datos del ejercicio.')
       else {
-        setMarcas(m.data)
+        setMarcas(esIso ? mejoresTiemposPorPeso(l.data) : m.data)
         setProgreso(aplica1RM ? calcularProgreso1RM(l.data) : []) // los aislados no tienen 1RM
-        setEvolucion(calcularEvolucionPesoReps(l.data))
+        setEvolucion(esIso ? calcularEvolucionTiempo(l.data) : calcularEvolucionPesoReps(l.data))
         setUltimaVez(calcularUltimaVez(l.data)[exerciseId] ?? null)
       }
       setCargando(false)
     })
     return () => { cancelado = true }
-  }, [userId, exerciseId, conPausa, aplica1RM])
+  }, [userId, exerciseId, conPausa, aplica1RM, esIso])
 
   if (cargando) return <p className="mt-3 text-sm text-suave">Cargando...</p>
   if (error) return <p role="alert" className="mt-3 text-sm text-alerta">{error}</p>
 
   return (
     <div className="mt-3 flex flex-col gap-4 rounded-xl border border-borde bg-hundido p-3">
-      <GraficosRecordLazy progreso={progreso} marcas={marcas} con1RM={aplica1RM} evolucion={evolucion} />
+      <GraficosRecordLazy progreso={progreso} marcas={marcas} con1RM={aplica1RM} evolucion={evolucion} esIso={esIso} />
 
       {ultimaVez && (
         <p className="text-sm">
@@ -116,16 +120,18 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM }) {
 
       {marcas.length > 0 && (
         <div>
-          <p className="mb-2 text-sm font-semibold">Mejores repeticiones con cada peso</p>
+          <p className="mb-2 text-sm font-semibold">{esIso ? 'Mejor tiempo con cada peso' : 'Mejores repeticiones con cada peso'}</p>
           <ul className="flex flex-col gap-2">
             {marcas.map((m, i) => (
               <li key={m.peso_kg} className="flex items-start justify-between gap-3 rounded-lg border border-borde bg-superficie px-3 py-2">
                 <div>
                   <p className="font-semibold">
-                    {textoKg(m.peso_kg)} kg → {m.reps_max} {m.reps_max === 1 ? 'repetición' : 'repeticiones'}
+                    {esIso
+                      ? `${m.peso_kg > 0 ? `${textoKg(m.peso_kg)} kg` : 'Peso corporal'} → ${textoTiempo(m.tiempo_seg)}`
+                      : `${textoKg(m.peso_kg)} kg → ${m.reps_max} ${m.reps_max === 1 ? 'repetición' : 'repeticiones'}`}
                   </p>
                   <p className="text-xs text-suave">
-                    {m.rpe !== null && `RPE ${m.rpe} · `}
+                    {!esIso && m.rpe !== null && `RPE ${m.rpe} · `}
                     {fechaCortaDeTimestamp(m.fecha_mejor)} · {m.series_totales} {m.series_totales === 1 ? 'serie' : 'series'} con este peso
                   </p>
                 </div>
@@ -143,6 +149,7 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM }) {
 // Buscador de ejercicio: cuadro de búsqueda + lista de coincidencias (cada fila muestra su marca)
 // ---------------------------------------------------------------------
 function textoMarca(r) {
+  if (r.esIso && r.marcaTiempo) return textoMarcaTiempo(r.marcaTiempo.tiempo, r.marcaTiempo.peso)
   return r.aplica_1rm ? `1RM ${textoKg(r.e1rm_kg)} kg` : `${textoKg(r.peso_kg)} kg × ${r.repeticiones}`
 }
 
@@ -197,27 +204,48 @@ export default function RecordsAtleta({ userId }) {
 
   useEffect(() => {
     let cancelado = false
-    supabase
-      .from('v_athlete_prs')
-      .select('exercise_id, ejercicio, grupo_muscular, peso_kg, repeticiones, rpe, e1rm_kg, fecha_pr, aplica_1rm, con_pausa')
-      .eq('user_id', userId)
-      .order('ejercicio')
-      .then(({ data, error }) => {
-        if (cancelado) return
-        if (error) setError('No se pudieron cargar los récords.')
-        else {
-          // Cada variante (normal / con pausa) es un récord aparte: se identifica por ejercicio + variante
-          // y el nombre mostrado ya lleva la variante, así el buscador y el ranking no las confunden.
-          const lista = data.map((x) => ({
-            ...x,
-            clave: claveVariante(x.exercise_id, x.con_pausa),
-            ejercicio: nombreConVariante(x.ejercicio, x.con_pausa),
-          }))
-          setRecords(lista)
-          setElegido(lista.length === 1 ? lista[0].clave : null) // con un solo récord no hay qué buscar
+    async function cargar() {
+      try {
+        const prs = await supabase
+          .from('v_athlete_prs')
+          .select('exercise_id, ejercicio, grupo_muscular, peso_kg, repeticiones, rpe, e1rm_kg, fecha_pr, aplica_1rm, con_pausa')
+          .eq('user_id', userId)
+          .order('ejercicio')
+        if (prs.error) throw prs.error
+        // Isométricos: su marca es el tiempo, no «× 1 repetición». Solo se consultan si hay alguno.
+        const marcas = new Map()
+        const ids = [...new Set(prs.data.map((x) => x.exercise_id))]
+        if (ids.length > 0) {
+          const ex = await supabase.from('exercises').select('id').in('id', ids).eq('es_isometrico', true)
+          if (ex.error) throw ex.error
+          const isoIds = ex.data.map((e) => e.id)
+          if (isoIds.length > 0) {
+            const lg = await supabase.from('routine_logs')
+              .select('exercise_id, peso_kg, tiempo_seg, realizado_en')
+              .eq('user_id', userId).in('exercise_id', isoIds).not('tiempo_seg', 'is', null)
+              .order('realizado_en', { ascending: false }).limit(1000)
+            if (lg.error) throw lg.error
+            for (const id of isoIds) marcas.set(id, mejorMarcaTiempo(lg.data.filter((l) => l.exercise_id === id)))
+          }
         }
-        setCargando(false)
-      })
+        if (cancelado) return
+        // Cada variante (normal / con pausa) es un récord aparte: se identifica por ejercicio + variante
+        // y el nombre mostrado ya lleva la variante, así el buscador y el ranking no las confunden.
+        const lista = prs.data.map((x) => ({
+          ...x,
+          clave: claveVariante(x.exercise_id, x.con_pausa),
+          ejercicio: nombreConVariante(x.ejercicio, x.con_pausa),
+          esIso: marcas.has(x.exercise_id),
+          marcaTiempo: marcas.get(x.exercise_id) ?? null,
+        }))
+        setRecords(lista)
+        setElegido(lista.length === 1 ? lista[0].clave : null) // con un solo récord no hay qué buscar
+      } catch {
+        if (!cancelado) setError('No se pudieron cargar los récords.')
+      }
+      if (!cancelado) setCargando(false)
+    }
+    cargar()
     return () => { cancelado = true }
   }, [userId])
 
@@ -251,7 +279,17 @@ export default function RecordsAtleta({ userId }) {
             )}
           </div>
 
-          {r.aplica_1rm ? (
+          {r.esIso && r.marcaTiempo ? (
+            // Isométrico: la marca es el tiempo (con el mayor peso usado)
+            <>
+              <p className="mt-2 text-2xl font-bold">
+                {textoMarcaTiempo(r.marcaTiempo.tiempo, r.marcaTiempo.peso)} <span className="text-sm font-normal text-suave">mejor marca</span>
+              </p>
+              <p className="text-sm text-suave">
+                Isométrico, sin 1RM estimado · {fechaCortaDeTimestamp(r.marcaTiempo.fecha)}
+              </p>
+            </>
+          ) : r.aplica_1rm ? (
             <>
               <p className="mt-2 text-2xl font-bold">
                 {textoKg(r.e1rm_kg)} kg <span className="text-sm font-normal text-suave">1RM estimado</span>
@@ -278,7 +316,7 @@ export default function RecordsAtleta({ userId }) {
             </button>
           )}
           {/* key: al cambiar de ejercicio el detalle se vuelve a crear y pide sus propios datos */}
-          <DetalleEjercicio key={r.clave} userId={userId} exerciseId={r.exercise_id} conPausa={r.con_pausa} aplica1RM={r.aplica_1rm} />
+          <DetalleEjercicio key={r.clave} userId={userId} exerciseId={r.exercise_id} conPausa={r.con_pausa} aplica1RM={r.aplica_1rm} esIso={r.esIso} />
         </section>
       )}
     </div>

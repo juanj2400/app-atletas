@@ -16,7 +16,9 @@ import { COLOR } from '../lib/coloresGrafico'
 import { formatearFecha, formatearFechaCorta } from '../lib/fechas'
 import {
   fechaCortaDeTimestamp, textoKg, resumirMejoraEjercicio, textoMejoraPeso, textoMejoraReps,
+  resumirMejoraTiempo, textoMejoraTiempo,
 } from '../lib/records'
+import { textoTiempo } from '../lib/isometricos'
 import LineaTemporal from './LineaTemporal'
 import CajaGrafico from './CajaGrafico'
 import { TICK, REJILLA, CAJA, CURSOR } from '../lib/estiloGrafico'
@@ -41,21 +43,23 @@ function TooltipBarras({ active, payload }) {
   const b = payload[0].payload
   return (
     <div style={CAJA}>
-      <p style={{ fontWeight: 600 }}>{textoKg(b.peso)} kg → {b.reps} {b.reps === 1 ? 'repetición' : 'repeticiones'}</p>
+      <p style={{ fontWeight: 600 }}>
+        {b.tiempo != null ? `${textoKg(b.peso)} kg → ${textoTiempo(b.tiempo)}` : `${textoKg(b.peso)} kg → ${b.reps} ${b.reps === 1 ? 'repetición' : 'repeticiones'}`}
+      </p>
       <p style={{ color: COLOR.texto }}>
-        {b.rpe !== null && `RPE ${b.rpe} · `}{fechaCortaDeTimestamp(b.fecha)}
+        {b.rpe != null && `RPE ${b.rpe} · `}{fechaCortaDeTimestamp(b.fecha)}
       </p>
     </div>
   )
 }
 
-export default function GraficosRecord({ progreso, marcas, con1RM = true, evolucion = [] }) {
+export default function GraficosRecord({ progreso, marcas, con1RM = true, evolucion = [], esIso = false }) {
   // Las marcas llegan del peso mayor al menor; en el gráfico se leen de menor a mayor.
   const barras = [...marcas]
     .sort((a, b) => Number(a.peso_kg) - Number(b.peso_kg))
-    .map((m) => ({ peso: Number(m.peso_kg), reps: m.reps_max, rpe: m.rpe, fecha: m.fecha_mejor }))
+    .map((m) => ({ peso: Number(m.peso_kg), reps: m.reps_max, tiempo: esIso ? m.tiempo_seg : null, rpe: m.rpe, fecha: m.fecha_mejor }))
   const record = progreso.length ? Math.max(...progreso.map((p) => p.e1rm)) : null
-  const mejora = resumirMejoraEjercicio(evolucion)
+  const mejora = esIso ? resumirMejoraTiempo(evolucion) : resumirMejoraEjercicio(evolucion)
   const conPeso = evolucion.some((p) => p.peso > 0)
 
   return (
@@ -107,21 +111,26 @@ export default function GraficosRecord({ progreso, marcas, con1RM = true, evoluc
         <p className="mb-1 text-sm font-semibold">¿He mejorado con el tiempo?</p>
         {!mejora ? (
           <p className="text-sm text-suave">
-            Registra este ejercicio en al menos 2 entrenamientos distintos para ver si subes el peso o las repeticiones.
+            Registra este ejercicio en al menos 2 entrenamientos distintos para ver si subes el peso o {esIso ? 'el tiempo' : 'las repeticiones'}.
           </p>
         ) : (
           <>
             <ul className="mb-2 flex flex-col gap-1 text-sm">
-              {[textoMejoraPeso(mejora), textoMejoraReps(mejora)].filter(Boolean).map((t) => <li key={t}>{t}</li>)}
+              {[textoMejoraPeso(mejora), esIso ? textoMejoraTiempo(mejora) : textoMejoraReps(mejora)].filter(Boolean).map((t) => <li key={t}>{t}</li>)}
             </ul>
             {conPeso && (
               <>
                 <p className="text-xs text-suave">Peso máximo de cada entrenamiento</p>
-                <LineaTemporal datos={evolucion} clave="peso" nombre="Peso máximo" unidad=" kg" margenY={2.5} extra={(p) => `${p.reps} ${p.reps === 1 ? 'repetición' : 'repeticiones'} con ese peso`} />
+                <LineaTemporal datos={evolucion} clave="peso" nombre="Peso máximo" unidad=" kg" margenY={2.5} extra={(p) => (esIso ? `${textoTiempo(p.tiempo)} con ese peso` : `${p.reps} ${p.reps === 1 ? 'repetición' : 'repeticiones'} con ese peso`)} />
               </>
             )}
-            <p className="mt-2 text-xs text-suave">{conPeso ? 'Repeticiones con ese peso máximo' : 'Repeticiones de la mejor serie'}</p>
-            <LineaTemporal datos={evolucion} clave="reps" nombre="Repeticiones" entero margenY={1} color={COLOR.kcal} extra={conPeso ? (p) => `con ${textoKg(p.peso)} kg` : null} />
+            <p className="mt-2 text-xs text-suave">
+              {esIso ? (conPeso ? 'Tiempo con ese peso máximo' : 'Tiempo de la mejor serie') : (conPeso ? 'Repeticiones con ese peso máximo' : 'Repeticiones de la mejor serie')}
+            </p>
+            <LineaTemporal
+              datos={evolucion} clave={esIso ? 'tiempo' : 'reps'} nombre={esIso ? 'Tiempo' : 'Repeticiones'} unidad={esIso ? ' s' : ''}
+              entero margenY={esIso ? 5 : 1} color={COLOR.kcal} extra={conPeso ? (p) => `con ${textoKg(p.peso)} kg` : null}
+            />
             {conPeso && (
               <p className="text-xs text-suave">Si subes el peso, es normal que las repeticiones bajen un poco: lo importante es que una de las dos mejore.</p>
             )}
@@ -130,18 +139,18 @@ export default function GraficosRecord({ progreso, marcas, con1RM = true, evoluc
       </div>
 
       <div>
-        <p className="mb-1 text-sm font-semibold">Repeticiones máximas con cada peso</p>
+        <p className="mb-1 text-sm font-semibold">{esIso ? 'Mejor tiempo con cada peso' : 'Repeticiones máximas con cada peso'}</p>
         {barras.length === 0 ? (
           <p className="text-sm text-suave">Aún no hay series con peso en este ejercicio.</p>
         ) : (
-          <CajaGrafico etiqueta="Gráfico de repeticiones máximas por peso" altura={200}>
+          <CajaGrafico etiqueta={esIso ? 'Gráfico del mejor tiempo por peso' : 'Gráfico de repeticiones máximas por peso'} altura={200}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barras} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid {...REJILLA} />
                 <XAxis dataKey="peso" tickFormatter={(v) => `${textoKg(v)} kg`} tick={TICK} stroke={COLOR.rejilla} />
                 <YAxis width={32} allowDecimals={false} tick={TICK} stroke={COLOR.rejilla} />
                 <Tooltip content={<TooltipBarras />} cursor={{ fill: COLOR.rejilla, opacity: 0.4 }} />
-                <Bar dataKey="reps" fill={COLOR.kcal} radius={[4, 4, 0, 0]} />
+                <Bar dataKey={esIso ? 'tiempo' : 'reps'} fill={COLOR.kcal} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CajaGrafico>

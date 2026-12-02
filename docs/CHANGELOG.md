@@ -4,6 +4,19 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Creación guiada de rutinas y opciones A/B por día
+- **Renumeración:** mis migraciones eran la 41 y la 42, pero `main` ya tenía 41 (nutrición) y 42 (novedades): quedaron como la **43** (opciones A/B) y la **44** (`crear_rutina_guiada`). Aplicar en orden: 43 y luego 44, ANTES del código.
+- **db (migración 44):** RPC `crear_rutina_guiada(p_user, p_rutina jsonb)` (solo admin): crea rutina en borrador + objetivos de volumen + días + ejercicios + cardio en una sola transacción; las reglas las siguen imponiendo los CHECK y triggers existentes. Sin `drop` ni `delete`.
+- **feat (asistente):** `admin/AsistenteRutina.jsx` (`/admin/atletas/:id/asistente-rutina`, botón «Crear con el asistente» en Rutinas): días, prioridad, músculos prioritarios, halterofilia (sesiones, énfasis, RM), fuerza base (RM de sentadilla/banca/peso muerto), cardio y opciones A/B, con vista previa en vivo y avisos. La lógica es `lib/generadorRutina.js` (pura; constantes de partida editables, criterio propio, sin inventar datos del atleta).
+- **Probado:** migración 43 y 44 en Postgres 16 temporal (incluye todo-o-nada ante errores) y el generador con la biblioteca real creando 6 rutinas por la RPC. **Sin verificar:** `npm run build` aquí; la pantalla no se ha visto funcionando.
+
+## Opciones A y B por día (p. ej. gimnasio y casa)
+- **db (migración 43):** `routines.usa_opciones` + nombres de opción (máx. 30); `opcion` ('A'/'B') en `routine_exercises` y `routine_cardio`; `routine_day_completions.opcion`; triggers que impiden crear B sin opciones activas y desactivarlas con B existente; RPC `copiar_opcion_a_en_b` y `quitar_opcion_b_rutina` (solo admin); `duplicate_routine`, `duplicate_routine_day` y `foto_rutina` redefinidas con `opcion`. **Aplicar antes del código.**
+- **feat (atleta):** en «Entrenar» ve las dos opciones del día y elige (`SelectorOpcion`); hacer A o B completa el mismo día. Si ya registró series en una, la otra queda bloqueada ese día. La cola offline guarda la opción elegida.
+- **feat (entrenador):** `EditorRutina` con interruptor «Opciones A y B», nombres editables, pestañas A/B en cada día, «Copiar la opción A en la B» y cardio por opción. El historial de periodos rotula los cambios de la opción B.
+- **Reglas:** el volumen semanal cuenta solo la opción A; las cargas se separan por opción; sin opciones todo es A y nada cambia.
+- **Sin verificar en este entorno:** `npm run build` (sin `node_modules` ni red). La migración 43 sí se probó en Postgres 16 temporal y las libs puras con `node`.
+
 ## 2026-12-03 · El entrenador registra el entrenamiento por el atleta
 - **feat (admin):** botón «Registrar entrenamiento por el atleta» en la ficha › Entrenamiento y pantalla `admin/RegistrarEntrenamiento` (`/admin/atletas/:id/entrenar[/:diaId]`) para anotar series, cerrar ejercicios y terminar la rutina del día POR el atleta en sesiones presenciales. Aviso fijo de por quién se registra.
 - **refactor:** `Entrenar` y `EntrenarDia` aceptan la prop `atleta` (`usuarioId` en lugar de `perfil.id`; enlaces según el modo; sin el ciclo en modo entrenador). Sin la prop se comportan igual que antes.

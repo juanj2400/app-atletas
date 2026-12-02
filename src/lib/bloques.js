@@ -3,6 +3,7 @@
 // Funciones puras. Cuando la rutina NO es híbrida (routines.modo_hibrido = false)
 // todo funciona como siempre: una sola lista, sin bloques.
 // =====================================================================
+import { OPCIONES, etiquetaOpcion, filasDeOpcion, usaOpciones } from './opcionesRutina'
 
 // Halterofilia va primero: se entrena antes, con el atleta fresco y la técnica limpia.
 export const BLOQUES = [
@@ -36,15 +37,27 @@ export function textoBloques(filas) {
 // cargas del entrenador. Devuelve { halterofilia: [...], musculacion: [...] }; cada lista es
 // [{ diaId, dia, filas }] con los días en orden y solo los días que tienen ejercicios de esa
 // disciplina. Si la rutina NO es híbrida, todo cuenta como musculación.
+// Opciones A/B (migración 43): si la rutina las usa, cada día se separa por opción (el título lleva
+// «· Opción A/B») para que los ejercicios de la casa no se mezclen con los del gimnasio. Sin opciones
+// el resultado es el de siempre (`diaId` = id del día, `dia` = nombre del día).
 export function cargasPorDisciplina(rutina) {
   const hibrido = Boolean(rutina.modo_hibrido)
+  const conOpciones = usaOpciones(rutina)
   const salida = { halterofilia: [], musculacion: [] }
   const dias = [...rutina.routine_days].sort((a, b) => a.orden - b.orden)
   for (const d of dias) {
-    const filas = [...d.routine_exercises].sort((a, b) => a.orden - b.orden)
-    for (const b of BLOQUES) {
-      const delBloque = filas.filter((f) => (hibrido ? bloqueDe(f) : 'musculacion') === b.valor)
-      if (delBloque.length > 0) salida[b.valor].push({ diaId: d.id, dia: d.nombre, filas: delBloque })
+    const todas = [...d.routine_exercises].sort((a, b) => a.orden - b.orden)
+    for (const opcion of conOpciones ? OPCIONES : [null]) {
+      const filas = opcion ? filasDeOpcion(todas, opcion) : todas
+      for (const b of BLOQUES) {
+        const delBloque = filas.filter((f) => (hibrido ? bloqueDe(f) : 'musculacion') === b.valor)
+        if (delBloque.length === 0) continue
+        salida[b.valor].push({
+          diaId: opcion ? `${d.id}:${opcion}` : d.id,
+          dia: opcion ? `${d.nombre} · ${etiquetaOpcion(rutina, opcion)}` : d.nombre,
+          filas: delBloque,
+        })
+      }
     }
   }
   return salida

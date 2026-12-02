@@ -34,6 +34,12 @@ import { useCola } from '../lib/useCola'
 import AvisoDescarga from '../components/AvisoDescarga'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
 import { agruparPorBloque, textoBloques } from '../lib/bloques'
+import {
+  conteoOpcion, etiquetaOpcion, filasDeOpcion, opcionConSeries, opcionDe, opcionesDelDia, opcionVigente,
+  textoConteo, textoOpcionHecha, usaOpciones,
+} from '../lib/opcionesRutina'
+import { guardarOpcionElegida, leerOpcionElegida } from '../lib/opcionElegida'
+import SelectorOpcion from '../components/SelectorOpcion'
 import { estadoEjercicio, resumenDiaRealizado, resumenRutinaDia, seriesObjetivoDe, validarNotaCierre, NOTA_MAX } from '../lib/cierres'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, ETIQUETA_HALTEROFILIA, ETIQUETA_MUSCULACION } from '../lib/estilos'
 import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
@@ -365,6 +371,9 @@ export default function EntrenarDia({ atleta = null }) {
   // Identificador de este entrenamiento. Si ya hay series de hoy, se reutiliza el
   // suyo; si no, se usa este nuevo. (La función dentro de useState se ejecuta solo una vez.)
   const [sesionNueva] = useState(() => crypto.randomUUID())
+  // Opción (A/B) que el atleta eligió en esta pantalla, por día. Si no ha elegido, se lee la que dejó
+  // guardada en este dispositivo hoy (opcionElegida.js); si tampoco hay, manda la primera disponible.
+  const [elegidas, setElegidas] = useState({})
 
   // Al volver el internet o terminar de subir registros pendientes, la pantalla se recarga sola.
   const conectado = useConexion()
@@ -383,13 +392,13 @@ export default function EntrenarDia({ atleta = null }) {
           .from('routine_days')
           .select(`
             id, routine_id, nombre, notas,
-            routines ( modo_hibrido ),
+            routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre ),
             routine_exercises (
-              id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
+              id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe, pausa_estiramiento,
               exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio )
             ),
-            routine_cardio ( id, orden, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
+            routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           `)
           .eq('id', diaId)
           .maybeSingle()
@@ -416,7 +425,7 @@ export default function EntrenarDia({ atleta = null }) {
           supabase.from('exercise_closures').select('id, routine_exercise_id, nota, series_hechas, series_objetivo')
             .eq('user_id', usuarioId).eq('fecha', fechaLocalISO()).in('routine_exercise_id', idsFilas),
           // ¿Ya terminó este día en la semana actual (lunes a domingo, fecha local)?
-          supabase.from('routine_day_completions').select('fecha')
+          supabase.from('routine_day_completions').select('fecha, opcion')
             .eq('user_id', usuarioId).eq('routine_day_id', diaId).eq('semana_inicio', inicioSemanaISO()).maybeSingle(),
           // ¿Hay una semana de descarga en curso hoy (fecha local)?
           cargarDescargaVigente(usuarioId, fechaLocalISO()),
@@ -504,22 +513,43 @@ export default function EntrenarDia({ atleta = null }) {
     )
   }
 
+  // Opciones A/B (migración 43): el día se muestra con los ejercicios y el cardio de UNA sola opción.
+  //   - Un día ya terminado se ve con la opción con la que se terminó (sin dato = A).
+  //   - Si ya hay series de hoy en una opción, esa manda: A y B no se mezclan en un mismo entrenamiento.
+  //   - Sin opciones en la rutina, o con una sola con contenido, no hay nada que elegir (todo es A).
+  const rutinaOpciones = dia.routines
+  const opciones = opcionesDelDia(dia, rutinaOpciones)
+  const opcionConSeriesHoy = opcionConSeries(dia.routine_exercises, logsHoy)
+  const opcionActiva = realizado
+    ? opcionDe({ opcion: realizado.opcion })
+    : opcionVigente({ opciones, elegida: elegidas[diaId] ?? leerOpcionElegida(diaId, fechaLocalISO()), conSeries: opcionConSeriesHoy })
+  const filasDia = filasDeOpcion(dia.routine_exercises, opcionActiva)
+  const cardioDia = filasDeOpcion(dia.routine_cardio, opcionActiva)
+  const hayOpciones = usaOpciones(rutinaOpciones) && opciones.length > 1
+
+  function elegirOpcion(opcion) {
+    setElegidas((e) => ({ ...e, [diaId]: opcion }))
+    guardarOpcionElegida(diaId, fechaLocalISO(), opcion)
+  }
+
   // Día ya realizado esta semana: aviso + resumen corto de solo lectura (no se puede registrar,
   // borrar ni reabrir nada; el trigger bloquear_dia_realizado también lo impide en la base).
   if (realizado) {
-    const resumenHecho = resumenDiaRealizado(dia.routine_exercises, datosSemana.logs, datosSemana.cierres, Boolean(dia.routines?.modo_hibrido))
+    const resumenHecho = resumenDiaRealizado(filasDia, datosSemana.logs, datosSemana.cierres, Boolean(dia.routines?.modo_hibrido))
+    const opcionHecha = textoOpcionHecha(rutinaOpciones, realizado.opcion)
     return (
       <div className="flex flex-col gap-4">
         <Link to={base} className="text-sm text-enlace">‹ {textoVolver}</Link>
         <div role="status" className={`${TARJETA} border-exito/50`}>
           <h2 className="text-xl font-bold">{dia.nombre}</h2>
           <p className="mt-1 font-semibold text-exito">Día realizado ✓</p>
+          {opcionHecha && <p className="mt-1 text-sm">{atleta ? 'Se trabajó' : 'Lo trabajaste'} con la {opcionHecha}.</p>}
           <p className="mt-1 text-sm text-suave">
             {atleta ? 'Lo completó' : 'Lo completaste'} el {formatearFecha(realizado.fecha)}. {atleta ? 'Podrá volver a entrenarlo' : 'Podrás volver a entrenarlo'} desde el {formatearFecha(inicioSemanaSiguienteISO())}.
           </p>
         </div>
         <ResumenDiaRealizado resumen={resumenHecho} />
-        <SeccionCardioAtleta cardio={dia.routine_cardio} datos={datosCardio} cargando={cargandoDatosCardio} />
+        <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} />
         <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
           Volver a {atleta ? 'la rutina' : 'mi rutina'}
         </Link>
@@ -530,7 +560,7 @@ export default function EntrenarDia({ atleta = null }) {
   const sesionId = logsHoy.find((l) => l.sesion_id)?.sesion_id ?? sesionNueva
 
   // Estado de cada ejercicio (completo / finalizado con nota / pendiente) y de la rutina del día
-  const estados = dia.routine_exercises.map((fila) => {
+  const estados = filasDia.map((fila) => {
     const hechas = logsHoy.filter((l) => l.routine_exercise_id === fila.id).length
     const objetivo = seriesObjetivoDe(fila, ultimaVez[fila.exercise_id], descarga)
     return estadoEjercicio(hechas, objetivo, cierresHoy.find((c) => c.routine_exercise_id === fila.id))
@@ -538,7 +568,7 @@ export default function EntrenarDia({ atleta = null }) {
   const resumen = resumenRutinaDia(estados)
   // Rutina híbrida: los ejercicios se muestran en dos bloques (halterofilia y musculación)
   const hibrido = Boolean(dia.routines?.modo_hibrido)
-  const grupos = agruparPorBloque(dia.routine_exercises, hibrido)
+  const grupos = agruparPorBloque(filasDia, hibrido)
 
   // Cierra el día: queda registrado como realizado en esta semana y se bloquea repetirlo.
   async function terminarRutina() {
@@ -558,6 +588,8 @@ export default function EntrenarDia({ atleta = null }) {
         semana_inicio: inicioSemanaISO(),
         ejercicios_completos: resumen.completos,
         ejercicios_finalizados: resumen.cerrados,
+        // Solo si la rutina usa opciones: se guarda con cuál terminó el día (en las demás queda null, como siempre).
+        ...(usaOpciones(rutinaOpciones) ? { opcion: opcionActiva } : {}),
       },
     })
     // 'subido' incluye "ya estaba registrado" (23505): se trata como éxito
@@ -576,6 +608,25 @@ export default function EntrenarDia({ atleta = null }) {
         {dia.notas && <p className="text-sm text-suave">{dia.notas}</p>}
       </div>
 
+      {/* Opciones A/B: solo aparece si el día tiene contenido en las dos. La opción con series de hoy bloquea la otra. */}
+      {hayOpciones && (
+        <section className="flex flex-col gap-2" aria-label="Opción de entrenamiento">
+          <SelectorOpcion
+            rutina={rutinaOpciones}
+            opciones={opciones}
+            valor={opcionActiva}
+            onCambio={elegirOpcion}
+            detalles={Object.fromEntries(opciones.map((o) => [o, textoConteo(conteoOpcion(dia, o))]))}
+            bloqueada={opcionConSeriesHoy}
+          />
+          <p className="text-sm text-suave">
+            {opcionConSeriesHoy
+              ? `Ya anotaste series hoy en la ${etiquetaOpcion(rutinaOpciones, opcionConSeriesHoy)}. Para cambiar de opción, borra primero esas series.`
+              : 'Elige dónde entrenas hoy. Las dos opciones cuentan igual para tu semana.'}
+          </p>
+        </section>
+      )}
+
       {resumen.terminada && (
         <div role="status" className="rounded-2xl border border-exito/40 bg-exito/10 p-4 text-exito">
           <p className="text-lg font-bold">¡Rutina del día completada! ✓</p>
@@ -591,7 +642,7 @@ export default function EntrenarDia({ atleta = null }) {
 
       {hibrido && (
         <p className={`${TARJETA} text-sm`}>
-          <span className="font-semibold">Sesión híbrida:</span> {textoBloques(dia.routine_exercises)}. Primero halterofilia y después musculación.
+          <span className="font-semibold">Sesión híbrida:</span> {textoBloques(filasDia)}. Primero halterofilia y después musculación.
         </p>
       )}
 
@@ -625,7 +676,7 @@ export default function EntrenarDia({ atleta = null }) {
       ))}
 
       {/* El cardio va aparte de los ejercicios de fuerza: solo se ve lo asignado y sus calorías estimadas. */}
-      <SeccionCardioAtleta cardio={dia.routine_cardio} datos={datosCardio} cargando={cargandoDatosCardio} />
+      <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} />
 
       {resumen.terminada ? (
         // Al cerrar la rutina completada, el día queda marcado como realizado esta semana

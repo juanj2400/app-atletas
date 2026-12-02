@@ -17,6 +17,7 @@ import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
 import ObjetivosVolumen from './ObjetivosVolumen'
 import BloqueCardio from './BloqueCardio'
+import SelectorOpcion from '../components/SelectorOpcion'
 import { useDatosCardio } from '../lib/cargarDatosCardio'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
@@ -24,6 +25,7 @@ import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
 import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
+import { MAX_LARGO_NOMBRE_OPCION, OPCIONES, conteoOpcion, etiquetaOpcion, filasDeOpcion, textoConteo, usaOpciones } from '../lib/opcionesRutina'
 import { etiquetaRpe, opcionesRpeCon, valorSelectRpe } from '../lib/rpe'
 import {
   SISTEMAS_PROGRESION, SALTOS_PESO, OPCIONES_SERIES, OPCIONES_REPS, RANGO_ESCALERA_INICIAL,
@@ -603,16 +605,26 @@ const numeroDeNombre = (nombre) => {
 // ---------------------------------------------------------------------
 // `mover` (opcional): botones ↑/↓ del día { puedeSubir, puedeBajar, ocupado, subir, bajar }.
 // `alDuplicar`: pide al editor crear una copia de este día al final de la rutina (devuelve una promesa).
-function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover = null, alDuplicar, datosCardio, cargandoDatosCardio }) {
+function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina, mover = null, alDuplicar, datosCardio, cargandoDatosCardio }) {
   const [nombre, setNombre] = useState(dia.nombre)
   const [notas, setNotas] = useState(dia.notas ?? '')
   // Bloque en el que se está eligiendo un ejercicio nuevo ('musculacion' o 'halterofilia'); null = cerrado
   const [eligiendo, setEligiendo] = useState(null)
 
+  // Opciones A/B (migración 43): con opciones activas, el día se edita de una opción a la vez (pestañas A/B).
+  // Sin opciones todo es la opción A y el día se ve como siempre. `opcion` es la que se muestra y se edita.
+  const conOpciones = usaOpciones(rutina)
+  const [opcionActiva, setOpcionActiva] = useState('A')
+  const opcion = conOpciones ? opcionActiva : 'A'
+  const ejerciciosOpcion = filasDeOpcion(dia.routine_exercises, opcion)
+  const cardioOpcion = filasDeOpcion(dia.routine_cardio, opcion)
+  const [copiando, setCopiando] = useState(false)
+
+  // El orden crece sobre TODAS las filas del día (A y B): nunca se repite al agregar en una u otra opción.
   const siguienteOrden = dia.routine_exercises.reduce((max, e) => Math.max(max, e.orden), 0) + 1
 
-  // Título sugerido según los ejercicios del día (halterofilia / fuerza / hipertrofia).
-  const textoSugerido = sugerirTituloDia(dia.routine_exercises, { hibrido })
+  // Título sugerido según los ejercicios de la opción A del día (halterofilia / fuerza / hipertrofia).
+  const textoSugerido = sugerirTituloDia(filasDeOpcion(dia.routine_exercises, 'A'), { hibrido })
   const respaldo = sugerirTituloDia([], { objetivo }) // sin ejercicios: el objetivo de la rutina (solo como botón)
   const conNumero = (texto, actual = nombre) => nombreConNumero(numeroDeNombre(actual) ?? numero, texto)
 
@@ -685,7 +697,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
     const ok = await aplicar(
       supabase.from('routine_exercises')
         .insert({
-          day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque,
+          day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque, opcion,
           // Salto de carga sugerido según el implemento (polea/máquina 5 kg, el resto 2,5 kg); se puede cambiar a mano.
           incremento_kg: saltoDeImplemento(ejercicio.implemento),
         })
@@ -695,13 +707,36 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
     if (ok) setEligiendo(null)
   }
 
-  const cantidad = dia.routine_exercises.length
+  function cambiarOpcion(nueva) {
+    setOpcionActiva(nueva)
+    setEligiendo(null) // el selector de ejercicio abierto era de la otra opción
+  }
+
+  // Copia la opción A del día en la B (RPC de la migración 43; solo si la B está vacía). Después el entrenador
+  // reemplaza uno a uno los ejercicios que no se puedan hacer en la otra ubicación.
+  async function copiarAEnB() {
+    if (copiando) return
+    setCopiando(true)
+    await aplicar(
+      supabase.rpc('copiar_opcion_a_en_b', { p_day_id: dia.id }),
+      'Opción A copiada en la B. Usa «Reemplazar» en cada ejercicio que no se pueda hacer allí.',
+    )
+    setCopiando(false)
+  }
+  const conteoA = conteoOpcion(dia, 'A')
+  const conteoB = conteoOpcion(dia, 'B')
+  const puedeCopiarAEnB = conOpciones && opcion === 'B' && conteoB.ejercicios + conteoB.cardio === 0 && conteoA.ejercicios + conteoA.cardio > 0
+
+  const cantidad = dia.routine_exercises.length // total del día (A + B): un día vacío nace abierto
+  const cantidadOpcion = ejerciciosOpcion.length
   const cantidadCardio = (dia.routine_cardio ?? []).length
-  const resumenDia = [
-    `${cantidad} ${cantidad === 1 ? 'ejercicio' : 'ejercicios'}`,
-    hibrido && cantidad > 0 && textoBloques(dia.routine_exercises),
-    cantidadCardio > 0 && `${cantidadCardio} ${cantidadCardio === 1 ? 'bloque de cardio' : 'bloques de cardio'}`,
-  ].filter(Boolean).join(' · ')
+  const resumenDia = conOpciones
+    ? OPCIONES.map((o) => `${etiquetaOpcion(rutina, o)}: ${textoConteo(conteoOpcion(dia, o))}`).join(' | ')
+    : [
+      `${cantidad} ${cantidad === 1 ? 'ejercicio' : 'ejercicios'}`,
+      hibrido && cantidad > 0 && textoBloques(dia.routine_exercises),
+      cantidadCardio > 0 && `${cantidadCardio} ${cantidadCardio === 1 ? 'bloque de cardio' : 'bloques de cardio'}`,
+    ].filter(Boolean).join(' · ')
 
   return (
     <div className={TARJETA}>
@@ -740,13 +775,33 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
         </div>
         {sinGuardar && <p className="text-xs text-suave">Guarda el día para poder duplicarlo.</p>}
 
-        {hibrido && cantidad > 0 && (
-          <p className="text-sm text-suave">En la sesión: {textoBloques(dia.routine_exercises)}.</p>
+        {/* Opciones A/B: pestañas para editar una opción a la vez. El atleta verá las dos y elegirá cuál trabaja. */}
+        {conOpciones && (
+          <div className="flex flex-col gap-2">
+            <SelectorOpcion
+              rutina={rutina}
+              opciones={OPCIONES}
+              valor={opcion}
+              onCambio={cambiarOpcion}
+              detalles={Object.fromEntries(OPCIONES.map((o) => [o, textoConteo(conteoOpcion(dia, o))]))}
+              etiquetaGrupo="Opción que estás editando"
+            />
+            {puedeCopiarAEnB && (
+              <button type="button" onClick={copiarAEnB} disabled={copiando} className={BOTON_SEC}>
+                {copiando ? 'Copiando...' : 'Copiar la opción A en la B'}
+              </button>
+            )}
+            <p className="text-xs text-suave">Lo que agregues aquí se guarda en la {etiquetaOpcion(rutina, opcion)}.</p>
+          </div>
+        )}
+
+        {hibrido && cantidadOpcion > 0 && (
+          <p className="text-sm text-suave">En la sesión: {textoBloques(ejerciciosOpcion)}.</p>
         )}
 
         {/* Rutina normal: una sola lista. Híbrida: un bloque de halterofilia y otro de musculación. */}
         {(hibrido ? BLOQUES : [{ valor: 'musculacion', titulo: null }]).map((b) => {
-          const filas = hibrido ? dia.routine_exercises.filter((f) => bloqueDe(f) === b.valor) : dia.routine_exercises
+          const filas = hibrido ? ejerciciosOpcion.filter((f) => bloqueDe(f) === b.valor) : ejerciciosOpcion
           return (
             <div key={b.valor} className="flex flex-col gap-3">
               {hibrido && (
@@ -756,7 +811,9 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
               )}
               {filas.length === 0 && (
                 <p className="text-sm text-suave">
-                  {hibrido ? `Sin ejercicios de ${b.titulo.toLowerCase()} en este día.` : 'Este día aún no tiene ejercicios.'}
+                  {hibrido
+                    ? `Sin ejercicios de ${b.titulo.toLowerCase()} en ${conOpciones ? `la ${etiquetaOpcion(rutina, opcion)}` : 'este día'}.`
+                    : conOpciones ? `La ${etiquetaOpcion(rutina, opcion)} aún no tiene ejercicios.` : 'Este día aún no tiene ejercicios.'}
                 </p>
               )}
               {/* La clave incluye exercise_id: al reemplazar un ejercicio, la fila se vuelve a montar con sus datos nuevos. */}
@@ -794,7 +851,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, mover 
         })}
 
         {/* El cardio va aparte de los ejercicios (tabla propia): no cuenta para series, récords ni volumen. */}
-        <BloqueCardio dia={dia} aplicar={aplicar} datos={datosCardio} cargandoDatos={cargandoDatosCardio} />
+        <BloqueCardio key={opcion} dia={{ ...dia, routine_cardio: cardioOpcion }} opcion={opcion} aplicar={aplicar} datos={datosCardio} cargandoDatos={cargandoDatosCardio} />
       </Plegable>
     </div>
   )
@@ -830,6 +887,86 @@ function ModoHibrido({ rutina, aplicar }) {
         <button type="button" aria-pressed={hibrido} onClick={() => cambiar(true)} className={claseToggle(hibrido)}>Activada</button>
         <button type="button" aria-pressed={!hibrido} onClick={() => cambiar(false)} className={claseToggle(!hibrido)}>Desactivada</button>
       </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Opciones A y B: cada día puede tener dos variantes (p. ej. A = gimnasio, B = casa) y el atleta elige
+// cuál trabaja. Desactivarlas con contenido en la B exige quitar antes esa opción (lo impone la base de datos).
+// ---------------------------------------------------------------------
+function OpcionesAB({ rutina, aplicar }) {
+  const activas = usaOpciones(rutina)
+  const [nombreA, setNombreA] = useState(rutina.opcion_a_nombre ?? '')
+  const [nombreB, setNombreB] = useState(rutina.opcion_b_nombre ?? '')
+  const [guardando, setGuardando] = useState(false)
+
+  // Cuánto hay en la opción B de toda la rutina (ejercicios + bloques de cardio)
+  const enB = rutina.routine_days.reduce((n, d) => {
+    const c = conteoOpcion(d, 'B')
+    return n + c.ejercicios + c.cardio
+  }, 0)
+  const hayCambios = (nombreA.trim() || null) !== (rutina.opcion_a_nombre ?? null)
+    || (nombreB.trim() || null) !== (rutina.opcion_b_nombre ?? null)
+
+  async function cambiar(valor) {
+    if (valor === activas || guardando) return
+    setGuardando(true)
+    if (!valor && enB > 0) {
+      const ok = window.confirm(
+        `Se quitará toda la opción B de la rutina (${enB} ${enB === 1 ? 'elemento' : 'elementos'} entre ejercicios y cardio, en todos los días). `
+        + 'Lo que el atleta ya registró con ellos se conserva en su historial. No se puede deshacer. ¿Continuar?',
+      )
+      if (!ok) { setGuardando(false); return }
+      const quitar = await supabase.rpc('quitar_opcion_b_rutina', { p_routine_id: rutina.id })
+      if (quitar.error) {
+        await aplicar(Promise.resolve({ data: null, error: quitar.error }), null)
+        setGuardando(false)
+        return
+      }
+    }
+    await aplicar(
+      supabase.from('routines').update({ usa_opciones: valor }).eq('id', rutina.id).select('id'),
+      valor ? 'Opciones A/B activadas: en cada día puedes armar la opción B.' : 'Opciones A/B desactivadas.',
+    )
+    setGuardando(false)
+  }
+
+  async function guardarNombres(evento) {
+    evento.preventDefault()
+    if (!hayCambios || guardando) return
+    setGuardando(true)
+    await aplicar(
+      supabase.from('routines')
+        .update({ opcion_a_nombre: nombreA.trim() || null, opcion_b_nombre: nombreB.trim() || null })
+        .eq('id', rutina.id).select('id'),
+      'Nombres de las opciones guardados.',
+    )
+    setGuardando(false)
+  }
+
+  return (
+    <div className={`${TARJETA} flex flex-col gap-2`}>
+      <p className="font-semibold">Opciones A y B (por ejemplo gimnasio y casa)</p>
+      <p className="text-sm text-suave">
+        Si las activas, cada día puede tener una opción A y una B. El atleta ve las dos y elige cuál trabaja ese día;
+        cualquiera de las dos completa el día. El volumen semanal cuenta solo la opción A.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" aria-pressed={activas} disabled={guardando} onClick={() => cambiar(true)} className={claseToggle(activas)}>Activadas</button>
+        <button type="button" aria-pressed={!activas} disabled={guardando} onClick={() => cambiar(false)} className={claseToggle(!activas)}>Desactivadas</button>
+      </div>
+      {activas && (
+        <form onSubmit={guardarNombres} className="flex flex-col gap-2">
+          <label htmlFor="opcion-a-nombre" className="text-sm text-suave">Nombre de la opción A (opcional)</label>
+          <input id="opcion-a-nombre" value={nombreA} maxLength={MAX_LARGO_NOMBRE_OPCION} onChange={(e) => setNombreA(e.target.value)} placeholder="Ej: Gimnasio" className={CAMPO} />
+          <label htmlFor="opcion-b-nombre" className="text-sm text-suave">Nombre de la opción B (opcional)</label>
+          <input id="opcion-b-nombre" value={nombreB} maxLength={MAX_LARGO_NOMBRE_OPCION} onChange={(e) => setNombreB(e.target.value)} placeholder="Ej: Casa (bandas y mancuernas)" className={CAMPO} />
+          <button type="submit" disabled={!hayCambios || guardando} className={BOTON_SEC}>
+            {guardando ? 'Guardando...' : hayCambios ? 'Guardar nombres' : 'Nombres guardados'}
+          </button>
+        </form>
+      )}
     </div>
   )
 }
@@ -908,15 +1045,15 @@ export default function EditorRutina() {
       const { data, error } = await supabase
         .from('routines')
         .select(`
-          id, user_id, nombre, objetivo, notas, estado, origen, modo_hibrido,
+          id, user_id, nombre, objetivo, notas, estado, origen, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre,
           routine_days (
             id, orden, nombre, notas,
             routine_exercises (
-              id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
+              id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento )
             ),
-            routine_cardio ( id, orden, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
+            routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           )
         `)
         .eq('id', rutinaId)
@@ -1081,6 +1218,8 @@ export default function EditorRutina() {
 
         <ModoHibrido rutina={rutina} aplicar={aplicar} />
 
+        <OpcionesAB rutina={rutina} aplicar={aplicar} />
+
         <ObjetivosVolumen rutina={rutina} />
 
         <h3 className="text-lg font-bold">Días y ejercicios</h3>
@@ -1094,6 +1233,7 @@ export default function EditorRutina() {
             listaNegra={listaNegra}
             aplicar={aplicar}
             hibrido={Boolean(rutina.modo_hibrido)}
+            rutina={rutina}
             alDuplicar={() => duplicarDia(dia)}
             datosCardio={datosCardio}
             cargandoDatosCardio={cargandoDatosCardio}
@@ -1116,7 +1256,7 @@ export default function EditorRutina() {
         </form>
 
         {/* Se recalcula solo cada vez que cambias algo en la rutina (version) */}
-        <VolumenMuscular rutinaId={rutina.id} version={version} titulo="Volumen semanal de esta rutina" />
+        <VolumenMuscular rutinaId={rutina.id} version={version} titulo={usaOpciones(rutina) ? 'Volumen semanal de esta rutina (opción A)' : 'Volumen semanal de esta rutina'} />
 
         <div className={`${TARJETA} flex flex-col gap-3`}>
           <p className="font-semibold">Copiar a un atleta</p>

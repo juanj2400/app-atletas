@@ -11,6 +11,7 @@ import { formatearKg } from './progresion'
 import { formatearPorcentaje } from './porcentajeRm'
 import { etiquetaModalidad, nombreCardio } from './cardio'
 import { fechaLocalISO, formatearFechaCorta, formatearFechaConAnio } from './fechas'
+import { opcionDe } from './opcionesRutina'
 
 // Todos los ejercicios de una foto en una sola lista, con el nombre de su día.
 export function ejerciciosDeFoto(foto) {
@@ -44,9 +45,15 @@ function descripcion(e) {
     ['Bloque', e.bloque === 'halterofilia' ? 'halterofilia' : 'musculación'],
     // Migración 35. Las fotos anteriores no lo traen: se leen como "sin pausa".
     ['Pausa en máximo estiramiento', e.pausa_estiramiento === true ? 'con pausa' : 'sin pausa'],
+    // migración 43. Las fotos anteriores no lo traen: se leen como opción A.
+    ['Opción', `Opción ${opcionDe(e)}`],
     ['Día', e.dia_nombre],
   ]
 }
+
+// Los ejercicios y el cardio de la opción B se rotulan en la lista de cambios (la A no lleva sufijo,
+// igual que antes de existir las opciones).
+const sufijoOpcion = (fila) => (opcionDe(fila) === 'B' ? ' (opción B)' : '')
 
 // Escalera de fuerza simple: se compara aparte porque no cabe en un texto corto.
 const clave = (x) => JSON.stringify(x ?? null)
@@ -66,6 +73,15 @@ export function compararFotos(anterior, nueva) {
       lineas: [nueva?.modo_hibrido ? 'Se activó' : 'Se desactivó'],
     })
   }
+  // migración 43. Las fotos anteriores no traen `usa_opciones`: se leen como «sin opciones».
+  if (Boolean(anterior?.usa_opciones) !== Boolean(nueva?.usa_opciones)) {
+    cambios.push({
+      tipo: 'rutina',
+      nombre: 'Opciones A/B',
+      dia: null,
+      lineas: [nueva?.usa_opciones ? 'Se activaron' : 'Se desactivaron'],
+    })
+  }
 
   const antes = new Map(ejerciciosDeFoto(anterior).map((e) => [e.id, e]))
   const ahora = ejerciciosDeFoto(nueva)
@@ -74,7 +90,7 @@ export function compararFotos(anterior, nueva) {
   for (const e of ahora) {
     const previo = antes.get(e.id)
     if (!previo) {
-      cambios.push({ tipo: 'agregado', nombre: e.nombre, dia: e.dia_nombre, lineas: [] })
+      cambios.push({ tipo: 'agregado', nombre: `${e.nombre}${sufijoOpcion(e)}`, dia: e.dia_nombre, lineas: [] })
       continue
     }
     const lineas = []
@@ -91,12 +107,12 @@ export function compararFotos(anterior, nueva) {
     if ((previo.notas ?? '') !== (e.notas ?? '')) lineas.push('Notas del ejercicio: cambiaron')
 
     if (lineas.length > 0) {
-      cambios.push({ tipo: reemplazado ? 'reemplazado' : 'modificado', nombre: e.nombre, dia: e.dia_nombre, lineas })
+      cambios.push({ tipo: reemplazado ? 'reemplazado' : 'modificado', nombre: `${e.nombre}${sufijoOpcion(e)}`, dia: e.dia_nombre, lineas })
     }
   }
 
   for (const [id, e] of antes) {
-    if (!idsAhora.has(id)) cambios.push({ tipo: 'quitado', nombre: e.nombre, dia: e.dia_nombre, lineas: [] })
+    if (!idsAhora.has(id)) cambios.push({ tipo: 'quitado', nombre: `${e.nombre}${sufijoOpcion(e)}`, dia: e.dia_nombre, lineas: [] })
   }
 
   // Cardio de cada día (migración 36). Las fotos anteriores no traen la clave «cardio»: se leen como lista vacía.
@@ -105,7 +121,7 @@ export function compararFotos(anterior, nueva) {
   const idsCardioAhora = new Set(cardioAhora.map((c) => c.id))
   for (const c of cardioAhora) {
     const previo = cardioAntes.get(c.id)
-    const nombre = `Cardio: ${nombreCardio(c)}`
+    const nombre = `Cardio: ${nombreCardio(c)}${sufijoOpcion(c)}`
     if (!previo) { cambios.push({ tipo: 'agregado', nombre, dia: c.dia_nombre, lineas: [] }); continue }
     const antesDesc = new Map(descripcionCardio(previo))
     const lineas = descripcionCardio(c).filter(([etiqueta, texto]) => antesDesc.get(etiqueta) !== texto)
@@ -113,7 +129,7 @@ export function compararFotos(anterior, nueva) {
     if (lineas.length > 0) cambios.push({ tipo: 'modificado', nombre, dia: c.dia_nombre, lineas })
   }
   for (const [id, c] of cardioAntes) {
-    if (!idsCardioAhora.has(id)) cambios.push({ tipo: 'quitado', nombre: `Cardio: ${nombreCardio(c)}`, dia: c.dia_nombre, lineas: [] })
+    if (!idsCardioAhora.has(id)) cambios.push({ tipo: 'quitado', nombre: `Cardio: ${nombreCardio(c)}${sufijoOpcion(c)}`, dia: c.dia_nombre, lineas: [] })
   }
   return cambios
 }
@@ -127,6 +143,7 @@ const textoONada = (v, vacio) => (v === null || v === undefined || v === '' ? va
 
 function descripcionCardio(c) {
   return [
+    ['Opción', `Opción ${opcionDe(c)}`], // migración 43 (las fotos anteriores: opción A)
     ['Máquina', etiquetaModalidad(c.modalidad)],
     ['Minutos', String(c.minutos)],
     ['Pulsaciones', c.fc_min == null || c.fc_max == null ? 'sin rango' : `${c.fc_min}–${c.fc_max}`],

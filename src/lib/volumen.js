@@ -9,9 +9,15 @@
 // SUPUESTO: cada día de la rutina se entrena UNA vez por semana. Si algún día
 // se repite, habría que contarlo dos veces (mejora futura).
 //
+// Opciones A/B (migración 43): la opción B es el REEMPLAZO del mismo día (p. ej. en casa), no un
+// entrenamiento extra, así que el volumen cuenta SOLO la opción A. Una fila sin `opcion` (consultas
+// que no la pidan, copias viejas) cuenta como A; por eso las consultas deben traer `opcion`.
+//
 // Es una función "pura": recibe datos y devuelve un resultado, sin tocar la
 // pantalla ni la base de datos. Por eso es fácil de comprobar.
 // =====================================================================
+import { opcionDe } from './opcionesRutina'
+
 const redondear = (n) => Math.round(n * 10) / 10
 
 // dias:     [{ routine_exercises: [{ series, exercise_id, exercises: { nombre } }] }]
@@ -31,6 +37,7 @@ export function calcularVolumen({ dias, musculos, grupos }) {
 
   for (const dia of dias) {
     for (const fila of dia.routine_exercises) {
+      if (opcionDe(fila) !== 'A') continue // la opción B no suma volumen (ver arriba)
       const asignados = porEjercicio.get(fila.exercise_id)
       if (!asignados) {
         sinMusculos.add(fila.exercises?.nombre ?? 'Ejercicio')

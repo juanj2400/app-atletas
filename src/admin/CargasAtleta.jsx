@@ -178,11 +178,11 @@ export default function CargasAtleta({ atletaId }) {
       const res = await supabase
         .from('routines')
         .select(`
-          id, nombre, modo_hibrido,
+          id, nombre, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre,
           routine_days (
             id, orden, nombre,
             routine_exercises (
-              id, orden, bloque, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
+              id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg,
               exercises ( nombre, implemento )
             )

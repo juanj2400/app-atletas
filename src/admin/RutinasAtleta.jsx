@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { textoEstadoRutina } from '../lib/opciones'
-import { CAMPO, BOTON, TARJETA } from '../lib/estilos'
+import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 
 const COLOR_ESTADO = { activa: 'text-enlace', borrador: 'text-alerta', archivada: 'text-suave' }
 
@@ -56,6 +56,11 @@ export default function RutinasAtleta({ atletaId }) {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="text-lg font-bold">Rutinas</h3>
+
+      {/* Creación guiada: arma una rutina base completa (días, ejercicios, cargas) para ajustar después. */}
+      <Link to={`/admin/atletas/${atletaId}/asistente-rutina`} className={`${BOTON_SEC} flex items-center justify-center`}>
+        Crear con el asistente
+      </Link>
 
       <form onSubmit={crear} className={`${TARJETA} flex flex-col gap-3`}>
         <label htmlFor="nueva-rutina" className="text-sm text-suave">Nueva rutina</label>

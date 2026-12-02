@@ -63,11 +63,11 @@ export function unirPendientesDia(base, cola, { idsFilas, diaId, hoy, semana }) 
 }
 
 // Lista de días ya realizados esta semana (pantalla Entrenar) + los pendientes de subir.
-// realizados: filas { routine_day_id, fecha }.
+// realizados: filas { routine_day_id, fecha, opcion } (opcion: A/B con la que terminó el día; null si la rutina no usa opciones).
 export function unirDiasPendientes(realizados, cola, semana) {
   const extra = cola
     .filter((i) => i.estado === 'pendiente' && i.tipo === 'dia' && i.payload.semana_inicio === semana)
-    .map((i) => ({ routine_day_id: i.payload.routine_day_id, fecha: i.payload.fecha, pendiente: true }))
+    .map((i) => ({ routine_day_id: i.payload.routine_day_id, fecha: i.payload.fecha, opcion: i.payload.opcion ?? null, pendiente: true }))
     .filter((d) => !realizados.some((r) => r.routine_day_id === d.routine_day_id))
   return [...realizados, ...extra]
 }

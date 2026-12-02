@@ -16,6 +16,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { TARJETA } from '../lib/estilos'
 import { formatearFecha, inicioSemanaISO } from '../lib/fechas'
 import { textoBloques } from '../lib/bloques'
+import { conteoOpcion, etiquetaOpcion, filasDeOpcion, opcionesDelDia, textoConteo, textoOpcionHecha } from '../lib/opcionesRutina'
 import { useHoy } from '../lib/useHoy'
 import { cargarDescargaVigente } from '../lib/cargarDescarga'
 import { cargarConCache } from '../lib/cacheOffline'
@@ -57,13 +58,13 @@ export default function Entrenar({ atleta = null }) {
       const [res, comp, des] = await Promise.all([
         supabase
           .from('routines')
-          .select('id, nombre, objetivo, notas, modo_hibrido, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque ), routine_cardio ( id ) )')
+          .select('id, nombre, objetivo, notas, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque, opcion ), routine_cardio ( id, opcion ) )')
           .eq('user_id', usuarioId)
           .eq('estado', 'activa')
           .maybeSingle(),
         supabase
           .from('routine_day_completions')
-          .select('routine_day_id, fecha')
+          .select('routine_day_id, fecha, opcion')
           .eq('user_id', usuarioId)
           .eq('semana_inicio', semana),
         cargarDescargaVigente(usuarioId, hoy),
@@ -151,15 +152,22 @@ export default function Entrenar({ atleta = null }) {
       <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {dias.map((d) => {
           const hecho = realizados.find((r) => r.routine_day_id === d.id)
+          // Opciones A/B (migración 43): si el día tiene las dos se muestran por separado; si no, todo es una sola lista.
+          const opcionesDia = opcionesDelDia(d, rutina)
+          const filasMostradas = filasDeOpcion(d.routine_exercises, opcionesDia[0])
+          const cardioMostrado = filasDeOpcion(d.routine_cardio, opcionesDia[0])
           // Día ya realizado esta semana: marcado; se puede abrir SOLO para ver su resumen
           // (EntrenarDia no deja registrar nada hasta el lunes).
           if (hecho) {
+            const opcionHecha = textoOpcionHecha(rutina, hecho.opcion)
             return (
               <li key={d.id}>
                 <Link to={`${base}/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between gap-2 border-exito/40 transition-colors hover:bg-elevada`}>
                   <div>
                     <p className="font-semibold">{d.nombre}</p>
-                    <p className="text-sm text-suave">Realizado el {formatearFecha(hecho.fecha)}. Toca para ver lo que {atleta ? 'hizo' : 'hiciste'}.</p>
+                    <p className="text-sm text-suave">
+                      Realizado el {formatearFecha(hecho.fecha)}{opcionHecha ? ` (${opcionHecha})` : ''}. Toca para ver lo que {atleta ? 'hizo' : 'hiciste'}.
+                    </p>
                   </div>
                   <span className="whitespace-nowrap text-sm font-bold text-exito">Realizado ✓</span>
                 </Link>
@@ -171,11 +179,18 @@ export default function Entrenar({ atleta = null }) {
             <Link to={`${base}/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between transition-colors hover:bg-elevada`}>
               <div>
                 <p className="font-semibold">{d.nombre}</p>
-                <p className="text-sm text-suave">
-                  {d.routine_exercises.length} {d.routine_exercises.length === 1 ? 'ejercicio' : 'ejercicios'}
-                  {rutina.modo_hibrido && ` · ${textoBloques(d.routine_exercises)}`}
-                  {(d.routine_cardio ?? []).length > 0 && ` · ${d.routine_cardio.length} ${d.routine_cardio.length === 1 ? 'bloque de cardio' : 'bloques de cardio'}`}
-                </p>
+                {opcionesDia.length > 1 ? (
+                  // Día con opciones A y B: el atleta ve las dos y elige al abrirlo.
+                  opcionesDia.map((o) => (
+                    <p key={o} className="text-sm text-suave">{etiquetaOpcion(rutina, o)}: {textoConteo(conteoOpcion(d, o))}</p>
+                  ))
+                ) : (
+                  <p className="text-sm text-suave">
+                    {filasMostradas.length} {filasMostradas.length === 1 ? 'ejercicio' : 'ejercicios'}
+                    {rutina.modo_hibrido && ` · ${textoBloques(filasMostradas)}`}
+                    {cardioMostrado.length > 0 && ` · ${cardioMostrado.length} ${cardioMostrado.length === 1 ? 'bloque de cardio' : 'bloques de cardio'}`}
+                  </p>
+                )}
                 {d.notas && <p className="text-sm text-suave">{d.notas}</p>}
               </div>
               <span className="text-xl text-enlace" aria-hidden="true">›</span>

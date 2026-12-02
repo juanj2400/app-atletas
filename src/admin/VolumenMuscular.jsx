@@ -36,7 +36,7 @@ export default function VolumenMuscular({ rutinaId, atletaId, version = 0, titul
 
       // 2) Sus días y ejercicios (solo hace falta el nº de series y el ejercicio)
       const dias = await supabase.from('routine_days')
-        .select('id, routine_exercises ( series, exercise_id, exercises ( nombre ) )')
+        .select('id, routine_exercises ( series, exercise_id, opcion, exercises ( nombre ) )')
         .eq('routine_id', id)
       if (cancelado) return
       if (dias.error) { setError('No se pudo calcular el volumen.'); setCargando(false); return }

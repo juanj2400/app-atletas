@@ -114,7 +114,9 @@ function FormCardio({ inicial, datos, cargandoDatos, guardando, textoGuardar, on
   )
 }
 
-export default function BloqueCardio({ dia, aplicar, datos, cargandoDatos }) {
+// `opcion` (migración 43): a qué variante del día pertenece el cardio que se muestra y se crea ('A' o 'B').
+// El editor le pasa en `dia.routine_cardio` solo los bloques de esa opción.
+export default function BloqueCardio({ dia, aplicar, datos, cargandoDatos, opcion = 'A' }) {
   const lista = dia.routine_cardio ?? []
   const [agregando, setAgregando] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -123,7 +125,7 @@ export default function BloqueCardio({ dia, aplicar, datos, cargandoDatos }) {
   async function crear(datosCardio) {
     setGuardando(true)
     const ok = await aplicar(
-      supabase.from('routine_cardio').insert({ day_id: dia.id, orden: siguienteOrden, ...datosCardio }).select('id'),
+      supabase.from('routine_cardio').insert({ day_id: dia.id, orden: siguienteOrden, opcion, ...datosCardio }).select('id'),
       'Cardio agregado.',
     )
     setGuardando(false)

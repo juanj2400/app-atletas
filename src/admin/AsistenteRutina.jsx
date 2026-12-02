@@ -1,0 +1,359 @@
+// =====================================================================
+// AsistenteRutina — creación guiada de una rutina BASE para un atleta (solo entrenador, pensado para escritorio).
+//
+// Una sola pantalla: a la izquierda las respuestas (días, prioridad, músculos, halterofilia, fuerza base,
+// cardio, opciones A/B) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
+// puro). Nada se guarda hasta pulsar «Crear rutina»: entonces la RPC `crear_rutina_guiada` (migración 42) crea
+// todo en una sola operación, en BORRADOR, y se abre el editor de siempre para ajustarla.
+// =====================================================================
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import Encabezado from '../components/Encabezado'
+import { MarcoAdmin } from '../components/MarcoApp'
+import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
+import { aNumero } from '../lib/numeros'
+import { MODALIDADES } from '../lib/cardio'
+import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
+import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
+
+const claseToggle = (activo) =>
+  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+const PRIORIDADES = [
+  { valor: 'fuerza', etiqueta: 'Fuerza' },
+  { valor: 'hipertrofia', etiqueta: 'Hipertrofia' },
+  { valor: 'equilibrado', etiqueta: 'Equilibrado' },
+]
+const ENFASIS = [
+  { valor: 'arranque', etiqueta: 'Arranque' },
+  { valor: 'envion', etiqueta: 'Envión' },
+  { valor: 'ambos', etiqueta: 'Ambos' },
+]
+
+// Supabase devuelve como máximo 1000 filas por consulta: se pide por páginas.
+async function traerTodo(construir) {
+  const filas = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await construir().range(desde, desde + 999)
+    if (error) throw error
+    filas.push(...data)
+    if (data.length < 1000) return filas
+  }
+}
+
+// Texto del campo -> número (o null si está vacío / no es válido). El generador ignora marcas no válidas.
+const marca = (texto) => { const n = aNumero(texto); return n === null || Number.isNaN(n) ? null : n }
+
+function Seccion({ titulo, ayuda, children }) {
+  return (
+    <section className={`${TARJETA} flex flex-col gap-3`}>
+      <div>
+        <h2 className="font-bold">{titulo}</h2>
+        {ayuda && <p className="text-sm text-suave">{ayuda}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Interruptor({ activo, onCambio, etiqueta }) {
+  return (
+    <div className="grid grid-cols-2 gap-2" role="group" aria-label={etiqueta}>
+      <button type="button" aria-pressed={activo} onClick={() => onCambio(true)} className={claseToggle(activo)}>Sí</button>
+      <button type="button" aria-pressed={!activo} onClick={() => onCambio(false)} className={claseToggle(!activo)}>No</button>
+    </div>
+  )
+}
+
+function CampoMarca({ id, etiqueta, valor, onCambio }) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-xs text-suave">{etiqueta}</label>
+      <input id={id} inputMode="decimal" value={valor} onChange={(e) => onCambio(e.target.value)} placeholder="kg (opcional)" className={CAMPO} />
+    </div>
+  )
+}
+
+function textoFila(fila, nombres) {
+  const reps = fila.reps_min === fila.reps_max ? `${fila.reps_min}` : `${fila.reps_min}–${fila.reps_max}`
+  const carga = fila.porcentaje_rm != null
+    ? ` · ${fila.porcentaje_rm} % del RM${fila.rm_referencia_kg ? ` (${fila.rm_referencia_kg} kg)` : ''}`
+    : fila.peso_inicial_kg != null ? ` · ${fila.peso_inicial_kg} kg` : ''
+  return `${nombres.get(fila.exercise_id) ?? 'Ejercicio'} — ${fila.series}×${reps}${carga}`
+}
+
+export default function AsistenteRutina() {
+  const { id: atletaId } = useParams()
+  const navigate = useNavigate()
+  const [datos, setDatos] = useState(null) // { atleta, biblioteca, grupos, listaNegra }
+  const [errorCarga, setErrorCarga] = useState('')
+  const [creando, setCreando] = useState(false)
+  const [error, setError] = useState('')
+
+  const [f, setF] = useState({
+    nombre: '', diasSemana: 4, prioridad: 'equilibrado', prioritarios: [],
+    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', marcaArranque: '', marcaEnvion: '',
+    baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
+    cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '20',
+    opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
+  })
+  const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
+
+  useEffect(() => {
+    let cancelado = false
+    async function cargar() {
+      try {
+        const [atleta, ejercicios, musculos, grupos, negra] = await Promise.all([
+          supabase.from('profiles').select('id, nombre_completo, email').eq('id', atletaId).maybeSingle(),
+          traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido').order('nombre')),
+          traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
+          supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
+          supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),
+        ])
+        if (atleta.error || grupos.error || negra.error || !atleta.data) throw new Error('carga')
+        const porEjercicio = new Map()
+        for (const m of musculos) {
+          const lista = porEjercicio.get(m.exercise_id) ?? []
+          lista.push({ muscle: m.muscle, factor: Number(m.factor) })
+          porEjercicio.set(m.exercise_id, lista)
+        }
+        if (cancelado) return
+        setDatos({
+          atleta: atleta.data,
+          biblioteca: ejercicios.map((e) => ({ ...e, musculos: porEjercicio.get(e.id) ?? [] })),
+          grupos: grupos.data,
+          listaNegra: negra.data.map((x) => x.exercise_id),
+        })
+      } catch {
+        if (!cancelado) setErrorCarga('No se pudo cargar la biblioteca de ejercicios o el atleta.')
+      }
+    }
+    cargar()
+    return () => { cancelado = true }
+  }, [atletaId])
+
+  const resultado = useMemo(() => {
+    if (!datos) return null
+    return generarRutina({
+      nombre: f.nombre,
+      diasSemana: f.diasSemana,
+      prioridad: f.prioridad,
+      musculosPrioritarios: f.prioritarios,
+      cardio: f.cardioDias > 0 ? { dias: f.cardioDias, modalidad: f.cardioModalidad, minutos: marca(f.cardioMinutos) ?? 20 } : null,
+      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
+      fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
+      opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
+      listaNegra: datos.listaNegra,
+    }, datos.biblioteca, datos.grupos)
+  }, [datos, f])
+
+  const nombres = useMemo(() => new Map((datos?.biblioteca ?? []).map((e) => [e.id, e.nombre])), [datos])
+  const nombreGrupo = (codigo) => datos?.grupos.find((g) => g.codigo === codigo)?.nombre ?? codigo
+
+  function alternarMusculo(codigo) {
+    setF((x) => {
+      const ya = x.prioritarios.includes(codigo)
+      if (!ya && x.prioritarios.length >= MAX_PRIORITARIOS) return x
+      return { ...x, prioritarios: ya ? x.prioritarios.filter((c) => c !== codigo) : [...x.prioritarios, codigo] }
+    })
+    setError('')
+  }
+
+  async function crear() {
+    if (!resultado || creando) return
+    setCreando(true)
+    setError('')
+    const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: resultado.rutina })
+    setCreando(false)
+    if (errorRpc || !data) return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
+    navigate(`/admin/rutinas/${data}`) // se abre el editor para ajustar la base
+  }
+
+  const volverA = `/admin/atletas/${atletaId}`
+  if (errorCarga) {
+    return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver="Atleta" /><main className={`${CONTENIDO_ADMIN} text-alerta`}>{errorCarga}</main></MarcoAdmin>
+  }
+  if (!datos) {
+    return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver="Atleta" /><main className={`${CONTENIDO_ADMIN} text-suave`}>Cargando biblioteca...</main></MarcoAdmin>
+  }
+
+  const { rutina, avisos, volumen } = resultado
+  const metaSeries = SERIES_SEMANALES[f.prioridad]
+  const conOpciones = rutina.usa_opciones
+
+  return (
+    <MarcoAdmin>
+      <Encabezado titulo={`Asistente de rutina · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver="Atleta" />
+      <main className={`${CONTENIDO_ADMIN} grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]`}>
+        {/* ------------------ Zona 1: respuestas ------------------ */}
+        <div className="flex flex-col gap-4">
+          <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
+            <label htmlFor="asist-nombre" className="text-sm text-suave">Nombre (opcional)</label>
+            <input id="asist-nombre" value={f.nombre} maxLength={80} onChange={(e) => poner('nombre', e.target.value)} placeholder={rutina.nombre} className={CAMPO} />
+            <p className="text-sm text-suave">Días de entrenamiento por semana</p>
+            <div className="grid grid-cols-5 gap-2" role="group" aria-label="Días por semana">
+              {Array.from({ length: MAX_DIAS - MIN_DIAS + 1 }, (_, i) => MIN_DIAS + i).map((n) => (
+                <button key={n} type="button" aria-pressed={f.diasSemana === n} onClick={() => poner('diasSemana', n)} className={claseToggle(f.diasSemana === n)}>{n}</button>
+              ))}
+            </div>
+            <p className="text-sm text-suave">Prioridad</p>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Prioridad">
+              {PRIORIDADES.map((p) => (
+                <button key={p.valor} type="button" aria-pressed={f.prioridad === p.valor} onClick={() => poner('prioridad', p.valor)} className={claseToggle(f.prioridad === p.valor)}>{p.etiqueta}</button>
+              ))}
+            </div>
+          </Seccion>
+
+          <Seccion titulo="Músculos prioritarios" ayuda={`Hasta ${MAX_PRIORITARIOS}. Su objetivo: ${metaSeries.prioritario} series por semana (el resto, ${metaSeries.base}).`}>
+            <div className="flex flex-wrap gap-2">
+              {datos.grupos.map((g) => {
+                const activo = f.prioritarios.includes(g.codigo)
+                return (
+                  <button key={g.codigo} type="button" aria-pressed={activo} onClick={() => alternarMusculo(g.codigo)}
+                    disabled={!activo && f.prioritarios.length >= MAX_PRIORITARIOS} className={`${claseToggle(activo)} disabled:opacity-50`}>
+                    {g.nombre}
+                  </button>
+                )
+              })}
+            </div>
+          </Seccion>
+
+          <Seccion titulo="Halterofilia" ayuda="Activa el modo híbrido: bloque de halterofilia antes de la musculación, con % del RM.">
+            <Interruptor activo={f.haltActiva} onCambio={(v) => poner('haltActiva', v)} etiqueta="Incluir halterofilia" />
+            {f.haltActiva && (
+              <>
+                <p className="text-sm text-suave">Sesiones por semana</p>
+                <div className="grid grid-cols-4 gap-2" role="group" aria-label="Sesiones de halterofilia">
+                  {[1, 2, 3, 4].map((n) => (
+                    <button key={n} type="button" disabled={n > f.diasSemana} aria-pressed={f.haltSesiones === n} onClick={() => poner('haltSesiones', n)} className={`${claseToggle(f.haltSesiones === n)} disabled:opacity-50`}>{n}</button>
+                  ))}
+                </div>
+                <p className="text-sm text-suave">Qué mejorar</p>
+                <div className="grid grid-cols-3 gap-2" role="group" aria-label="Énfasis">
+                  {ENFASIS.map((x) => (
+                    <button key={x.valor} type="button" aria-pressed={f.haltEnfasis === x.valor} onClick={() => poner('haltEnfasis', x.valor)} className={claseToggle(f.haltEnfasis === x.valor)}>{x.etiqueta}</button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <CampoMarca id="m-arranque" etiqueta={`RM ${LEVANTAMIENTOS.arranque.etiqueta.toLowerCase()}`} valor={f.marcaArranque} onCambio={(v) => poner('marcaArranque', v)} />
+                  <CampoMarca id="m-envion" etiqueta={`RM ${LEVANTAMIENTOS.envion.etiqueta.toLowerCase()}`} valor={f.marcaEnvion} onCambio={(v) => poner('marcaEnvion', v)} />
+                </div>
+              </>
+            )}
+          </Seccion>
+
+          <Seccion titulo="Fuerza base" ayuda="Sentadilla, press de banca y peso muerto como ejercicios principales, con peso inicial según su marca.">
+            <Interruptor activo={f.baseActiva} onCambio={(v) => poner('baseActiva', v)} etiqueta="Incluir fuerza base" />
+            {f.baseActiva && (
+              <div className="grid grid-cols-3 gap-2">
+                <CampoMarca id="m-sentadilla" etiqueta={`RM ${FUERZA_BASE[0].etiqueta.toLowerCase()}`} valor={f.marcaSentadilla} onCambio={(v) => poner('marcaSentadilla', v)} />
+                <CampoMarca id="m-banca" etiqueta="RM banca" valor={f.marcaBanca} onCambio={(v) => poner('marcaBanca', v)} />
+                <CampoMarca id="m-pm" etiqueta="RM peso muerto" valor={f.marcaPesoMuerto} onCambio={(v) => poner('marcaPesoMuerto', v)} />
+              </div>
+            )}
+          </Seccion>
+
+          <Seccion titulo="Cardio" ayuda="Va aparte de la fuerza. Se pone en días sin pierna cuando se puede.">
+            <p className="text-sm text-suave">Días con cardio</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Días con cardio">
+              {Array.from({ length: f.diasSemana + 1 }, (_, n) => n).map((n) => (
+                <button key={n} type="button" aria-pressed={f.cardioDias === n} onClick={() => poner('cardioDias', n)} className={`${claseToggle(f.cardioDias === n)} min-w-11`}>{n}</button>
+              ))}
+            </div>
+            {f.cardioDias > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="asist-cardio-mod" className="text-xs text-suave">Tipo</label>
+                  <select id="asist-cardio-mod" value={f.cardioModalidad} onChange={(e) => poner('cardioModalidad', e.target.value)} className={CAMPO}>
+                    {MODALIDADES.map((m) => <option key={m.valor} value={m.valor}>{m.etiqueta}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="asist-cardio-min" className="text-xs text-suave">Minutos</label>
+                  <input id="asist-cardio-min" inputMode="numeric" value={f.cardioMinutos} onChange={(e) => poner('cardioMinutos', e.target.value)} className={CAMPO} />
+                </div>
+              </div>
+            )}
+          </Seccion>
+
+          <Seccion titulo="Opciones A y B" ayuda="Cada día con dos variantes (por ejemplo gimnasio y casa con mancuernas y bandas). El atleta elige cuál hace.">
+            <Interruptor activo={f.opcionesActiva} onCambio={(v) => poner('opcionesActiva', v)} etiqueta="Crear opciones A y B" />
+            {f.opcionesActiva && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="asist-na" className="text-xs text-suave">Nombre de la A</label>
+                  <input id="asist-na" value={f.nombreA} maxLength={30} onChange={(e) => poner('nombreA', e.target.value)} className={CAMPO} />
+                </div>
+                <div>
+                  <label htmlFor="asist-nb" className="text-xs text-suave">Nombre de la B</label>
+                  <input id="asist-nb" value={f.nombreB} maxLength={30} onChange={(e) => poner('nombreB', e.target.value)} className={CAMPO} />
+                </div>
+              </div>
+            )}
+          </Seccion>
+        </div>
+
+        {/* ------------------ Zonas 2 y 3: vista previa y avisos ------------------ */}
+        <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
+          <section className={`${TARJETA} flex flex-col gap-3`} aria-label="Vista previa de la rutina">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold">{rutina.nombre}</h2>
+                <p className="text-sm text-suave">{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
+              </div>
+              <button type="button" onClick={crear} disabled={creando} className={BOTON}>{creando ? 'Creando...' : 'Crear rutina'}</button>
+            </div>
+            {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+
+            <ol className="flex flex-col gap-3">
+              {rutina.dias.map((d, i) => (
+                <li key={i} className="rounded-xl border border-borde p-3">
+                  <p className="font-semibold">{d.nombre}</p>
+                  {(conOpciones ? OPCIONES : ['A']).map((op) => {
+                    const filas = d.ejercicios.filter((x) => (x.opcion ?? 'A') === op)
+                    const cardio = d.cardio.filter((c) => (c.opcion ?? 'A') === op)
+                    return (
+                      <div key={op} className="mt-2">
+                        {conOpciones && <p className="text-xs font-semibold text-suave">{etiquetaOpcion(rutina, op)}</p>}
+                        <ul className="mt-1 flex flex-col gap-1 text-sm">
+                          {filas.map((x, k) => (
+                            <li key={k} className={x.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>{textoFila(x, nombres)}</li>
+                          ))}
+                          {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
+                          {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}
+                        </ul>
+                      </div>
+                    )
+                  })}
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {avisos.length > 0 && (
+            <section className={`${TARJETA} flex flex-col gap-1`} aria-label="Avisos">
+              <h2 className="font-bold">Avisos</h2>
+              <ul className="list-disc pl-5 text-sm text-alerta">
+                {avisos.map((a, i) => <li key={i}>{a}</li>)}
+              </ul>
+            </section>
+          )}
+
+          <section className={`${TARJETA} flex flex-col gap-2`} aria-label="Volumen semanal">
+            <h2 className="font-bold">Volumen semanal (opción A)</h2>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+              {volumen.map((v) => (
+                <li key={v.codigo} className="flex justify-between gap-2">
+                  <span className={f.prioritarios.includes(v.codigo) ? 'font-semibold' : 'text-suave'}>{nombreGrupo(v.codigo)}</span>
+                  <span>{v.total}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-suave">Los compuestos reparten su volumen entre varios músculos. Es una guía de partida: tu criterio manda.</p>
+          </section>
+          <button type="button" onClick={() => navigate(volverA)} className={BOTON_SEC}>Cancelar</button>
+        </div>
+      </main>
+    </MarcoAdmin>
+  )
+}

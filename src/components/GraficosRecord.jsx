@@ -47,7 +47,7 @@ function TooltipBarras({ active, payload }) {
         {b.tiempo != null ? `${textoKg(b.peso)} kg → ${textoTiempo(b.tiempo)}` : `${textoKg(b.peso)} kg → ${b.reps} ${b.reps === 1 ? 'repetición' : 'repeticiones'}`}
       </p>
       <p style={{ color: COLOR.texto }}>
-        {b.rpe != null && `RPE ${b.rpe} · `}{fechaCortaDeTimestamp(b.fecha)}
+        {fechaCortaDeTimestamp(b.fecha)}
       </p>
     </div>
   )
@@ -57,7 +57,7 @@ export default function GraficosRecord({ progreso, marcas, con1RM = true, evoluc
   // Las marcas llegan del peso mayor al menor; en el gráfico se leen de menor a mayor.
   const barras = [...marcas]
     .sort((a, b) => Number(a.peso_kg) - Number(b.peso_kg))
-    .map((m) => ({ peso: Number(m.peso_kg), reps: m.reps_max, tiempo: esIso ? m.tiempo_seg : null, rpe: m.rpe, fecha: m.fecha_mejor }))
+    .map((m) => ({ peso: Number(m.peso_kg), reps: m.reps_max, tiempo: esIso ? m.tiempo_seg : null, fecha: m.fecha_mejor }))
   const record = progreso.length ? Math.max(...progreso.map((p) => p.e1rm)) : null
   const mejora = esIso ? resumirMejoraTiempo(evolucion) : resumirMejoraEjercicio(evolucion)
   const conPeso = evolucion.some((p) => p.peso > 0)

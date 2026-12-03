@@ -38,7 +38,6 @@ function descripcion(e) {
     ['Repeticiones', textoReps(e)],
     // Isométricos (migración 46). Las fotos anteriores no lo traen: se leen como «no aplica» (sin falsos cambios).
     ['Tiempo por serie', e.tiempo_seg == null ? 'no aplica' : textoTiempo(e.tiempo_seg)],
-    ['RPE objetivo', e.pide_rpe === false ? 'no se pide' : (e.rpe_objetivo === null || e.rpe_objetivo === undefined ? 'sin objetivo' : String(e.rpe_objetivo))],
     ['Descanso', e.descanso_seg === null || e.descanso_seg === undefined ? 'sin definir' : textoDescanso(e.descanso_seg)],
     ['Peso sugerido', kgONada(e.peso_sugerido_kg, 'sin peso')],
     ['Progresión', textoProgresion(e)],

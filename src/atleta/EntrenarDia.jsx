@@ -70,9 +70,8 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? (esIso ? 0 : '')
   const [peso, setPeso] = useState(String(pesoInicial))
   const [reps, setReps] = useState(String(meta?.reps ?? fila.reps_max ?? fila.reps_min ?? ''))
-  // Isométrico: se anota el TIEMPO en segundos, no repeticiones ni RPE.
+  // Isométrico: se anota el TIEMPO en segundos, no repeticiones.
   const [tiempo, setTiempo] = useState(String(meta?.tiempo_seg ?? fila.tiempo_seg ?? ''))
-  const [rpe, setRpe] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   // Panel para finalizar el ejercicio sin completar las series (pide una nota con el motivo)
@@ -85,8 +84,6 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   const completado = seriesHoy.length >= seriesObjetivo
   // Finalizado a mano con nota (solo cuenta si no completó todas: si completó, manda "completado").
   const cerrado = !completado && Boolean(cierre)
-  // El entrenador decide por ejercicio si se pide RPE (si la columna no llegó, se pide).
-  const pideRpe = !esIso && fila.pide_rpe !== false
 
   async function guardarSerie(evento) {
     evento.preventDefault()
@@ -94,7 +91,6 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
     const pesoKg = aNumero(peso)
     let repeticiones
     let tiempoSeg = null
-    let rpeN = null
 
     if (esIso) {
       // Isométrico: tiempo sostenido en segundos. Se guarda con repeticiones = 1 (así lo exige la base de datos).
@@ -105,14 +101,12 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       tiempoSeg = t.tiempo
     } else {
       repeticiones = aNumero(reps)
-      rpeN = pideRpe ? aNumero(rpe) : null
-      if (repeticiones === null || pesoKg === null || (pideRpe && rpeN === null) || [repeticiones, pesoKg, rpeN].some(Number.isNaN)) {
-        return setError(pideRpe ? 'Completa peso, repeticiones y RPE con números.' : 'Completa peso y repeticiones con números.')
+      if (repeticiones === null || pesoKg === null || [repeticiones, pesoKg].some(Number.isNaN)) {
+        return setError('Completa peso y repeticiones con números.')
       }
       if (!Number.isInteger(repeticiones) || repeticiones < 1 || repeticiones > 100) {
         return setError('Las repeticiones deben ser un número entero entre 1 y 100.')
       }
-      if (pideRpe && (rpeN < 1 || rpeN > 10)) return setError('El RPE debe estar entre 1 y 10.')
     }
     if (pesoKg < 0 || pesoKg > 1000) return setError('El peso debe estar entre 0 y 1000 kg (0 si es peso corporal).')
 
@@ -135,7 +129,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
         numero_serie: siguiente,
         repeticiones,
         peso_kg: pesoKg,
-        rpe: rpeN, // null si el entrenador no pide RPE en este ejercicio
+        rpe: null, // la app ya no pide RPE (las series antiguas lo conservan)
         // Solo en isométricos (migración 46). En los demás se omite: la base rechaza tiempo en ejercicios normales.
         ...(esIso ? { tiempo_seg: tiempoSeg } : {}),
         realizado_en: ahora.toISOString(),
@@ -154,7 +148,6 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       setError('Sin conexión y este navegador no puede guardar en el teléfono. Conéctate e inténtalo de nuevo.')
     } else {
       // 'subido' o 'en_cola' (sin señal: queda guardada en el teléfono y se sube sola)
-      setRpe('') // el peso y las reps (o el tiempo) suelen repetirse; el RPE se anota cada vez
       onCambio()
     }
   }
@@ -308,7 +301,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
         <>
           <form onSubmit={guardarSerie} className="flex flex-col gap-2">
             <p className="text-lg font-bold">Serie {siguiente} de {seriesObjetivo}</p>
-            <div className={`grid gap-2 ${pideRpe ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor={`p-${fila.id}`} className="text-sm text-suave">Peso (kg)</label>
                 <input id={`p-${fila.id}`} inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
@@ -322,12 +315,6 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
                 <div>
                   <label htmlFor={`r-${fila.id}`} className="text-sm text-suave">Reps</label>
                   <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
-                </div>
-              )}
-              {pideRpe && (
-                <div>
-                  <label htmlFor={`e-${fila.id}`} className="text-sm text-suave">RPE (1-10)</label>
-                  <input id={`e-${fila.id}`} inputMode="decimal" value={rpe} onChange={(e) => { setRpe(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
                 </div>
               )}
             </div>
@@ -427,8 +414,8 @@ export default function EntrenarDia({ atleta = null }) {
             id, routine_id, nombre, notas,
             routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre ),
             routine_exercises (
-              id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe, pausa_estiramiento,
+              id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, descanso_seg, peso_sugerido_kg, notas,
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               tiempo_seg,
               exercises ( nombre, grupo_muscular, pista_sensacion, video_url, tipo_ejercicio, es_isometrico )
             ),

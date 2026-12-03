@@ -25,13 +25,13 @@ export function textoDescanso(seg) {
   return `${seg} s`
 }
 
-// "4 × 5-6 reps · RPE 8 · descanso 2 min"
+// "4 × 5-6 reps · descanso 2 min"
 // Halterofilia con porcentaje: "5 × 2 reps · al 75 % del RM (90 kg) · descanso 2 min"
 // En fuerza simple (escalera) el atleta NO ve la secuencia completa: solo las series y reps de su
 // meta actual (`meta`, de calcularMeta). Sin meta se muestra el primer paso; el entrenador ve el
 // resumen de la escalera (textoEscalera) en sus pantallas.
 export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
-  // Isométrico: series × tiempo (con peso si lo hay). Sin repeticiones, RPE ni porcentaje del RM.
+  // Isométrico: series × tiempo (con peso si lo hay). Sin repeticiones ni porcentaje del RM.
   if (esFilaIsometrica(fila)) {
     const series = meta?.series ?? fila.series
     const tiempo = meta?.tiempo_seg ?? fila.tiempo_seg
@@ -56,18 +56,16 @@ export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
   return [
     base,
     textoPorcentaje(fila),
-    // Si el entrenador no pide RPE en este ejercicio, tampoco se muestra el objetivo.
-    fila.pide_rpe !== false && fila.rpe_objetivo !== null && `RPE ${fila.rpe_objetivo}`,
     fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`,
   ].filter(Boolean).join(' · ')
 }
 
-// "80 kg × 5 @ RPE 8". Serie de un isométrico: "45 s con 20 kg" (o "45 s" sin peso).
+// "80 kg × 5". Serie de un isométrico: "45 s con 20 kg" (o "45 s" sin peso).
 export function textoSerie(serie) {
   if (serie.tiempo_seg != null) {
     return `${textoTiempo(serie.tiempo_seg)}${serie.peso_kg > 0 ? ` con ${formatearKg(Number(serie.peso_kg))} kg` : ''}`
   }
-  return `${serie.peso_kg} kg × ${serie.repeticiones}${serie.rpe !== null ? ` @ RPE ${serie.rpe}` : ''}`
+  return `${serie.peso_kg} kg × ${serie.repeticiones}`
 }
 
 // Medianoche de HOY en la hora del celular, en formato que entiende la base de datos.

@@ -1,6 +1,6 @@
 // =====================================================================
 // EditorRutina — aquí el entrenador ARMA la rutina de un atleta.
-//   Rutina  ->  Días  ->  Ejercicios (series, reps, RPE, descanso)
+//   Rutina  ->  Días  ->  Ejercicios (series, reps, descanso)
 //
 // Patrón de la pantalla: cada acción (agregar, guardar, quitar...) hace UN cambio
 // en Supabase y después RECARGA la rutina completa. Es simple y siempre muestra
@@ -26,7 +26,6 @@ import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
 import { MAX_LARGO_NOMBRE_OPCION, OPCIONES, conteoOpcion, etiquetaOpcion, filasDeOpcion, textoConteo, usaOpciones } from '../lib/opcionesRutina'
-import { etiquetaRpe, opcionesRpeCon, valorSelectRpe } from '../lib/rpe'
 import {
   SISTEMAS_PROGRESION, SALTOS_PESO, OPCIONES_SERIES, OPCIONES_REPS, RANGO_ESCALERA_INICIAL,
   escaleraDeRango, rangoDeEscalera, normalizarEscalera, formatearKg,
@@ -103,9 +102,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
     repsMax: String(fila.reps_max ?? ''),
-    rpe: String(fila.rpe_objetivo ?? ''),
     bloque: bloqueDe(fila), // 'halterofilia' o 'musculacion' (solo cuenta en rutinas híbridas)
-    pideRpe: fila.pide_rpe !== false, // ¿el atleta debe anotar el RPE en este ejercicio?
     pausa: fila.pausa_estiramiento === true, // ¿se hace con pausa en el máximo estiramiento? (migración 35)
     descanso: String(fila.descanso_seg ?? ''),
     notas: fila.notas ?? '',
@@ -163,12 +160,10 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     const series = esEscalera ? null : aNumero(f.series)
     const repsMin = aNumero(f.repsMin)
     const repsMax = aNumero(f.repsMax)
-    // Si no se pide RPE, el RPE objetivo no aplica (se guarda vacío).
-    const rpe = f.pideRpe ? aNumero(f.rpe) : null
     const descanso = aNumero(f.descanso)
     const pesoInicial = aNumero(f.pesoInicial)
 
-    if ([series, repsMin, repsMax, rpe, descanso, pesoInicial].some(Number.isNaN)) return setError('Revisa los números.')
+    if ([series, repsMin, repsMax, descanso, pesoInicial].some(Number.isNaN)) return setError('Revisa los números.')
     if (!esEscalera && (series === null || !Number.isInteger(series) || series < 1 || series > 20)) {
       return setError('Las series deben ser un número entero entre 1 y 20.')
     }
@@ -180,7 +175,6 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     if (repsMin !== null && repsMax !== null && repsMax < repsMin) {
       return setError('Las reps máximas no pueden ser menores que las mínimas.')
     }
-    if (rpe !== null && (rpe < 1 || rpe > 10)) return setError('El RPE debe estar entre 1 y 10.')
     if (descanso !== null && (!Number.isInteger(descanso) || descanso < 0 || descanso > 900)) {
       return setError('El descanso debe ser un entero entre 0 y 900 segundos.')
     }
@@ -216,7 +210,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     // 1) Datos básicos del ejercicio. Va primero porque set_progresion revisa las reps ya guardadas.
     const base = await supabase.from('routine_exercises')
       .update({
-        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: rpe, pide_rpe: f.pideRpe, pausa_estiramiento: esHalter ? false : f.pausa,
+        series: seriesGuardadas, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: null, pide_rpe: false, pausa_estiramiento: esHalter ? false : f.pausa, // la app ya no usa RPE
         bloque: hibrido ? f.bloque : 'musculacion',
         porcentaje_rm: trabajo.porcentaje, rm_referencia_kg: trabajo.rm,
         descanso_seg: descanso, notas: f.notas.trim() || null,
@@ -308,11 +302,11 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   }
 
   // Reemplazar: cambia el ejercicio de ESTA fila sin borrarla (migración 38). La función de la base de datos
-  // conserva el orden, el bloque, las series, reps, RPE, descanso, notas y la progresión, y reinicia lo que era
+  // conserva el orden, el bloque, las series, reps, descanso, notas y la progresión, y reinicia lo que era
   // propio del ejercicio anterior (peso inicial, RM de referencia y, fuera de halterofilia, el % del RM).
   async function reemplazar(nuevo) {
     if (cambiando) return
-    const detalle = 'Se conservan el orden, el bloque, las series, las repeticiones, el RPE, el descanso y las notas. '
+    const detalle = 'Se conservan el orden, el bloque, las series, las repeticiones, el descanso y las notas. '
       + 'Se reinician el peso inicial, el RM de referencia y el % del RM (salvo en halterofilia), porque eran del ejercicio anterior.'
     if (!window.confirm(`¿Reemplazar «${fila.exercises.nombre}» por «${nuevo.nombre}»?\n\n${detalle}`)) return
     setCambiando(true)
@@ -371,7 +365,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
       )}
 
       {esIso ? (
-        /* Isométrico: series, tiempo por serie y peso opcional. Sin repeticiones, RPE ni pausa. */
+        /* Isométrico: series, tiempo por serie y peso opcional. Sin repeticiones ni pausa. */
         <div className="mt-3 flex flex-col gap-2 rounded-xl border border-primario p-3">
           <p className="text-sm font-semibold">Ejercicio isométrico (se mide en segundos)</p>
           <div className="grid grid-cols-3 gap-2">
@@ -396,7 +390,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
             ))}
           </div>
           <p className="text-xs text-suave">
-            Solo series y tiempo, sin repeticiones ni RPE. Deja el peso vacío si se hace con peso corporal; el atleta puede anotar otro peso en cada serie.
+            Solo series y tiempo, sin repeticiones. Deja el peso vacío si se hace con peso corporal; el atleta puede anotar otro peso en cada serie.
           </p>
         </div>
       ) : esHalter ? (
@@ -514,36 +508,6 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
             ? 'En fuerza simple las series salen de la secuencia que armas abajo.'
             : 'Si las repeticiones son fijas, repite el mismo número en mín. y máx.'}
         </p>
-      )}
-
-      {/* RPE: primero se decide si se usa. El atleta solo ve y llena el campo RPE si aquí está en "Sí".
-          Con "No" no se muestra el desplegable (el objetivo se guarda vacío al pulsar Guardar). */}
-      {!esIso && (
-      <div className="mt-3">
-        <p className={mini}>¿Usar RPE en este ejercicio?</p>
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={f.pideRpe} onClick={() => cambiar('pideRpe', true)} className={claseToggle(f.pideRpe)}>
-            Sí
-          </button>
-          <button type="button" aria-pressed={!f.pideRpe} onClick={() => cambiar('pideRpe', false)} className={claseToggle(!f.pideRpe)}>
-            No
-          </button>
-        </div>
-        {f.pideRpe && (
-          <div className="mt-2">
-            <label className={mini} htmlFor={`rpe-${fila.id}`}>RPE objetivo</label>
-            <select
-              id={`rpe-${fila.id}`}
-              value={valorSelectRpe(f.rpe)}
-              onChange={(e) => cambiar('rpe', e.target.value)}
-              className={CAMPO}
-            >
-              <option value="">Sin objetivo (el atleta solo anota su RPE)</option>
-              {opcionesRpeCon(f.rpe).map((n) => <option key={n} value={String(n)}>RPE {etiquetaRpe(n)}</option>)}
-            </select>
-          </div>
-        )}
-      </div>
       )}
 
       {/* Pausa en máximo estiramiento: es una variante distinta; en Récords no se mezcla con la normal.
@@ -791,12 +755,12 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
     const ok = await aplicar(
       supabase.from('routine_exercises')
         .insert({
-          day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque, opcion,
+          day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque, opcion, pide_rpe: false,
           // Salto de carga sugerido según el implemento (polea/máquina 5 kg, el resto 2,5 kg); se puede cambiar a mano.
           incremento_kg: saltoDeImplemento(ejercicio.implemento),
         })
         .select('id'),
-      `${ejercicio.nombre} agregado (3 series). Pulsa «Editar» en su tarjeta para ajustar series, repeticiones y RPE.`
+      `${ejercicio.nombre} agregado (3 series). Pulsa «Editar» en su tarjeta para ajustar series y repeticiones.`
     )
     if (ok) setEligiendo(null)
   }

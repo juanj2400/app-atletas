@@ -50,19 +50,19 @@ export const SERIES_SEMANALES = {
 // Prescripción por prioridad y rol del ejercicio en el día.
 export const PRESCRIPCION = {
   fuerza: {
-    principal: { series: 4, repsMin: 4, repsMax: 6, rpe: 8, descanso: 180 },
-    secundario: { series: 3, repsMin: 6, repsMax: 8, rpe: 8, descanso: 120 },
-    aislado: { series: 3, repsMin: 10, repsMax: 12, rpe: 8, descanso: 75 },
+    principal: { series: 4, repsMin: 4, repsMax: 6, descanso: 180 },
+    secundario: { series: 3, repsMin: 6, repsMax: 8, descanso: 120 },
+    aislado: { series: 3, repsMin: 10, repsMax: 12, descanso: 75 },
   },
   hipertrofia: {
-    principal: { series: 4, repsMin: 6, repsMax: 10, rpe: 8, descanso: 120 },
-    secundario: { series: 3, repsMin: 8, repsMax: 12, rpe: 8, descanso: 90 },
-    aislado: { series: 3, repsMin: 12, repsMax: 15, rpe: 9, descanso: 60 },
+    principal: { series: 4, repsMin: 6, repsMax: 10, descanso: 120 },
+    secundario: { series: 3, repsMin: 8, repsMax: 12, descanso: 90 },
+    aislado: { series: 3, repsMin: 12, repsMax: 15, descanso: 60 },
   },
   equilibrado: {
-    principal: { series: 4, repsMin: 5, repsMax: 8, rpe: 8, descanso: 150 },
-    secundario: { series: 3, repsMin: 8, repsMax: 12, rpe: 8, descanso: 90 },
-    aislado: { series: 3, repsMin: 10, repsMax: 15, rpe: 9, descanso: 60 },
+    principal: { series: 4, repsMin: 5, repsMax: 8, descanso: 150 },
+    secundario: { series: 3, repsMin: 8, repsMax: 12, descanso: 90 },
+    aislado: { series: 3, repsMin: 10, repsMax: 15, descanso: 60 },
   },
 }
 
@@ -72,7 +72,7 @@ export const FUERZA_BASE = [
   { clave: 'banca', etiqueta: 'Press de banca', nombre: 'Press de banca plano', musculo: 'pecho', pct: 75 },
   { clave: 'peso_muerto', etiqueta: 'Peso muerto', nombre: 'Peso muerto convencional', musculo: 'isquios', pct: 75 },
 ]
-export const PRESCRIPCION_FUERZA_BASE = { series: 5, repsMin: 3, repsMax: 5, rpe: 8, descanso: 210 }
+export const PRESCRIPCION_FUERZA_BASE = { series: 5, repsMin: 3, repsMax: 5, descanso: 210 }
 
 // Halterofilia: sesiones por tipo. `pct` = % del RM del levantamiento principal (marca `arranque` o `envion`).
 export const LEVANTAMIENTOS = {
@@ -198,8 +198,8 @@ function filaMusculacion(ej, presc, { series, pesoInicial = null } = {}) {
     series: series ?? presc.series,
     reps_min: presc.repsMin,
     reps_max: presc.repsMax,
-    rpe_objetivo: presc.rpe,
-    pide_rpe: true,
+    rpe_objetivo: null,
+    pide_rpe: false,
     descanso_seg: presc.descanso,
     progresion_tipo: peso && pesoInicial == null ? 'ninguna' : 'doble',
     incremento_kg: saltoDeImplemento(ej.implemento),

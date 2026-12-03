@@ -10,7 +10,7 @@
 //   - Carga: musculación −10 %, halterofilia −20 % (técnica y velocidad, sin máximos).
 //     Base = peso de trabajo de la última sesión NORMAL (las series de descarga no cuentan,
 //     lo garantiza la base de datos). Se redondea a 0,5 kg. Peso corporal (0 kg) no cambia.
-//   - Intensidad: RPE objetivo máximo 7 (al menos 3 repeticiones en reserva): nada al fallo.
+//   - Intensidad: sin máximos ni series al fallo (la app no usa RPE ni repeticiones en reserva).
 //   - La progresión automática se pausa: no hay "meta de subir" durante la descarga.
 //
 // Fechas: todas son "YYYY-MM-DD" LOCAL (nunca new Date("YYYY-MM-DD")).
@@ -23,14 +23,13 @@ import { calcularMeta, formatearKg, normalizarEscalera, textoMeta } from './prog
 export const DIAS_DESCARGA = 7
 export const FACTOR_SERIES = 0.6
 export const FACTOR_CARGA = { musculacion: 0.9, halterofilia: 0.8 }
-export const RPE_MAX_DESCARGA = 7
 export const REDONDEO_KG = 0.5
 
 // Texto de las reglas (sale de las constantes, así nunca se desincroniza de lo que se aplica).
 export const REGLAS_DESCARGA = [
   `Series: ${Math.round((1 - FACTOR_SERIES) * 100)} % menos por ejercicio (mínimo 1). Las repeticiones no cambian.`,
   `Carga: −${Math.round((1 - FACTOR_CARGA.musculacion) * 100)} % en musculación y −${Math.round((1 - FACTOR_CARGA.halterofilia) * 100)} % en halterofilia, sobre el peso de trabajo de su última sesión normal.`,
-  `Intensidad: RPE máximo ${RPE_MAX_DESCARGA} (al menos 3 repeticiones en reserva), sin máximos ni series al fallo.`,
+  'Intensidad: sin máximos ni series al fallo.',
   'La progresión automática queda en pausa y las series de la descarga no cuentan para calcularla.',
   `Dura ${DIAS_DESCARGA} días contados desde hoy. Después vuelven solas la rutina y la progresión de antes.`,
 ]
@@ -80,7 +79,7 @@ export function reducirCarga(kg, factor) {
 
 // Meta del ejercicio durante la descarga. Siempre devuelve una meta (aunque el ejercicio no
 // tenga progresión). seriesUltimaVez: series de la última sesión normal ({ peso_kg, repeticiones }).
-//   { sistema: 'descarga', series, reps, peso_kg, pesoTrabajo, factorCarga, rpeMax, halterofilia, motivo: 'descarga' }
+//   { sistema: 'descarga', series, reps, peso_kg, pesoTrabajo, factorCarga, halterofilia, motivo: 'descarga' }
 export function calcularMetaDescarga(fila, seriesUltimaVez) {
   const halterofilia = esHalterofilia(fila)
   const factorCarga = halterofilia ? FACTOR_CARGA.halterofilia : FACTOR_CARGA.musculacion
@@ -108,7 +107,6 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
     peso_kg: reducirCarga(pesoBase, factorCarga),
     pesoTrabajo,
     factorCarga,
-    rpeMax: RPE_MAX_DESCARGA,
     halterofilia,
   }
 }
@@ -129,11 +127,11 @@ export function textoMetaDescarga(meta) {
     ? 'Mantén el tiempo con buena técnica; no busques el fallo.'
     : meta.halterofilia
       ? 'Cuida la técnica y la velocidad; no busques máximos.'
-      : `RPE máximo ${meta.rpeMax}: deja al menos 3 repeticiones en reserva.`
+      : 'No llegues al fallo ni busques máximos.'
   return { titulo, nota: `Semana de descarga. ${base}${enfoque}` }
 }
 
-// La fila con series/reps/RPE de descarga, para reutilizar `textoPrescripcion` sin duplicarlo.
+// La fila con series/reps de descarga, para reutilizar `textoPrescripcion` sin duplicarlo.
 export function prescripcionDescarga(fila, meta) {
   return {
     ...fila,
@@ -145,6 +143,5 @@ export function prescripcionDescarga(fila, meta) {
     rm_referencia_kg: null,
     reps_min: meta.reps,
     reps_max: meta.reps,
-    rpe_objetivo: fila.rpe_objetivo == null ? meta.rpeMax : Math.min(Number(fila.rpe_objetivo), meta.rpeMax),
   }
 }

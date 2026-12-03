@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-03 · Motores de progresión V2 (fase 1) y app sin RPE
+- **db (migración 48, aplicar ANTES del código):** tabla `user_exercise_state` con RLS y función `cargar_records_en_estado()`, que la llena con los récords de `routine_logs`. Sin drop ni delete.
+- **feat:** `src/lib/motores/` (doble progresión, ciclos con Training Max, halterofilia con fallos técnicos, alertas). Aún no la usa ninguna pantalla.
+- **refactor:** se quitó el RPE del editor, la pantalla de entrenar, récords, historial, asistente y semana de descarga; se eliminó `lib/rpe.js`. No se borran datos antiguos.
+- **Verificado:** esquema + migraciones 02–48 en PostgreSQL 16 local (con un sustituto mínimo de `auth`), carga de récords, repetición y lectura con RLS; 32 comprobaciones de los motores con `node`; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** el 1RM con muchas repeticiones se infla (Epley); `peso_trabajo_kg` nace del récord y puede ser alto para trabajar; la Edge Function de IA (en pausa) todavía lee RPE.
+
 ## 2026-12-02 · La PWA instalada detecta versiones nuevas sin abrirla en el navegador
 - **Sin SQL ni migración.** Un solo archivo de código: `components/AvisoActualizacion.jsx`.
 - **fix (PWA):** el aviso buscaba versión nueva solo con `visibilitychange` y un temporizador que el celular congela en segundo plano, y «Después» ocultaba el aviso hasta relanzar la app (en una app instalada puede tardar días). Ahora pregunta al servidor al registrar, cada hora y al volver a primer plano (`visibilitychange`, `pageshow`, `focus`, `online`; máx. 1 vez cada 30 s), con limpieza de listeners; «Después» solo lo oculta y reaparece al volver a la app pasados 10 min. Se mantiene `registerType: 'prompt'` (la recarga sigue siendo decisión del atleta).

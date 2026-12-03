@@ -131,7 +131,6 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM, esIso }) {
                       : `${textoKg(m.peso_kg)} kg → ${m.reps_max} ${m.reps_max === 1 ? 'repetición' : 'repeticiones'}`}
                   </p>
                   <p className="text-xs text-suave">
-                    {!esIso && m.rpe !== null && `RPE ${m.rpe} · `}
                     {fechaCortaDeTimestamp(m.fecha_mejor)} · {m.series_totales} {m.series_totales === 1 ? 'serie' : 'series'} con este peso
                   </p>
                 </div>

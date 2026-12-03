@@ -26,6 +26,9 @@ export const SISTEMAS_PROGRESION = [
   { valor: 'ninguna', texto: 'Sin progresión automática' },
   { valor: 'doble', texto: 'Rango de repeticiones (una más cada semana)' },
   { valor: 'escalera', texto: 'Fuerza simple (series, luego repeticiones, luego peso)' },
+  { valor: 'hipertrofia', texto: 'Motor hipertrofia (doble progresión y mesetas)' },
+  { valor: 'fuerza', texto: 'Motor fuerza (Training Max, ciclos de 4 semanas)' },
+  { valor: 'halterofilia', texto: 'Motor halterofilia (% del RM y fallos técnicos)' },
 ]
 export const SALTOS_PESO = [2.5, 5]
 
@@ -308,6 +311,10 @@ function calcularMetaCarga(fila, seriesUltimaVez, semana) {
 
 // Meta -> { titulo, nota } listos para mostrar al atleta.
 export function textoMeta(meta) {
+  if (meta.sistema === 'motor') {
+    const kg = meta.peso_kg == null ? '' : meta.peso_kg === 0 ? ' con peso corporal' : ` con ${formatearKg(meta.peso_kg)} kg`
+    return { titulo: `${meta.series} × ${meta.reps ?? '—'} reps${kg}`, nota: meta.nota }
+  }
   const peso = meta.peso_kg == null
     ? ''
     : meta.peso_kg === 0 ? ' con peso corporal' : ` con ${formatearKg(meta.peso_kg)} kg`

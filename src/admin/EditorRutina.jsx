@@ -22,6 +22,7 @@ import { useDatosCardio } from '../lib/cargarDatosCardio'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
+import { motorSugerido } from '../lib/motores/metaMotor'
 import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
@@ -147,6 +148,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   const hayRangoAntiguo = (f.repsMin !== '' || f.repsMax !== '') && f.repsMin !== f.repsMax
   const fijarReps = (texto) => { setF((a) => ({ ...a, repsMin: texto, repsMax: texto })); setError('') }
   const resumenPorcentaje = esHalter ? resumenCargaPorcentaje(f.porcentaje, f.rmRef) : ''
+  const sugerido = motorSugerido(fila.exercises?.tipo_ejercicio, esHalter)
   const mostrarProgresion = esIso || !esHalter || verProgresion || f.progresion !== 'ninguna'
 
   const aviso = fila.exercises.restringido
@@ -203,7 +205,13 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     // Halterofilia: porcentaje del RM y RM de referencia (fuera de ese bloque no se guardan).
     const trabajo = esHalter ? leerPorcentajeRm(f.porcentaje, f.rmRef) : { porcentaje: null, rm: null }
     if (trabajo.error) return setError(trabajo.error)
-    if (trabajo.porcentaje !== null && f.progresion !== 'ninguna') {
+    if (f.progresion === 'halterofilia' && trabajo.porcentaje === null) {
+      return setError('El motor de halterofilia necesita el % del RM (en un ejercicio de halterofilia).')
+    }
+    if (f.progresion === 'hipertrofia' && (repsMin === null || repsMax === null || repsMax <= repsMin)) {
+      return setError('El motor de hipertrofia necesita reps mínimas y máximas, con el máximo mayor que el mínimo.')
+    }
+    if (trabajo.porcentaje !== null && !['ninguna', 'halterofilia'].includes(f.progresion)) {
       return setError('El porcentaje del RM no se combina con la progresión automática: elige «Sin progresión automática» o quita el porcentaje.')
     }
 
@@ -552,6 +560,21 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           {(esIso ? SISTEMAS_PROGRESION_ISOMETRICO : SISTEMAS_PROGRESION).map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
         </select>
 
+        {!esIso && f.progresion !== sugerido && (
+          <button type="button" onClick={() => cambiar('progresion', sugerido)} className="min-h-11 text-left text-sm font-semibold text-enlace">
+            Sugerido para este ejercicio: motor {sugerido}. Usarlo
+          </button>
+        )}
+        {f.progresion === 'hipertrofia' && (
+          <p className="text-xs text-suave">Usa el rango de reps. Sube peso al llegar al máximo en todas las series; baja un 10 % tras 2 sesiones bajo el mínimo o 3 sin avanzar.</p>
+        )}
+        {f.progresion === 'fuerza' && (
+          <p className="text-xs text-suave">Ciclo de 4 semanas (75, 80, 85 y 60 % del Training Max) según el récord del atleta. Las series y reps las pone el motor.</p>
+        )}
+        {f.progresion === 'halterofilia' && (
+          <p className="text-xs text-suave">Usa el % del RM de arriba. El atleta anota los fallos; con 3 o más, la siguiente carga baja un 5 %.</p>
+        )}
+
         {esIso && f.progresion === 'carga' && (
           <p className="text-xs text-suave">
             Series y tiempo se mantienen fijos. Cuando el atleta completa el tiempo en todas las series, la meta del día sube el peso;
@@ -571,7 +594,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           <FuerzaSimple f={f} idBase={fila.id} cambiar={cambiar} />
         )}
 
-        {f.progresion !== 'ninguna' && !esIso && (
+        {['doble', 'escalera', 'hipertrofia'].includes(f.progresion) && !esIso && (
           <div>
             <label className={mini} htmlFor={`pi-${fila.id}`}>Peso inicial de este atleta (kg, opcional)</label>
             <input id={`pi-${fila.id}`} inputMode="decimal" value={f.pesoInicial} onChange={(e) => cambiar('pesoInicial', e.target.value)} className={CAMPO} />
@@ -581,7 +604,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
         {f.progresion !== 'ninguna' && (
           <div>
-            <p className={mini}>{esIso ? 'Al completar el tiempo en todas las series, subir:' : 'Al terminar la secuencia, subir:'}</p>
+            <p className={mini}>{esIso ? 'Al completar el tiempo en todas las series, subir:' : 'Incremento de carga:'}</p>
             {textoSaltoSugerido(fila.exercises?.implemento) && (
               <p className="text-xs text-suave">{textoSaltoSugerido(fila.exercises.implemento)}. Puedes elegir otro.</p>
             )}

@@ -43,6 +43,11 @@ export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
       fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`,
     ].filter(Boolean).join(' · ')
   }
+  // Con motor V2, las series y reps del día salen de la meta (el peso va en «Meta de hoy»)
+  if (meta?.sistema === 'motor') {
+    return [`${meta.series} × ${meta.reps ?? textoReps(fila)} reps`, fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`]
+      .filter(Boolean).join(' · ')
+  }
   let base
   if (fila.progresion_tipo === 'escalera' && fila.escalera) {
     if (resumen) base = `Fuerza simple ${textoEscalera(fila.escalera)}`
@@ -65,7 +70,7 @@ export function textoSerie(serie) {
   if (serie.tiempo_seg != null) {
     return `${textoTiempo(serie.tiempo_seg)}${serie.peso_kg > 0 ? ` con ${formatearKg(Number(serie.peso_kg))} kg` : ''}`
   }
-  return `${serie.peso_kg} kg × ${serie.repeticiones}`
+  return `${serie.peso_kg} kg × ${serie.repeticiones}${serie.fallos > 0 ? ` (${serie.fallos} ${serie.fallos === 1 ? 'fallo' : 'fallos'})` : ''}`
 }
 
 // Medianoche de HOY en la hora del celular, en formato que entiende la base de datos.

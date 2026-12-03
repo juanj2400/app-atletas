@@ -1,0 +1,163 @@
+// =====================================================================
+// motores/metaMotor.js — la meta de hoy de un ejercicio con motor V2.
+// No guarda nada: REPITE el motor sobre las series ya registradas en esa fila de la rutina,
+// partiendo de las marcas de user_exercise_state. Así funciona sin señal y, si se borra
+// una serie, la meta se corrige sola.
+// =====================================================================
+import { diasEntre } from '../ciclos.js'
+import { fechaLocalISO, inicioSemanaISO } from '../fechas.js'
+import { formatearKg, mejoraDeLaSemana } from '../progresion.js'
+import { redondearACarga, sesionValida, trainingMax } from './comun.js'
+import { progresarHipertrofia } from './hipertrofia.js'
+import { SEMANAS, cerrarCicloFuerza, prescribirFuerza } from './fuerza.js'
+import { cerrarBloqueHalterofilia, prescribirHalterofilia, progresarSesionHalterofilia } from './halterofilia.js'
+
+export const MOTOR_DE_TIPO = { hipertrofia: 'HYPERTROPHY', fuerza: 'STRENGTH', halterofilia: 'WEIGHTLIFTING' }
+export const esFilaConMotor = (fila) => Object.hasOwn(MOTOR_DE_TIPO, fila?.progresion_tipo ?? '')
+
+// Sugerencia para el editor según el tipo de ejercicio. El entrenador decide.
+export function motorSugerido(tipoEjercicio, esHalterofilia = false) {
+  if (esHalterofilia || tipoEjercicio === 'halterofilia') return 'halterofilia'
+  if (tipoEjercicio === 'fuerza') return 'fuerza'
+  return 'hipertrofia'
+}
+
+export const regionDe = (grupoMuscular) =>
+  /pierna|cu[aá]dri|isqui|femoral|gl[uú]t|pantorr|aductor|cuerpo completo/i.test(grupoMuscular ?? '') ? 'inferior' : 'superior'
+
+const numero = (v) => (v === null || v === undefined || v === '' ? null : Number(v))
+
+// Series de ESTA fila, anteriores a hoy y sin las de descarga -> una sesión por día local, de antigua a reciente.
+function sesionesDe(fila, historial, ultimaVez, hoy) {
+  const extra = [
+    ...(ultimaVez?.series ?? []),
+    ...(ultimaVez?.semana?.sesiones ?? []).flatMap((s) => s.series),
+    ...(ultimaVez?.semana?.base?.series ?? []),
+  ]
+  const vistas = new Set()
+  const dias = new Map()
+  for (const s of [...(historial ?? []), ...extra]) {
+    if (s.routine_exercise_id !== fila.id || s.en_descarga) continue
+    const clave = s.id ?? `${s.realizado_en}-${s.numero_serie}`
+    if (vistas.has(clave)) continue
+    vistas.add(clave)
+    const fecha = fechaLocalISO(new Date(s.realizado_en))
+    if (fecha >= hoy) continue
+    if (!dias.has(fecha)) dias.set(fecha, [])
+    dias.get(fecha).push(s)
+  }
+  return [...dias.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([fecha, series]) => ({ fecha, estado: 'completada', series }))
+}
+
+const lunesDe = (fecha) => {
+  const [a, m, d] = fecha.split('-').map(Number)
+  return inicioSemanaISO(new Date(a, m - 1, d))
+}
+// Semana 0, 1, 2... contada desde el lunes de la primera sesión de la fila
+const indiceSemana = (inicio, fecha) => Math.round(diasEntre(inicio, lunesDe(fecha)) / 7)
+
+function meta(fila, datos) {
+  return { sistema: 'motor', motivo: 'motor', motor: MOTOR_DE_TIPO[fila.progresion_tipo], ...datos }
+}
+
+function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
+  const repsMin = fila.reps_min
+  const repsMax = fila.reps_max
+  if (repsMin == null || repsMax == null) return null
+  const prescripcion = { series: fila.series, repsMin, repsMax, incrementoKg }
+  let estado = {}
+  let decision = null
+  for (const s of sesiones) {
+    const r = progresarHipertrofia(estado, prescripcion, s)
+    if (r.decision !== 'sin_cambio') { estado = r.estado; decision = r.decision }
+  }
+  const comun = { series: fila.series, estado: { ...estado, exercise_id: fila.exercise_id } }
+
+  // Tope semanal: si ya mejoró esta semana, se repite lo logrado.
+  const mejora = mejoraDeLaSemana('doble', ultimaVez?.semana)
+  if (mejora) {
+    const peso = Math.max(...mejora.map((s) => Number(s.peso_kg)))
+    const reps = Math.max(...mejora.filter((s) => Number(s.peso_kg) === peso).map((s) => Number(s.repeticiones)))
+    return meta(fila, { ...comun, peso_kg: peso, reps: Math.min(repsMax, Math.max(repsMin, reps)),
+      nota: 'Esta semana ya mejoraste: repite lo logrado hasta la próxima semana.' })
+  }
+  if (decision === null) {
+    const anterior = ultimaVez?.series?.length ? Math.max(...ultimaVez.series.map((s) => Number(s.peso_kg))) : null
+    const peso = numero(fila.peso_inicial_kg) ?? anterior ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg)
+    return meta(fila, { ...comun, peso_kg: peso, reps: repsMin, nota: 'Punto de partida: completa todas las series.' })
+  }
+  const notas = {
+    subir_peso: 'Llegaste al tope en todas las series: sube el peso y vuelve al mínimo de repeticiones.',
+    sumar_reps: 'Mismo peso: busca una repetición más.',
+    repetir: 'Quedaste bajo el mínimo: repite el peso y completa el rango.',
+    bajar_peso: 'Dos sesiones bajo el mínimo: baja un 10 % para recuperar el rango.',
+    reset_estancamiento: 'Tres sesiones sin avanzar: baja un 10 % y vuelve a construir.',
+  }
+  return meta(fila, { ...comun, peso_kg: estado.peso_trabajo_kg, reps: estado.reps_objetivo, nota: notas[decision] })
+}
+
+function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
+  const inicio = lunesDe(sesiones[0]?.fecha ?? hoy)
+  const actual = indiceSemana(inicio, hoy)
+  let estado = {
+    estimado_1rm_kg: numero(base?.estimado_1rm_kg),
+    training_max_kg: numero(base?.training_max_kg) ?? trainingMax(numero(base?.estimado_1rm_kg)),
+  }
+  const region = regionDe(fila.exercises?.grupo_muscular)
+  for (let ciclo = 0; ciclo < Math.floor(actual / SEMANAS.length); ciclo++) {
+    const delCiclo = SEMANAS.flatMap((plan, i) => {
+      const pesoPrescritoKg = prescribirFuerza(estado, plan.semana, incrementoKg).peso_kg
+      const s = sesiones.find((x) => indiceSemana(inicio, x.fecha) === ciclo * SEMANAS.length + i && sesionValida(x, plan.series))
+      return s ? [{ ...s, semana: plan.semana, pesoPrescritoKg }] : []
+    })
+    // Sin 1RM de partida no hay porcentaje que exigir: no se evalúa el ciclo.
+    if (estado.training_max_kg != null) estado = cerrarCicloFuerza(estado, delCiclo, region).estado
+  }
+  const semana = (actual % SEMANAS.length) + 1
+  const p = prescribirFuerza(estado, semana, incrementoKg)
+  const nota = p.peso_kg == null
+    ? `Semana ${semana} de 4. Aún no hay un récord con 1RM de este ejercicio: tu entrenador te indica el peso.`
+    : `Semana ${semana} de 4${p.descarga ? ' (descarga)' : ''}: ${p.pct} % de tu Training Max (${formatearKg(estado.training_max_kg)} kg).`
+  return meta(fila, { series: p.series, reps: p.reps, peso_kg: p.peso_kg, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
+}
+
+function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
+  const porcentaje = numero(fila.porcentaje_rm)
+  if (porcentaje == null) return null
+  const prescripcion = { series: fila.series, porcentaje }
+  const inicio = lunesDe(sesiones[0]?.fecha ?? hoy)
+  const bloqueActual = Math.floor(indiceSemana(inicio, hoy) / SEMANAS.length)
+  let estado = { estimado_1rm_kg: numero(fila.rm_referencia_kg) ?? numero(base?.estimado_1rm_kg) }
+  let decision = null
+  for (let bloque = 0; bloque <= bloqueActual; bloque++) {
+    const delBloque = sesiones.filter((s) => Math.floor(indiceSemana(inicio, s.fecha) / SEMANAS.length) === bloque)
+    for (const s of delBloque) {
+      const r = progresarSesionHalterofilia(estado, prescripcion, s)
+      if (r.decision !== 'sin_cambio') { estado = r.estado; decision = r.decision }
+    }
+    // Las sesiones incompletas no cuentan para cerrar el bloque
+    if (bloque < bloqueActual) {
+      const completas = delBloque.filter((s) => sesionValida(s, fila.series)).map((s) => ({ ...s, seriesPrescritas: fila.series }))
+      estado = cerrarBloqueHalterofilia(estado, completas).estado
+    }
+  }
+  const peso = prescribirHalterofilia(estado, porcentaje, incrementoKg)
+  const nota = peso == null
+    ? 'Falta el RM de referencia: pídeselo a tu entrenador.'
+    : decision === 'bajar_carga'
+      ? 'Hubo fallos técnicos: hoy la carga baja un 5 %.'
+      : `${formatearKg(porcentaje)} % de tu RM (${formatearKg(redondearACarga(estado.estimado_1rm_kg, 0.5))} kg). Prioriza la técnica y anota los fallos.`
+  return meta(fila, { series: fila.series, reps: fila.reps_max ?? fila.reps_min, peso_kg: peso, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
+}
+
+// fila.motorDatos = { historial, base } (lo carga lib/cargarMotores.js)
+export function calcularMetaMotor(fila, ultimaVez, hoy = fechaLocalISO()) {
+  if (!esFilaConMotor(fila)) return null
+  const { historial, base } = fila.motorDatos ?? {}
+  const sesiones = sesionesDe(fila, historial, ultimaVez, hoy)
+  const incrementoKg = Number(fila.incremento_kg) || 2.5
+  if (fila.progresion_tipo === 'hipertrofia') return metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg)
+  if (fila.progresion_tipo === 'fuerza') return metaFuerza(fila, sesiones, base, hoy, incrementoKg)
+  return metaHalterofilia(fila, sesiones, base, hoy, incrementoKg)
+}

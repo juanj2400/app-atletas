@@ -15,16 +15,19 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { aNumero } from '../lib/numeros'
 import { BLOQUES, cargasPorDisciplina } from '../lib/bloques'
-import { calcularUltimaVez, textoSerie, textoPrescripcion } from '../lib/rutinas'
+import { calcularUltimaVez, inicioDeHoyISO, textoSerie, textoPrescripcion } from '../lib/rutinas'
 import {
-  SISTEMAS_PROGRESION, calcularMeta, textoMeta, textoEscalera, normalizarEscalera, formatearKg,
+  SISTEMAS_PROGRESION, textoMeta, textoEscalera, normalizarEscalera, formatearKg,
 } from '../lib/progresion'
 import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
+import { metaDelDia } from '../lib/descarga'
+import { cargarDatosMotores } from '../lib/cargarMotores'
+import { alertasEntrenador } from '../lib/motores/alertas'
 import { etiquetaImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometricos'
 
-const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple', carga: 'Peso al completar el tiempo' }
+const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
 const claseToggle = (activo) =>
   `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
 
@@ -43,7 +46,8 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
   const cambiar = (campo, valor) => { setF((a) => ({ ...a, [campo]: valor })); setError('') }
 
   const tipoActual = fila.progresion_tipo ?? 'ninguna'
-  const meta = calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
+  const meta = metaDelDia(fila, ultimaVez, null)
+  const alertas = meta?.estado ? alertasEntrenador([meta.estado]) : []
   const textoMetaActual = meta ? textoMeta(meta) : null
 
   async function guardar() {
@@ -119,6 +123,7 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
         <dd>{textoMetaActual ? textoMetaActual.titulo : tipoActual === 'ninguna' ? 'Sin progresión' : 'Sin datos para calcularla'}</dd>
       </dl>
       {textoMetaActual && <p className="mt-1 text-xs text-suave">{textoMetaActual.nota}</p>}
+      {alertas.map((a) => <p key={a.tipo} role="status" className="mt-1 text-sm font-semibold text-alerta">Alerta: {a.texto}</p>)}
 
       {!abierto ? (
         <button type="button" onClick={() => setAbierto(true)} className={`${BOTON_SEC} mt-3`}>
@@ -186,8 +191,8 @@ export default function CargasAtleta({ atletaId }) {
             id, orden, nombre,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg,
-              exercises ( nombre, implemento )
+              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
+              exercises ( nombre, implemento, grupo_muscular )
             )
           )
         `)
@@ -208,6 +213,9 @@ export default function CargasAtleta({ atletaId }) {
         if (r.error) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
         logs = r.data
       }
+      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO())
+      if (cancelado) return
+      if (errorMotores) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
       setRutina(res.data)
       setUltimas(calcularUltimaVez(logs, inicioSemanaISO()))
       // Si no es híbrida solo hay una lista (musculación)

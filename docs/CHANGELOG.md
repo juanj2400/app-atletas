@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-03 · Motores V2 en la rutina (fase 2)
+- **db (migración 49, aplicar ANTES del código):** `progresion_tipo` admite `hipertrofia`, `fuerza` y `halterofilia`; `set_progresion` actualizado; columna `routine_logs.fallos`. Solo `drop constraint` (recreado).
+- **feat:** selector de motor con sugerencia en el editor y en Cargas; meta del día calculada por el motor; campo de fallos en halterofilia; alertas en Cargas. Los ejercicios sin motor siguen igual.
+- **Verificado:** migraciones hasta la 49 en PostgreSQL 16 local (guardar motor, copiar rutina y día, permisos, fallos); 32 + 13 comprobaciones de lógica; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, offline real, Supabase real.
+- **Riesgos/deuda:** copiar una rutina reinicia el ciclo y el Training Max vuelve al récord; cambiar el RM de referencia recalcula los bloques; sin señal, series de días anteriores sin subir pueden no contar; una serie con 0 repeticiones logradas no se puede anotar; el asistente aún crea progresión anterior.
+
 ## 2026-12-03 · Motores de progresión V2 (fase 1) y app sin RPE
 - **db (migración 48, aplicar ANTES del código):** tabla `user_exercise_state` con RLS y función `cargar_records_en_estado()`, que la llena con los récords de `routine_logs`. Sin drop ni delete.
 - **feat:** `src/lib/motores/` (doble progresión, ciclos con Training Max, halterofilia con fallos técnicos, alertas). Aún no la usa ninguna pantalla.

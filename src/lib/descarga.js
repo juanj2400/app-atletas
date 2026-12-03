@@ -18,6 +18,7 @@
 import { bloqueDe } from './bloques'
 import { diasEntre } from './ciclos'
 import { fechaLocalISO, formatearFecha } from './fechas'
+import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor'
 import { calcularMeta, formatearKg, normalizarEscalera, textoMeta } from './progresion'
 
 export const DIAS_DESCARGA = 7
@@ -113,7 +114,8 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
 
 // La meta que ve el atleta hoy: la de descarga si hay una vigente; si no, la progresión normal.
 export function metaDelDia(fila, ultimaVez, descarga) {
-  return descarga ? calcularMetaDescarga(fila, ultimaVez?.series) : calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
+  if (descarga) return calcularMetaDescarga(fila, ultimaVez?.series)
+  return esFilaConMotor(fila) ? calcularMetaMotor(fila, ultimaVez) : calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
 }
 
 // { titulo, nota } de una meta de descarga, listos para mostrar.

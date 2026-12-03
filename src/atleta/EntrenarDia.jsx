@@ -25,6 +25,7 @@ import { kgPorcentajeDe } from '../lib/porcentajeRm'
 import { textoMeta } from '../lib/progresion'
 import { esFilaIsometrica, validarTiempo } from '../lib/isometricos'
 import { metaDelDia, prescripcionDescarga, textoMetaDescarga } from '../lib/descarga'
+import { cargarDatosMotores } from '../lib/cargarMotores'
 import { cargarDescargaVigente } from '../lib/cargarDescarga'
 import { cargarConCache } from '../lib/cacheOffline'
 import { CLAVES, leerCola, quitarPendiente, registrar } from '../lib/colaOffline'
@@ -49,7 +50,7 @@ import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
 import SeccionCardioAtleta from '../components/SeccionCardioAtleta'
 import { useDatosCardio } from '../lib/cargarDatosCardio'
 
-const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_serie, repeticiones, peso_kg, rpe, tiempo_seg, realizado_en'
+const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_serie, repeticiones, peso_kg, rpe, tiempo_seg, fallos, realizado_en'
 
 // ---------------------------------------------------------------------
 // Un ejercicio con su lista de series y el formulario de la siguiente
@@ -73,6 +74,9 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   // Isométrico: se anota el TIEMPO en segundos, no repeticiones.
   const [tiempo, setTiempo] = useState(String(meta?.tiempo_seg ?? fila.tiempo_seg ?? ''))
   const [guardando, setGuardando] = useState(false)
+  // Motor de halterofilia: repeticiones falladas en la serie (vacío = ninguna)
+  const pideFallos = fila.progresion_tipo === 'halterofilia'
+  const [fallos, setFallos] = useState('')
   const [error, setError] = useState('')
   // Panel para finalizar el ejercicio sin completar las series (pide una nota con el motivo)
   const [abierto, setAbierto] = useState(false)
@@ -108,6 +112,10 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
         return setError('Las repeticiones deben ser un número entero entre 1 y 100.')
       }
     }
+    const nFallos = pideFallos ? (aNumero(fallos) ?? 0) : null
+    if (pideFallos && (!Number.isInteger(nFallos) || nFallos < 0 || nFallos > 100)) {
+      return setError('Los fallos deben ser un número entero entre 0 y 100.')
+    }
     if (pesoKg < 0 || pesoKg > 1000) return setError('El peso debe estar entre 0 y 1000 kg (0 si es peso corporal).')
 
     setError('')
@@ -130,6 +138,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
         repeticiones,
         peso_kg: pesoKg,
         rpe: null, // la app ya no pide RPE (las series antiguas lo conservan)
+        ...(pideFallos ? { fallos: nFallos } : {}),
         // Solo en isométricos (migración 46). En los demás se omite: la base rechaza tiempo en ejercicios normales.
         ...(esIso ? { tiempo_seg: tiempoSeg } : {}),
         realizado_en: ahora.toISOString(),
@@ -148,6 +157,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       setError('Sin conexión y este navegador no puede guardar en el teléfono. Conéctate e inténtalo de nuevo.')
     } else {
       // 'subido' o 'en_cola' (sin señal: queda guardada en el teléfono y se sube sola)
+      setFallos('')
       onCambio()
     }
   }
@@ -318,6 +328,12 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
                 </div>
               )}
             </div>
+            {pideFallos && (
+              <div>
+                <label htmlFor={`f-${fila.id}`} className="text-sm text-suave">Repeticiones falladas (vacío = ninguna)</label>
+                <input id={`f-${fila.id}`} inputMode="numeric" value={fallos} onChange={(e) => { setFallos(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+              </div>
+            )}
             {!abierto && error && <p role="alert" className="text-sm text-alerta">{error}</p>}
             <button type="submit" disabled={guardando} className={BOTON}>
               {guardando ? 'Guardando...' : `Guardar serie ${siguiente}`}
@@ -456,6 +472,9 @@ export default function EntrenarDia({ atleta = null }) {
         ])
         const errorBD = hoy.error ?? previos.error ?? cierres.error ?? completado.error ?? des.errorBD
         if (errorBD) return { error: errorBD }
+
+        const errorMotores = await cargarDatosMotores(usuarioId, d.routine_exercises, inicio)
+        if (errorMotores) return { error: errorMotores }
 
         // Los músculos son un extra: si fallan, el día se entrena igual (solo sin esa parte de la tarjeta).
         const mapaMusculos = musculosPorEjercicio(musculos.error || grupos.error ? [] : musculos.data, grupos.data)

@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-02 · La PWA instalada detecta versiones nuevas sin abrirla en el navegador
+- **Sin SQL ni migración.** Un solo archivo de código: `components/AvisoActualizacion.jsx`.
+- **fix (PWA):** el aviso buscaba versión nueva solo con `visibilitychange` y un temporizador que el celular congela en segundo plano, y «Después» ocultaba el aviso hasta relanzar la app (en una app instalada puede tardar días). Ahora pregunta al servidor al registrar, cada hora y al volver a primer plano (`visibilitychange`, `pageshow`, `focus`, `online`; máx. 1 vez cada 30 s), con limpieza de listeners; «Después» solo lo oculta y reaparece al volver a la app pasados 10 min. Se mantiene `registerType: 'prompt'` (la recarga sigue siendo decisión del atleta).
+- **Docs:** `AGENTS.md` (invariante 6), `docs/ARQUITECTURA.md` (9b), `docs/REQUERIMIENTOS.md`.
+- **Verificado:** `npm run build` OK; leí el `sw.js` generado (tiene el manejador de `SKIP_WAITING`, sin `clientsClaim`) y el código de `workbox-window`/`vite-plugin-pwa` (al registrar, una versión ya en espera dispara el aviso). **Sin verificar:** nada en un iPhone/Android real ni los encabezados de caché de tu dominio en Cloudflare (comprueba con `curl -I https://TU-DOMINIO/sw.js`).
+- **Riesgos/deuda:** en iOS un app congelada solo despierta cuando el atleta la abre; hasta entonces no hay forma de actualizarla (no hay sincronización en segundo plano). El aviso puede aparecer en medio de un entrenamiento al volver a la app: «Después» lo oculta 10 min.
+
 ## 2026-12-02 · Eliminar ejercicios (admin) y más opciones en el asistente de rutina
 - **Sin SQL ni migración.** Se puede subir el código directamente.
 - **feat (entrenador, Biblioteca de ejercicios):** botón «Eliminar» en cada ejercicio. Primero revisa si está en rutinas, tiene series de atletas o cierres: si se usa, no deja eliminarlo, muestra cuántos usos tiene y ofrece abrir «Datos» para marcarlo como restringido; si no se usa, pide confirmación y lo borra. No hay borrado forzado (decisión del dueño).

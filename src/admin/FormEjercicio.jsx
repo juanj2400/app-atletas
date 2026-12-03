@@ -24,6 +24,7 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
     implemento: ejercicio?.implemento ?? '', // con qué se hace (migración 40); vacío = sin clasificar
     basico: ejercicio?.basico_de ?? '', // básico de fuerza/hipertrofia/resistencia (migración 40); vacío = no es básico
     descripcion: ejercicio?.descripcion ?? '',
+    pista: ejercicio?.pista_sensacion ?? '', // «qué debo sentir» (migración 47)
     video: ejercicio?.video_url ?? '',
     restringido: ejercicio?.restringido ?? false,
   })
@@ -42,6 +43,7 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
     if (f.basico && !OBJETIVOS_BASICOS.some((o) => o.valor === f.basico)) return setError('Elige un objetivo de la lista para el básico.')
     if (f.grupo.trim().length > 40) return setError('El grupo muscular es demasiado largo (máximo 40 caracteres).')
     if (f.descripcion.length > 1000) return setError('La descripción es demasiado larga (máximo 1.000 caracteres).')
+    if (f.pista.trim().length > 300) return setError('La pista «Qué debo sentir» admite hasta 300 caracteres.')
     if (video && !URL_VALIDA.test(video)) return setError('El enlace del video debe empezar por http:// o https://')
 
     const campos = {
@@ -54,6 +56,7 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
       implemento: f.implemento || null,
       basico_de: f.basico || null,
       descripcion: f.descripcion.trim() || null,
+      pista_sensacion: f.pista.trim() || null,
       video_url: video || null,
       restringido: f.restringido,
     }
@@ -131,7 +134,15 @@ export default function FormEjercicio({ ejercicio, gruposExistentes, onGuardado,
         Máximo {MAX_BASICOS_POR_OBJETIVO} por objetivo. Los básicos salen como atajo al agregar ejercicios a un día.
       </p>
 
-      <label htmlFor={`${pre}-desc`} className="text-sm text-suave">Cómo se hace (opcional; lo ve el atleta)</label>
+      <label htmlFor={`${pre}-pista`} className="text-sm text-suave">Qué debo sentir (opcional; lo ve el atleta)</label>
+      <textarea id={`${pre}-pista`} rows={2} maxLength={300} value={f.pista} onChange={(e) => cambiar('pista', e.target.value)}
+        placeholder="Ej.: Presiona la cadera contra el banco y aprieta el glúteo arriba"
+        className="w-full rounded-xl border border-borde-campo bg-fondo p-3" />
+      <p className="-mt-0.5 text-xs text-suave">
+        Una pista corta de intención para la serie. El atleta la ve junto a los músculos del ejercicio (los defines en «Editar músculos»).
+      </p>
+
+      <label htmlFor={`${pre}-desc`} className="text-sm text-suave">Cómo se hace (opcional; solo lo ves tú, el atleta ya no lo ve)</label>
       <textarea id={`${pre}-desc`} rows={2} maxLength={1000} value={f.descripcion} onChange={(e) => cambiar('descripcion', e.target.value)}
         className="w-full rounded-xl border border-borde-campo bg-fondo p-3" />
 

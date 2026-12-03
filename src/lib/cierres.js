@@ -39,6 +39,27 @@ export function validarNotaCierre(texto) {
   return { ok: true, nota }
 }
 
+// Valida la nota OPCIONAL al terminar el día. Vacía = sin nota ({ ok: true, nota: null }).
+export function validarNotaDia(texto) {
+  const nota = (texto ?? '').trim()
+  if (nota.length === 0) return { ok: true, nota: null }
+  if (nota.length > NOTA_MAX) return { ok: false, mensaje: `La nota no puede superar los ${NOTA_MAX} caracteres.` }
+  return { ok: true, nota }
+}
+
+// Suma las notas de fin de día (routine_day_completions.nota) a los días del historial: cada día
+// recibe `notasDia` (lista de textos). Un día con nota pero sin series ese día también aparece.
+export function unirNotasDia(dias, notas) {
+  const porFecha = new Map(dias.map((d) => [d.fecha, { ...d }]))
+  for (const n of notas) {
+    if (!n.nota) continue
+    if (!porFecha.has(n.fecha)) porFecha.set(n.fecha, { fecha: n.fecha, ejercicios: [] })
+    const dia = porFecha.get(n.fecha)
+    dia.notasDia = [...(dia.notasDia ?? []), n.nota]
+  }
+  return [...porFecha.values()].sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
+}
+
 // Une los cierres con los días agrupados por agruparPorDia (historial del entrenador).
 // Un ejercicio cerrado sin ninguna serie también aparece. Días más recientes primero.
 export function unirCierres(dias, cierres) {

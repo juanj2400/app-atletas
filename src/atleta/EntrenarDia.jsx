@@ -42,7 +42,8 @@ import {
 } from '../lib/opcionesRutina'
 import { guardarOpcionElegida, leerOpcionElegida } from '../lib/opcionElegida'
 import SelectorOpcion from '../components/SelectorOpcion'
-import { estadoEjercicio, resumenDiaRealizado, resumenRutinaDia, seriesObjetivoDe, validarNotaCierre, NOTA_MAX } from '../lib/cierres'
+import { estadoEjercicio, resumenDiaRealizado, resumenRutinaDia, seriesObjetivoDe, validarNotaCierre, validarNotaDia, NOTA_MAX } from '../lib/cierres'
+import { musculosPorEjercicio } from '../lib/queDeboSentir'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, ETIQUETA_HALTEROFILIA, ETIQUETA_MUSCULACION } from '../lib/estilos'
 import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
 import SeccionCardioAtleta from '../components/SeccionCardioAtleta'
@@ -254,11 +255,18 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
             Última vez ({formatearFechaCorta(ultimaVez.fecha)}): {ultimaVez.series.map(textoSerie).join(' · ')}
           </p>
         )}
-        {ej.descripcion && (
-          <details className="mt-2 text-sm">
-            <summary className="cursor-pointer text-enlace">Cómo se hace</summary>
-            <p className="mt-1 text-suave">{ej.descripcion}</p>
-          </details>
+        {/* «Qué debo sentir»: músculos implicados (exercise_muscles) y la pista de intención del entrenador */}
+        {(ej.musculos?.principales?.length > 0 || ej.pista_sensacion) && (
+          <div className="mt-2 flex flex-col gap-1 rounded-xl border border-borde bg-hundido p-3">
+            <p className="text-sm font-semibold text-enlace">Qué debo sentir</p>
+            {ej.musculos?.principales?.length > 0 && (
+              <p className="text-base"><span className="text-suave">Trabaja: </span>{ej.musculos.principales.join(', ')}</p>
+            )}
+            {ej.musculos?.secundarios?.length > 0 && (
+              <p className="text-sm text-suave">Ayudan: {ej.musculos.secundarios.join(', ')}</p>
+            )}
+            {ej.pista_sensacion && <p className="text-base font-semibold">{ej.pista_sensacion}</p>}
+          </div>
         )}
       </div>
 
@@ -383,6 +391,8 @@ export default function EntrenarDia({ atleta = null }) {
   const [datosSemana, setDatosSemana] = useState({ logs: [], cierres: [] })
   const [terminando, setTerminando] = useState(false)
   const [errorTerminar, setErrorTerminar] = useState('')
+  // Nota opcional que se escribe antes de pulsar «Terminar rutina» (se guarda en routine_day_completions.nota)
+  const [notaDia, setNotaDia] = useState('')
   const [logsHoy, setLogsHoy] = useState([])
   const [cierresHoy, setCierresHoy] = useState([])
   const [ultimaVez, setUltimaVez] = useState({})
@@ -420,7 +430,7 @@ export default function EntrenarDia({ atleta = null }) {
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg, peso_sugerido_kg, notas,
               progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pide_rpe, pausa_estiramiento,
               tiempo_seg,
-              exercises ( nombre, grupo_muscular, descripcion, video_url, tipo_ejercicio, es_isometrico )
+              exercises ( nombre, grupo_muscular, pista_sensacion, video_url, tipo_ejercicio, es_isometrico )
             ),
             routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           `)
@@ -436,7 +446,7 @@ export default function EntrenarDia({ atleta = null }) {
         const idsEjercicios = d.routine_exercises.map((x) => x.exercise_id)
         const inicio = inicioDeHoyISO()
 
-        const [hoy, previos, cierres, completado, des] = await Promise.all([
+        const [hoy, previos, cierres, completado, des, musculos, grupos] = await Promise.all([
           supabase.from('routine_logs').select(COLUMNAS_LOG)
             .eq('user_id', usuarioId).in('routine_exercise_id', idsFilas)
             .gte('realizado_en', inicio).order('numero_serie'),
@@ -449,13 +459,22 @@ export default function EntrenarDia({ atleta = null }) {
           supabase.from('exercise_closures').select('id, routine_exercise_id, nota, series_hechas, series_objetivo')
             .eq('user_id', usuarioId).eq('fecha', fechaLocalISO()).in('routine_exercise_id', idsFilas),
           // ¿Ya terminó este día en la semana actual (lunes a domingo, fecha local)?
-          supabase.from('routine_day_completions').select('fecha, opcion')
+          supabase.from('routine_day_completions').select('fecha, opcion, nota')
             .eq('user_id', usuarioId).eq('routine_day_id', diaId).eq('semana_inicio', inicioSemanaISO()).maybeSingle(),
           // ¿Hay una semana de descarga en curso hoy (fecha local)?
           cargarDescargaVigente(usuarioId, fechaLocalISO()),
+          // «Qué debo sentir»: músculos de cada ejercicio del día y sus nombres (lectura libre para autenticados)
+          supabase.from('exercise_muscles').select('exercise_id, muscle, factor').in('exercise_id', idsEjercicios),
+          supabase.from('muscle_groups').select('codigo, nombre'),
         ])
         const errorBD = hoy.error ?? previos.error ?? cierres.error ?? completado.error ?? des.errorBD
         if (errorBD) return { error: errorBD }
+
+        // Los músculos son un extra: si fallan, el día se entrena igual (solo sin esa parte de la tarjeta).
+        const mapaMusculos = musculosPorEjercicio(musculos.error || grupos.error ? [] : musculos.data, grupos.data)
+        for (const fila of d.routine_exercises) {
+          if (fila.exercises) fila.exercises.musculos = mapaMusculos.get(fila.exercise_id) ?? null
+        }
 
         // Día ya realizado: se traen las series y cierres de la SEMANA (el atleta pudo entrenarlo
         // en varios días antes de pulsar "Terminar rutina") para mostrar un resumen de lectura.
@@ -572,7 +591,7 @@ export default function EntrenarDia({ atleta = null }) {
             {atleta ? 'Lo completó' : 'Lo completaste'} el {formatearFecha(realizado.fecha)}. {atleta ? 'Podrá volver a entrenarlo' : 'Podrás volver a entrenarlo'} desde el {formatearFecha(inicioSemanaSiguienteISO())}.
           </p>
         </div>
-        <ResumenDiaRealizado resumen={resumenHecho} />
+        <ResumenDiaRealizado resumen={resumenHecho} nota={realizado.nota} />
         <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} />
         <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
           Volver a {atleta ? 'la rutina' : 'mi rutina'}
@@ -596,6 +615,8 @@ export default function EntrenarDia({ atleta = null }) {
 
   // Cierra el día: queda registrado como realizado en esta semana y se bloquea repetirlo.
   async function terminarRutina() {
+    const validacion = validarNotaDia(notaDia)
+    if (!validacion.ok) return setErrorTerminar(validacion.mensaje)
     setTerminando(true)
     setErrorTerminar('')
     // Sin señal el día queda terminado en el teléfono y se sube solo. La cola respeta el orden: las
@@ -612,6 +633,8 @@ export default function EntrenarDia({ atleta = null }) {
         semana_inicio: inicioSemanaISO(),
         ejercicios_completos: resumen.completos,
         ejercicios_finalizados: resumen.cerrados,
+        // Solo si el atleta escribió una nota (opcional): queda null en las demás
+        ...(validacion.nota ? { nota: validacion.nota } : {}),
         // Solo si la rutina usa opciones: se guarda con cuál terminó el día (en las demás queda null, como siempre).
         ...(usaOpciones(rutinaOpciones) ? { opcion: opcionActiva } : {}),
       },
@@ -705,6 +728,19 @@ export default function EntrenarDia({ atleta = null }) {
       {resumen.terminada ? (
         // Al cerrar la rutina completada, el día queda marcado como realizado esta semana
         <>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="nota-dia" className="text-sm text-suave">Nota del entrenamiento (opcional)</label>
+            <textarea
+              id="nota-dia"
+              rows={3}
+              maxLength={NOTA_MAX}
+              value={notaDia}
+              onChange={(e) => { setNotaDia(e.target.value); setErrorTerminar('') }}
+              placeholder="Ej.: cómo te sentiste, molestias, energía, algo para tu entrenador..."
+              className={`${CAMPO} py-2`}
+            />
+            <p className="text-right text-xs text-suave">{notaDia.length} / {NOTA_MAX}</p>
+          </div>
           {errorTerminar && <p role="alert" className="text-sm text-alerta">{errorTerminar}</p>}
           <button type="button" onClick={terminarRutina} disabled={terminando} className={BOTON}>
             {terminando ? 'Guardando...' : 'Terminar rutina'}

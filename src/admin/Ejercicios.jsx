@@ -99,7 +99,7 @@ export default function Ejercicios() {
   useEffect(() => {
     let cancelado = false
     Promise.all([
-      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, video_url, restringido').order('nombre'),
+      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, pista_sensacion, video_url, restringido').order('nombre'),
       supabase.from('exercise_muscles').select('exercise_id, muscle, factor'),
       supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
     ]).then(([ej, mus, gru]) => {

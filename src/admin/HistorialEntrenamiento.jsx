@@ -6,12 +6,13 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatearFecha } from '../lib/fechas'
 import { agruparPorDia, textoSerie } from '../lib/rutinas'
-import { unirCierres } from '../lib/cierres'
+import { unirCierres, unirNotasDia } from '../lib/cierres'
 import { TARJETA } from '../lib/estilos'
 
 export default function HistorialEntrenamiento({ atletaId }) {
   const [logs, setLogs] = useState([])
   const [cierres, setCierres] = useState([])
+  const [notasDia, setNotasDia] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
@@ -31,16 +32,24 @@ export default function HistorialEntrenamiento({ atletaId }) {
         .eq('user_id', atletaId)
         .order('fecha', { ascending: false })
         .limit(100),
-    ]).then(([resLogs, resCierres]) => {
+      // Nota que el atleta escribió al terminar el día (migración 47). Es un extra: si falla, no se muestra y ya.
+      supabase
+        .from('routine_day_completions')
+        .select('id, fecha, nota')
+        .eq('user_id', atletaId)
+        .not('nota', 'is', null)
+        .order('fecha', { ascending: false })
+        .limit(50),
+    ]).then(([resLogs, resCierres, resNotas]) => {
       if (cancelado) return
       if (resLogs.error || resCierres.error) setError('No se pudo cargar el historial de entrenamiento.')
-      else { setLogs(resLogs.data); setCierres(resCierres.data) }
+      else { setLogs(resLogs.data); setCierres(resCierres.data); setNotasDia(resNotas.error ? [] : resNotas.data) }
       setCargando(false)
     })
     return () => { cancelado = true }
   }, [atletaId])
 
-  const dias = unirCierres(agruparPorDia(logs), cierres).slice(0, 10) // los 10 entrenamientos más recientes
+  const dias = unirNotasDia(unirCierres(agruparPorDia(logs), cierres), notasDia).slice(0, 10) // los 10 entrenamientos más recientes
 
   return (
     <section className="flex flex-col gap-3">
@@ -54,6 +63,12 @@ export default function HistorialEntrenamiento({ atletaId }) {
         {dias.map((dia) => (
           <li key={dia.fecha} className={TARJETA}>
             <p className="font-semibold capitalize">{formatearFecha(dia.fecha)}</p>
+            {dia.notasDia?.map((n, i) => (
+              <div key={i} className="mt-2 rounded-xl border border-borde bg-hundido p-2 text-sm">
+                <p className="text-suave">Nota del atleta al terminar el día</p>
+                <p className="whitespace-pre-line">{n}</p>
+              </div>
+            ))}
             <ul className="mt-2 flex flex-col gap-2">
               {dia.ejercicios.map((e) => (
                 <li key={e.id}>

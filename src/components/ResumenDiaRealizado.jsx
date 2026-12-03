@@ -23,7 +23,7 @@ function Fila({ ej }) {
   )
 }
 
-export default function ResumenDiaRealizado({ resumen }) {
+export default function ResumenDiaRealizado({ resumen, nota = null }) {
   // Rutina híbrida: se mantiene el orden por bloques (halterofilia primero) con un subtítulo.
   const bloques = ['halterofilia', 'musculacion']
     .map((b) => ({ b, filas: resumen.ejercicios.filter((e) => e.bloque === b) }))
@@ -48,6 +48,12 @@ export default function ResumenDiaRealizado({ resumen }) {
         ))
       ) : (
         <ul className="flex flex-col gap-2">{resumen.ejercicios.map((e) => <Fila key={e.id} ej={e} />)}</ul>
+      )}
+      {nota && (
+        <div className="rounded-xl border border-borde bg-hundido px-3 py-2">
+          <p className="text-sm text-suave">Nota del entrenamiento</p>
+          <p className="whitespace-pre-line">{nota}</p>
+        </div>
       )}
     </section>
   )

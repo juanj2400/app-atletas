@@ -11,6 +11,7 @@ import { MarcoAdmin } from '../components/MarcoApp'
 import { textoTipo } from '../lib/tiposEjercicio'
 import { etiquetaImplemento } from '../lib/implementos'
 import FormEjercicio from './FormEjercicio'
+import EliminarEjercicio from './EliminarEjercicio'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 
 const normalizar = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -95,6 +96,7 @@ export default function Ejercicios() {
   const [editando, setEditando] = useState(null) // id del ejercicio cuyos MÚSCULOS se editan
   const [claveNuevo, setClaveNuevo] = useState(0) // al cambiar, el formulario de «Nuevo» se vacía
   const [formEj, setFormEj] = useState(null)     // null | 'nuevo' | id del ejercicio cuyos DATOS se editan
+  const [eliminando, setEliminando] = useState(null) // id del ejercicio cuyo panel «Eliminar» está abierto
 
   useEffect(() => {
     let cancelado = false
@@ -197,6 +199,9 @@ export default function Ejercicios() {
                       {formEj !== e.id && (
                         <button type="button" onClick={() => setFormEj(e.id)} className={`${BOTON_SEC} md:min-h-9`}>Datos</button>
                       )}
+                      {eliminando !== e.id && (
+                        <button type="button" onClick={() => setEliminando(e.id)} className={`${BOTON_SEC} text-alerta md:min-h-9`}>Eliminar</button>
+                      )}
                     </div>
                     {editando === e.id && (
                       <div className="basis-full">
@@ -204,6 +209,16 @@ export default function Ejercicios() {
                           ejercicio={e} asignados={asignados} grupos={grupos}
                           onCancelar={() => setEditando(null)}
                           onGuardado={() => { setEditando(null); setVersion((v) => v + 1) }}
+                        />
+                      </div>
+                    )}
+                    {eliminando === e.id && (
+                      <div className="basis-full">
+                        <EliminarEjercicio
+                          ejercicio={e}
+                          onCancelar={() => setEliminando(null)}
+                          onAbrirDatos={() => { setEliminando(null); setFormEj(e.id) }}
+                          onEliminado={() => { setEliminando(null); setEditando((x) => (x === e.id ? null : x)); setVersion((v) => v + 1) }}
                         />
                       </div>
                     )}

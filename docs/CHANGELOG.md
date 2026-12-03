@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-02 · Eliminar ejercicios (admin) y más opciones en el asistente de rutina
+- **Sin SQL ni migración.** Se puede subir el código directamente.
+- **feat (entrenador, Biblioteca de ejercicios):** botón «Eliminar» en cada ejercicio. Primero revisa si está en rutinas, tiene series de atletas o cierres: si se usa, no deja eliminarlo, muestra cuántos usos tiene y ofrece abrir «Datos» para marcarlo como restringido; si no se usa, pide confirmación y lo borra. No hay borrado forzado (decisión del dueño).
+- **feat (entrenador, Asistente de rutina):** duración de la sesión (45/60/75/90 min: limita ejercicios por día, quita primero los aislados menos importantes), preferencia (equilibrada / más compuestos / más máquinas), implementos disponibles (solo opción A) y ejercicios específicos: incluir (máx. 6, se fuerzan en el primer día que trabaje su músculo) o excluir (nunca se eligen). Con valores neutros la rutina generada es idéntica a la de antes.
+- **Nuevos/tocados:** `admin/EliminarEjercicio.jsx`, `lib/usoEjercicio.js`, `lib/cargarUsoEjercicio.js` (nuevos); `admin/Ejercicios.jsx`, `admin/AsistenteRutina.jsx`, `lib/generadorRutina.js`. Docs: `AGENTS.md` (29 y 32), `docs/ARQUITECTURA.md` (6j, 6j-bis), `docs/REQUERIMIENTOS.md`.
+- **Verificado:** `npm run build` OK; lógica pura probada con `node` y una biblioteca sintética (22 comprobaciones: valores neutros = rutina idéntica, tope por duración, recorte conserva compuestos, filtro de implementos, preferencias, incluir/excluir y su conflicto, isométrico avisado, combinación con A/B + cardio + prioritarios, textos de uso y error 23503). **Sin verificar:** las pantallas en navegador/celular, el borrado contra tu Supabase real (RLS y claves foráneas) ni el asistente con tu biblioteca real.
+- **Riesgos/deuda:** `EJERCICIOS_POR_DURACION` y los bonos de preferencia son criterio propio; si tu biblioteca tiene muchos ejercicios sin `implemento` clasificado, el filtro por implementos los deja fuera (avisa); los incluidos solo aplican a la opción A; entre la revisión de uso y el borrado alguien podría usar el ejercicio, pero la clave foránea lo bloquea y se muestra un mensaje.
+
 ## 2026-12-02 · «Qué debo sentir» en el ejercicio y nota opcional al terminar el día
 - **db (migración 47, aplicar ANTES del código):** `exercises.pista_sensacion` (text, 1–300) y `routine_day_completions.nota` (text, 1–500), ambas nullable. Sin drop ni delete; se puede repetir. Sin cambios de RLS.
 - **feat (atleta, Entrenar › día):** el recuadro desplegable «Cómo se hace» se reemplaza por «Qué debo sentir», siempre visible: «Trabaja» (músculos con factor 1), «Ayudan» (factor <1) y la pista de intención del entrenador. Antes de «Terminar rutina» aparece un campo «Nota del entrenamiento (opcional)» (máx. 500) que se guarda con el cierre del día, también sin señal.

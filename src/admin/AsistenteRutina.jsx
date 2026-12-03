@@ -2,7 +2,7 @@
 // AsistenteRutina — creación guiada de una rutina BASE para un atleta (solo entrenador, pensado para escritorio).
 //
 // Una sola pantalla: a la izquierda las respuestas (días, prioridad, músculos, halterofilia, fuerza base,
-// cardio, opciones A/B) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
+// cardio, opciones A/B, duración, preferencia, implementos y ejercicios incluidos/excluidos) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
 // puro). Nada se guarda hasta pulsar «Crear rutina»: entonces la RPC `crear_rutina_guiada` (migración 42) crea
 // todo en una sola operación, en BORRADOR, y se abre el editor de siempre para ajustarla.
 // =====================================================================
@@ -14,7 +14,9 @@ import { MarcoAdmin } from '../components/MarcoApp'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { aNumero } from '../lib/numeros'
 import { MODALIDADES } from '../lib/cardio'
-import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
+import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
+import { IMPLEMENTOS } from '../lib/implementos'
+import SelectorEjercicio from './SelectorEjercicio'
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
 const claseToggle = (activo) =>
@@ -23,6 +25,11 @@ const PRIORIDADES = [
   { valor: 'fuerza', etiqueta: 'Fuerza' },
   { valor: 'hipertrofia', etiqueta: 'Hipertrofia' },
   { valor: 'equilibrado', etiqueta: 'Equilibrado' },
+]
+const PREFERENCIAS = [
+  { valor: 'equilibrada', etiqueta: 'Equilibrada', ayuda: 'Mezcla compuestos y aislados como siempre.' },
+  { valor: 'compuestos', etiqueta: 'Más compuestos', ayuda: 'Los aislados de pecho, espalda, cuádriceps e isquios pasan a ser compuestos.' },
+  { valor: 'maquinas', etiqueta: 'Más máquinas', ayuda: 'Prefiere máquinas y poleas a la barra (útil con lesiones o para principiantes).' },
 ]
 const ENFASIS = [
   { valor: 'arranque', etiqueta: 'Arranque' },
@@ -96,7 +103,9 @@ export default function AsistenteRutina() {
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '20',
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
+    duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
   })
+  const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
   const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
 
   useEffect(() => {
@@ -144,6 +153,11 @@ export default function AsistenteRutina() {
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
       listaNegra: datos.listaNegra,
+      duracionMin: f.duracionMin || null,
+      preferencia: f.preferencia,
+      implementos: f.implementos,
+      ejerciciosIncluir: f.incluir,
+      ejerciciosExcluir: f.excluir,
     }, datos.biblioteca, datos.grupos)
   }, [datos, f])
 
@@ -158,6 +172,24 @@ export default function AsistenteRutina() {
     })
     setError('')
   }
+
+  function alternarImplemento(valor) {
+    setF((x) => ({ ...x, implementos: x.implementos.includes(valor) ? x.implementos.filter((v) => v !== valor) : [...x.implementos, valor] }))
+    setError('')
+  }
+
+  // Un ejercicio está en una sola lista: al pasarlo a «incluir» sale de «excluir» y al revés.
+  function elegirEspecifico(modo, ejercicio) {
+    const otro = modo === 'incluir' ? 'excluir' : 'incluir'
+    setF((x) => {
+      if (x[modo].includes(ejercicio.id)) return x
+      if (modo === 'incluir' && x.incluir.length >= MAX_INCLUIDOS) return x
+      return { ...x, [modo]: [...x[modo], ejercicio.id], [otro]: x[otro].filter((i) => i !== ejercicio.id) }
+    })
+    setSelector(null)
+    setError('')
+  }
+  const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
 
   async function crear() {
     if (!resultado || creando) return
@@ -216,6 +248,64 @@ export default function AsistenteRutina() {
                 )
               })}
             </div>
+          </Seccion>
+
+          <Seccion titulo="Duración y estilo" ayuda="Afina cuántos ejercicios caben por día y qué tipo se prefiere.">
+            <p className="text-sm text-suave">Duración de la sesión</p>
+            <div className="grid grid-cols-5 gap-2" role="group" aria-label="Duración de la sesión">
+              <button type="button" aria-pressed={f.duracionMin === 0} onClick={() => poner('duracionMin', 0)} className={claseToggle(f.duracionMin === 0)}>Libre</button>
+              {DURACIONES.map((m) => (
+                <button key={m} type="button" aria-pressed={f.duracionMin === m} onClick={() => poner('duracionMin', m)} className={claseToggle(f.duracionMin === m)}>{m}</button>
+              ))}
+            </div>
+            <p className="text-xs text-suave">
+              {f.duracionMin ? `${f.duracionMin} min: hasta ${EJERCICIOS_POR_DURACION[f.duracionMin]} ejercicios por día (criterio de partida). Se quitan primero los aislados menos importantes.` : 'Sin límite de duración: se usan las plantillas completas.'}
+            </p>
+            <p className="text-sm text-suave">Preferencia de ejercicios</p>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Preferencia de ejercicios">
+              {PREFERENCIAS.map((x) => (
+                <button key={x.valor} type="button" aria-pressed={f.preferencia === x.valor} onClick={() => poner('preferencia', x.valor)} className={claseToggle(f.preferencia === x.valor)}>{x.etiqueta}</button>
+              ))}
+            </div>
+            <p className="text-xs text-suave">{PREFERENCIAS.find((x) => x.valor === f.preferencia)?.ayuda}</p>
+          </Seccion>
+
+          <Seccion titulo="Implementos disponibles" ayuda="Solo para la opción A (gimnasio). Sin marcar ninguno se usan todos. Los ejercicios sin implemento clasificado no se eligen si filtras.">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Implementos disponibles">
+              {IMPLEMENTOS.map((i) => (
+                <button key={i.valor} type="button" aria-pressed={f.implementos.includes(i.valor)} onClick={() => alternarImplemento(i.valor)} className={claseToggle(f.implementos.includes(i.valor))}>{i.etiqueta}</button>
+              ))}
+            </div>
+          </Seccion>
+
+          <Seccion titulo="Ejercicios específicos" ayuda={`Incluir (hasta ${MAX_INCLUIDOS}) fuerza un ejercicio en el primer día que trabaje su músculo (opción A). Excluir hace que nunca se elija. Los isométricos y de halterofilia no aplican aquí.`}>
+            {[
+              { modo: 'incluir', titulo: 'Incluir', vacio: 'Ninguno: el asistente elige solo.', boton: 'Elegir ejercicio a incluir', tope: f.incluir.length >= MAX_INCLUIDOS },
+              { modo: 'excluir', titulo: 'Excluir', vacio: 'Ninguno.', boton: 'Elegir ejercicio a excluir', tope: false },
+            ].map((g) => (
+              <div key={g.modo} className="flex flex-col gap-2">
+                <p className="text-sm text-suave">{g.titulo}</p>
+                {f[g.modo].length === 0 ? <p className="text-xs text-suave">{g.vacio}</p> : (
+                  <ul className="flex flex-wrap gap-2">
+                    {f[g.modo].map((id) => (
+                      <li key={id} className="flex items-center gap-1 rounded-full bg-hundido py-1 pl-3 pr-1 text-sm">
+                        {nombres.get(id) ?? 'Ejercicio'}
+                        <button type="button" onClick={() => quitarEspecifico(g.modo, id)} aria-label={`Quitar ${nombres.get(id) ?? 'ejercicio'} de la lista de ${g.titulo.toLowerCase()}`} className="min-h-9 min-w-9 rounded-full text-suave hover:bg-elevada">×</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {selector === g.modo ? (
+                  <SelectorEjercicio
+                    listaNegra={new Set(datos.listaNegra)} esIsometrico={false} avisarRestringidos={false}
+                    titulo={g.boton} textoBoton={g.titulo}
+                    onElegir={(ej) => elegirEspecifico(g.modo, ej)} onCerrar={() => setSelector(null)}
+                  />
+                ) : (
+                  <div><button type="button" onClick={() => setSelector(g.modo)} disabled={g.tope} className={BOTON_SEC}>{g.tope ? `Máximo ${MAX_INCLUIDOS}` : g.boton}</button></div>
+                )}
+              </div>
+            ))}
           </Seccion>
 
           <Seccion titulo="Halterofilia" ayuda="Activa el modo híbrido: bloque de halterofilia antes de la musculación, con % del RM.">

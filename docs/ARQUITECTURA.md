@@ -1,5 +1,5 @@
 # ARQUITECTURA — MyProgress
-> Última actualización: 2026-12-03 (migración 50: corte definitivo a los motores V2) · Mantener al día según `AGENTS.md`.
+> Última actualización: 2026-12-03 (migración 51: marca base automática de los motores) · Mantener al día según `AGENTS.md`.
 
 ## 1. Visión y Stack
 SPA (sin backend propio). El navegador habla directo con Supabase; la seguridad real reside en **PostgreSQL RLS**. Hosting en Cloudflare vía `git push`.
@@ -92,6 +92,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 10. **Diseño UI:** Solo modo oscuro (`fondo: #0F1115`, `superficie: #181B22`, `hundido: #12151B`, `borde: #2A2F3A`, `texto: #E8EAEE`, `suave: #A3A9B5`, `primario: #2F5FE3`, `enlace: #7AA2FF`, `alerta: #F0A040`). Táctil >= 44px (`min-h-11`). Tokens nuevos: `elevada: #1E222B`, `borde-suave: #22262F`, `borde-campo: #5B6372` (contraste de campos, no bajar), `primario-fuerte: #4C7DF0`, `exito: #4CC38A`, `halterofilia: #B9A4F0`, `musculacion: #6CC5B8`; números con `tabular-nums` global. Anchos: celular una columna (atleta `max-w-md`, admin `max-w-3xl`); desde `md:` el contenido crece (`CONTENIDO_ATLETA` hasta `max-w-3xl`, `CONTENIDO_ADMIN` hasta `max-w-5xl`) y aparece la barra lateral de `components/MarcoApp.jsx` (logo, usuario/rol, navegación, «Cerrar sesión»); la barra inferior del atleta es `md:hidden`. `Encabezado` oculta usuario y «Salir» en `md:`. Pantallas sin sesión usan `PaginaCentrada` y `Logo`. Las gráficas leen los colores con `var(--color-*)` (`coloresGrafico.js`) y comparten estilo (`estiloGrafico.js`) y marco con alto responsive (`CajaGrafico`, sin importar Recharts). `CONTENIDO_ATLETA` llega a `max-w-5xl` en `lg:`.
 
 **Motores V2 (fase 1):** `lib/motores/` son funciones puras (estado + prescripción + sesión → estado nuevo + decisión), sin RPE/RIR. Sesión omitida o incompleta no cambia nada. Criterio propio en constantes: porcentajes de `SEMANAS` (fuerza) y `PCT_CARGA_ALTA` (halterofilia). Conectados (migración 49): `routine_exercises.progresion_tipo` admite `hipertrofia`/`fuerza`/`halterofilia` (`set_progresion` valida; `fuerza` sube `series` a 4 mínimo) y `routine_logs.fallos` (0–100). `metaMotor.js` recalcula la meta repitiendo las series de la fila (máx. 500); el ciclo de 4 semanas se cuenta desde el lunes de la primera serie. Alertas en «Cargas y progresión».
+
+**Marca base (migración 51):** `marcas_base_motor(p_user_id, p_filas)` (security invoker, solo lectura) calcula el 1RM de partida desde `routine_logs`; `lib/cargarMotores.js` la une con `user_exercise_state` (`baseDelMotor`), que queda como respaldo.
 
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.

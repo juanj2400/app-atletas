@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-03 · Marca de partida automática en fuerza y halterofilia
+- **db (migración 51, aplicar ANTES del código):** función de solo lectura `marcas_base_motor()`. Sin drop ni delete.
+- **fix:** un atleta o ejercicio nuevo ya no queda sin peso para siempre ni hace falta ejecutar `cargar_records_en_estado()`; las series de más de 10 reps ya no inflan el Training Max si hay series más cortas.
+- **Verificado:** migraciones hasta la 51 en PostgreSQL 16 local (historial previo, calibración, aislado, RLS); pruebas de lógica con node. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** el límite de 10 reps es criterio propio; una marca antigua muy alta (antes de una lesión) se sigue usando; los ejercicios ya en ciclo pueden ver cambiar su peso sugerido al aplicar esto.
+
 ## 2026-12-03 · Corte definitivo: se retiran los sistemas de progresión anteriores
 - **db (migración 50, aplicar y subir el código enseguida):** convierte los ejercicios asignados (`doble` → hipertrofia; `escalera` → fuerza o, sin 1RM, hipertrofia), guarda respaldo, agrega `motor_desde`, quita `doble`/`escalera` del CHECK y de `set_progresion` y recarga récords. No borra series ni récords.
 - **refactor:** se eliminó el código de rango de repeticiones y fuerza simple; el asistente crea ejercicios con motor de hipertrofia. La progresión `carga` de isométricos se conserva.

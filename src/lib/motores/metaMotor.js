@@ -58,6 +58,13 @@ const lunesDe = (fecha) => {
 // Semana 0, 1, 2... contada desde el lunes de la primera sesión de la fila
 const indiceSemana = (inicio, fecha) => Math.round(diasEntre(inicio, lunesDe(fecha)) / 7)
 
+// Une las marcas guardadas (user_exercise_state) con el 1RM calculado desde las series.
+// La marca calculada manda; el Training Max sale de ella.
+export function baseDelMotor(estado, marca1RM) {
+  if (marca1RM == null) return estado ?? null
+  return { ...estado, estimado_1rm_kg: Number(marca1RM), training_max_kg: null }
+}
+
 function meta(fila, datos) {
   return { sistema: 'motor', motivo: 'motor', motor: MOTOR_DE_TIPO[fila.progresion_tipo], ...datos }
 }
@@ -118,7 +125,7 @@ function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
   const semana = (actual % SEMANAS.length) + 1
   const p = prescribirFuerza(estado, semana, incrementoKg)
   const nota = p.peso_kg == null
-    ? `Semana ${semana} de 4. Aún no hay un récord con 1RM de este ejercicio: tu entrenador te indica el peso.`
+    ? `Semana ${semana} de 4. Aún no hay marca de este ejercicio: usa un peso que domines y anótalo; desde el siguiente día se calcula solo.`
     : `Semana ${semana} de 4${p.descarga ? ' (descarga)' : ''}: ${p.pct} % de tu Training Max (${formatearKg(estado.training_max_kg)} kg).`
   return meta(fila, { series: p.series, reps: p.reps, peso_kg: p.peso_kg, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
 }
@@ -145,7 +152,7 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
   }
   const peso = prescribirHalterofilia(estado, porcentaje, incrementoKg)
   const nota = peso == null
-    ? 'Falta el RM de referencia: pídeselo a tu entrenador.'
+    ? 'Aún no hay marca: usa un peso que domines y anótalo, o pide tu RM al entrenador.'
     : decision === 'bajar_carga'
       ? 'Hubo fallos técnicos: hoy la carga baja un 5 %.'
       : `${formatearKg(porcentaje)} % de tu RM (${formatearKg(redondearACarga(estado.estimado_1rm_kg, 0.5))} kg). Prioriza la técnica y anota los fallos.`

@@ -37,6 +37,9 @@ import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombr
 
 const porOrden = (a, b) => a.orden - b.orden
 
+// ¿Falló una escritura? Hay error, o no se devolvió ninguna fila (RLS bloqueó el cambio en silencio).
+const fallo = (res) => res.error || !res.data || res.data.length === 0
+
 // Botón de selección (esquema o salto de peso). aria-pressed avisa a los lectores de pantalla si está marcado.
 const claseToggle = (activo) =>
   `min-h-11 rounded-xl border text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
@@ -218,8 +221,14 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     if (guardando || !hayCambios) return
     const foto = JSON.stringify(f)
     setGuardando(true)
-    const ok = await enviar()
-    setGuardando(false)
+    let ok = false
+    try {
+      ok = await enviar()
+    } catch {
+      setError('No se pudo guardar el ejercicio. Inténtalo de nuevo.')
+    } finally {
+      setGuardando(false) // pase lo que pase, el botón se libera
+    }
     if (ok) {
       setFotoGuardada(foto)
       setCierres((c) => c + 1) // si falló, queda abierto para reintentar sin perder lo escrito
@@ -634,11 +643,15 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
   async function guardarDia() {
     if (!nombre.trim() || !sinGuardar || guardandoDia) return
     setGuardandoDia(true)
-    const ok = await aplicar(
-      supabase.from('routine_days').update({ nombre: nombre.trim(), notas: notas.trim() || null }).eq('id', dia.id).select('id'),
-      'Día guardado.'
-    )
-    setGuardandoDia(false)
+    let ok = false
+    try {
+      ok = await aplicar(
+        supabase.from('routine_days').update({ nombre: nombre.trim(), notas: notas.trim() || null }).eq('id', dia.id).select('id'),
+        'Día guardado.'
+      )
+    } finally {
+      setGuardandoDia(false) // pase lo que pase, el botón se libera
+    }
     if (ok) setCierres((c) => c + 1) // si falló, queda abierto para reintentar sin perder lo escrito
   }
 

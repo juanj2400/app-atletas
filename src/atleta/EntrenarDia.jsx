@@ -428,7 +428,7 @@ export default function EntrenarDia({ atleta = null }) {
           .from('routine_days')
           .select(`
             id, routine_id, nombre, notas,
-            routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre ),
+            routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, bloque_inicio ),
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, descanso_seg, peso_sugerido_kg, notas,
               progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
@@ -473,7 +473,7 @@ export default function EntrenarDia({ atleta = null }) {
         const errorBD = hoy.error ?? previos.error ?? cierres.error ?? completado.error ?? des.errorBD
         if (errorBD) return { error: errorBD }
 
-        const errorMotores = await cargarDatosMotores(usuarioId, d.routine_exercises, inicio)
+        const errorMotores = await cargarDatosMotores(usuarioId, d.routine_exercises, inicio, d.routines?.bloque_inicio)
         if (errorMotores) return { error: errorMotores }
 
         // Los músculos son un extra: si fallan, el día se entrena igual (solo sin esa parte de la tarjeta).

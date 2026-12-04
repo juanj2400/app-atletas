@@ -6,7 +6,7 @@ import { supabase } from './supabase'
 import { baseDelMotor, esFilaConMotor } from './motores/metaMotor'
 
 // Devuelve el error de la base, o null. `antes` = ISO del inicio de hoy.
-export async function cargarDatosMotores(usuarioId, filas, antes) {
+export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null) {
   const conMotor = filas.filter(esFilaConMotor)
   if (conMotor.length === 0) return null
   // Fuerza y halterofilia necesitan un 1RM de partida (migración 51, calculado desde las series)
@@ -25,6 +25,7 @@ export async function cargarDatosMotores(usuarioId, filas, antes) {
   const error = marcas.error ?? estados.error ?? historiales.find((h) => h.error)?.error
   if (error) return error
   conMotor.forEach((fila, i) => {
+    fila.bloque_inicio = bloqueInicio
     const base = estados.data.find((e) => e.exercise_id === fila.exercise_id && e.con_pausa === (fila.pausa_estiramiento === true))
     const marca = marcas.data.find((m) => m.routine_exercise_id === fila.id)?.estimado_1rm_kg
     fila.motorDatos = { historial: historiales[i].data, base: baseDelMotor(base, marca) }

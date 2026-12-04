@@ -1,5 +1,5 @@
 # ARQUITECTURA — MyProgress
-> Última actualización: 2026-12-03 (migración 51: marca base automática de los motores) · Mantener al día según `AGENTS.md`.
+> Última actualización: 2026-12-03 (migración 52: bloque de 4 semanas por rutina) · Mantener al día según `AGENTS.md`.
 
 ## 1. Visión y Stack
 SPA (sin backend propio). El navegador habla directo con Supabase; la seguridad real reside en **PostgreSQL RLS**. Hosting en Cloudflare vía `git push`.
@@ -94,6 +94,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 **Motores V2 (fase 1):** `lib/motores/` son funciones puras (estado + prescripción + sesión → estado nuevo + decisión), sin RPE/RIR. Sesión omitida o incompleta no cambia nada. Criterio propio en constantes: porcentajes de `SEMANAS` (fuerza) y `PCT_CARGA_ALTA` (halterofilia). Conectados (migración 49): `routine_exercises.progresion_tipo` admite `hipertrofia`/`fuerza`/`halterofilia` (`set_progresion` valida; `fuerza` sube `series` a 4 mínimo) y `routine_logs.fallos` (0–100). `metaMotor.js` recalcula la meta repitiendo las series de la fila (máx. 500); el ciclo de 4 semanas se cuenta desde el lunes de la primera serie. Alertas en «Cargas y progresión».
 
 **Marca base (migración 51):** `marcas_base_motor(p_user_id, p_filas)` (security invoker, solo lectura) calcula el 1RM de partida desde `routine_logs`; `lib/cargarMotores.js` la une con `user_exercise_state` (`baseDelMotor`), que queda como respaldo.
+
+**Bloque (migración 52):** `routines.bloque_inicio` (lunes, CHECK) + trigger `routines_fijar_bloque`; `cargarDatosMotores` lo copia a cada fila y `metaMotor` alinea fuerza y halterofilia. `marcas_base_motor` toma como base lo anterior al bloque.
 
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.

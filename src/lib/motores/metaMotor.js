@@ -44,6 +44,8 @@ function sesionesDe(fila, historial, ultimaVez, hoy) {
     const fecha = fechaLocalISO(new Date(s.realizado_en))
     // motor_desde: tras un cambio de sistema solo cuentan las series desde ese día
     if (fecha >= hoy || (fila.motor_desde && fecha < fila.motor_desde)) continue
+    // Fuerza y halterofilia: el ciclo empieza con el bloque de la rutina
+    if (fila.progresion_tipo !== 'hipertrofia' && fila.bloque_inicio && fecha < fila.bloque_inicio) continue
     if (!dias.has(fecha)) dias.set(fecha, [])
     dias.get(fecha).push(s)
   }
@@ -57,6 +59,14 @@ const lunesDe = (fecha) => {
 }
 // Semana 0, 1, 2... contada desde el lunes de la primera sesión de la fila
 const indiceSemana = (inicio, fecha) => Math.round(diasEntre(inicio, lunesDe(fecha)) / 7)
+// Lunes desde el que cuenta el ciclo: el del bloque de la rutina o, sin él, el de la primera serie
+const inicioDeCiclo = (fila, sesiones, hoy) => fila.bloque_inicio ?? lunesDe(sesiones[0]?.fecha ?? hoy)
+
+// Semana 1–4 del bloque en la fecha dada (null sin bloque)
+export function semanaDeBloque(bloqueInicio, hoy = fechaLocalISO()) {
+  if (!bloqueInicio) return null
+  return (Math.max(0, indiceSemana(bloqueInicio, hoy)) % SEMANAS.length) + 1
+}
 
 // Une las marcas guardadas (user_exercise_state) con el 1RM calculado desde las series.
 // La marca calculada manda; el Training Max sale de ella.
@@ -106,8 +116,8 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
 }
 
 function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
-  const inicio = lunesDe(sesiones[0]?.fecha ?? hoy)
-  const actual = indiceSemana(inicio, hoy)
+  const inicio = inicioDeCiclo(fila, sesiones, hoy)
+  const actual = Math.max(0, indiceSemana(inicio, hoy))
   let estado = {
     estimado_1rm_kg: numero(base?.estimado_1rm_kg),
     training_max_kg: numero(base?.training_max_kg) ?? trainingMax(numero(base?.estimado_1rm_kg)),
@@ -134,8 +144,8 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
   const porcentaje = numero(fila.porcentaje_rm)
   if (porcentaje == null) return null
   const prescripcion = { series: fila.series, porcentaje }
-  const inicio = lunesDe(sesiones[0]?.fecha ?? hoy)
-  const bloqueActual = Math.floor(indiceSemana(inicio, hoy) / SEMANAS.length)
+  const inicio = inicioDeCiclo(fila, sesiones, hoy)
+  const bloqueActual = Math.floor(Math.max(0, indiceSemana(inicio, hoy)) / SEMANAS.length)
   let estado = { estimado_1rm_kg: numero(fila.rm_referencia_kg) ?? numero(base?.estimado_1rm_kg) }
   let decision = null
   for (let bloque = 0; bloque <= bloqueActual; bloque++) {
@@ -155,7 +165,7 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
     ? 'Aún no hay marca: usa un peso que domines y anótalo, o pide tu RM al entrenador.'
     : decision === 'bajar_carga'
       ? 'Hubo fallos técnicos: hoy la carga baja un 5 %.'
-      : `${formatearKg(porcentaje)} % de tu RM (${formatearKg(redondearACarga(estado.estimado_1rm_kg, 0.5))} kg). Prioriza la técnica y anota los fallos.`
+      : `Semana ${(Math.max(0, indiceSemana(inicio, hoy)) % SEMANAS.length) + 1} de 4. ${formatearKg(porcentaje)} % de tu RM (${formatearKg(redondearACarga(estado.estimado_1rm_kg, 0.5))} kg). Prioriza la técnica y anota los fallos.`
   return meta(fila, { series: fila.series, reps: fila.reps_max ?? fila.reps_min, peso_kg: peso, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
 }
 

@@ -21,6 +21,7 @@ import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { metaDelDia } from '../lib/descarga'
 import { cargarDatosMotores } from '../lib/cargarMotores'
 import { alertasEntrenador } from '../lib/motores/alertas'
+import { semanaDeBloque } from '../lib/motores/metaMotor'
 import { etiquetaImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometricos'
@@ -168,7 +169,7 @@ export default function CargasAtleta({ atletaId }) {
       const res = await supabase
         .from('routines')
         .select(`
-          id, nombre, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre,
+          id, nombre, modo_hibrido, bloque_inicio, usa_opciones, opcion_a_nombre, opcion_b_nombre,
           routine_days (
             id, orden, nombre,
             routine_exercises (
@@ -195,7 +196,7 @@ export default function CargasAtleta({ atletaId }) {
         if (r.error) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
         logs = r.data
       }
-      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO())
+      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO(), res.data.bloque_inicio)
       if (cancelado) return
       if (errorMotores) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
       setRutina(res.data)
@@ -220,6 +221,15 @@ export default function CargasAtleta({ atletaId }) {
         <p className={`${TARJETA} text-suave`}>Este atleta no tiene una rutina activa: no hay cargas que gestionar.</p>
       </section>
     )
+  }
+
+  // Bloque nuevo: fuerza y halterofilia vuelven a la semana 1 con las marcas logradas hasta ahora
+  async function empezarBloque() {
+    if (!window.confirm('¿Empezar un bloque nuevo esta semana? Fuerza y halterofilia vuelven a la semana 1 y recalculan su marca con lo logrado antes.')) return
+    const r = await supabase.from('routines').update({ bloque_inicio: inicioSemanaISO() }).eq('id', rutina.id).select('id')
+    if (r.error || r.data.length === 0) return setMensaje('No se pudo empezar el bloque. Inténtalo de nuevo.')
+    setMensaje('Bloque nuevo desde esta semana.')
+    setVersion((v) => v + 1)
   }
 
   const porDisciplina = cargasPorDisciplina(rutina)
@@ -248,6 +258,17 @@ export default function CargasAtleta({ atletaId }) {
           ))}
         </div>
       )}
+
+      <div className={`${TARJETA} flex flex-col gap-2`}>
+        <p className="text-sm">
+          {rutina.bloque_inicio
+            ? `Bloque de 4 semanas: vas en la semana ${semanaDeBloque(rutina.bloque_inicio)} (empezó el ${formatearFechaCorta(rutina.bloque_inicio)}). La semana 4 es de descarga en fuerza.`
+            : 'Esta rutina aún no tiene bloque de 4 semanas.'}
+        </p>
+        <button type="button" onClick={empezarBloque} disabled={rutina.bloque_inicio === inicioSemanaISO()} className={BOTON_SEC}>
+          Empezar bloque nuevo esta semana
+        </button>
+      </div>
 
       {mensaje && <p role="status" className="rounded-xl border border-borde bg-superficie p-3 text-enlace">{mensaje}</p>}
 

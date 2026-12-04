@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-03 · Bloque de 4 semanas común a la rutina
+- **db (migración 52, aplicar ANTES del código):** `routines.bloque_inicio`, trigger al activar, relleno de las rutinas activas y `marcas_base_motor` actualizada. Sin drop ni delete.
+- **feat:** fuerza y halterofilia descargan la misma semana; «Cargas y progresión» muestra la semana y permite empezar un bloque nuevo.
+- **Verificado:** migraciones hasta la 52 en PostgreSQL 16 local y pruebas de lógica con node. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** al empezar un bloque, el Training Max se recalcula desde las series (los incrementos de ciclo no reflejados en un récord se pierden); no hay historial de bloques ni sesiones marcadas como omitidas.
+
 ## 2026-12-03 · Marca de partida automática en fuerza y halterofilia
 - **db (migración 51, aplicar ANTES del código):** función de solo lectura `marcas_base_motor()`. Sin drop ni delete.
 - **fix:** un atleta o ejercicio nuevo ya no queda sin peso para siempre ni hace falta ejecutar `cargar_records_en_estado()`; las series de más de 10 reps ya no inflan el Training Max si hay series más cortas.

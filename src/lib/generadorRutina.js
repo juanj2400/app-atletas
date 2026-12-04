@@ -201,7 +201,7 @@ function filaMusculacion(ej, presc, { series, pesoInicial = null } = {}) {
     rpe_objetivo: null,
     pide_rpe: false,
     descanso_seg: presc.descanso,
-    progresion_tipo: peso && pesoInicial == null ? 'ninguna' : 'doble',
+    progresion_tipo: peso && pesoInicial == null ? 'ninguna' : 'hipertrofia',
     incremento_kg: saltoDeImplemento(ej.implemento),
     peso_inicial_kg: pesoInicial,
   }

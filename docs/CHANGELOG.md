@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-03 · Corte definitivo: se retiran los sistemas de progresión anteriores
+- **db (migración 50, aplicar y subir el código enseguida):** convierte los ejercicios asignados (`doble` → hipertrofia; `escalera` → fuerza o, sin 1RM, hipertrofia), guarda respaldo, agrega `motor_desde`, quita `doble`/`escalera` del CHECK y de `set_progresion` y recarga récords. No borra series ni récords.
+- **refactor:** se eliminó el código de rango de repeticiones y fuerza simple; el asistente crea ejercicios con motor de hipertrofia. La progresión `carga` de isométricos se conserva.
+- **fix:** en hipertrofia el último peso usado manda sobre el peso inicial.
+- **Verificado:** migraciones hasta la 50 en PostgreSQL 16 local con ejercicios asignados (conversión, respaldo, RLS, copias); pruebas de lógica con node; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** los convertidos a fuerza pasan a tener 4 series mínimo; sin 1RM no hay peso sugerido; una app sin actualizar puede mostrar los convertidos sin meta.
+
 ## 2026-12-03 · Motores V2 en la rutina (fase 2)
 - **db (migración 49, aplicar ANTES del código):** `progresion_tipo` admite `hipertrofia`, `fuerza` y `halterofilia`; `set_progresion` actualizado; columna `routine_logs.fallos`. Solo `drop constraint` (recreado).
 - **feat:** selector de motor con sugerencia en el editor y en Cargas; meta del día calculada por el motor; campo de fallos en halterofilia; alertas en Cargas. Los ejercicios sin motor siguen igual.

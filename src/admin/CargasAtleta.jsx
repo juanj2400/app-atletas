@@ -8,16 +8,14 @@
 // musculación y se ve una sola lista.
 //
 // Los ajustes se guardan con la función set_progresion (la misma del editor de rutinas).
-// La escalera de fuerza simple se arma en el editor de la rutina; aquí solo se muestra.
 // =====================================================================
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { aNumero } from '../lib/numeros'
 import { BLOQUES, cargasPorDisciplina } from '../lib/bloques'
 import { calcularUltimaVez, inicioDeHoyISO, textoSerie, textoPrescripcion } from '../lib/rutinas'
 import {
-  SISTEMAS_PROGRESION, textoMeta, textoEscalera, normalizarEscalera, formatearKg,
+  SISTEMAS_PROGRESION, textoMeta, formatearKg,
 } from '../lib/progresion'
 import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { metaDelDia } from '../lib/descarga'
@@ -27,7 +25,7 @@ import { etiquetaImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometricos'
 
-const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', doble: 'Rango de repeticiones', escalera: 'Fuerza simple', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
+const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
 const claseToggle = (activo) =>
   `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
 
@@ -60,18 +58,14 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
       return setError('El peso inicial debe estar entre 0 y 1.000 kg.')
     }
     // Estas dos comprobaciones evitan un viaje a la base de datos; la función las repite igual.
-    if (f.tipo === 'doble' && (fila.reps_min == null || fila.reps_max == null || fila.reps_max <= fila.reps_min)) {
-      return setError('Para progresar por rango, define reps mínimas y máximas distintas en el editor de la rutina.')
-    }
-    if (f.tipo === 'escalera' && normalizarEscalera(fila.escalera).length < 2) {
-      return setError('Para fuerza simple, arma la escalera (mínimo 2 pasos) en el editor de la rutina.')
+    if (f.tipo === 'hipertrofia' && (fila.reps_min == null || fila.reps_max == null || fila.reps_max <= fila.reps_min)) {
+      return setError('Para el motor de hipertrofia, define reps mínimas y máximas distintas en el editor de la rutina.')
     }
 
     setGuardando(true)
     const { error: errorBD } = await supabase.rpc('set_progresion', {
       p_routine_exercise_id: fila.id,
       p_tipo: f.tipo,
-      p_escalera: f.tipo === 'escalera' ? fila.escalera : null,
       p_incremento_kg: incremento,
       p_peso_inicial_kg: f.tipo === 'ninguna' ? null : pesoInicial,
     })
@@ -107,12 +101,6 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
         </dd>
         <dt className="text-suave">Peso inicial</dt>
         <dd>{fila.peso_inicial_kg == null ? '—' : `${formatearKg(Number(fila.peso_inicial_kg))} kg`}</dd>
-        {tipoActual === 'escalera' && (
-          <>
-            <dt className="text-suave">Escalera</dt>
-            <dd>{textoEscalera(fila.escalera) || '—'}</dd>
-          </>
-        )}
         <dt className="text-suave">Última vez</dt>
         <dd>
           {ultimaVez
@@ -149,12 +137,6 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
           <input id={`cg-p-${fila.id}`} inputMode="decimal" value={f.pesoInicial} disabled={f.tipo === 'ninguna'}
             onChange={(e) => cambiar('pesoInicial', e.target.value)} className={`${CAMPO} disabled:opacity-50`} />
 
-          {f.tipo === 'escalera' && (
-            <p className="text-xs text-suave">
-              Los pasos de la escalera se arman en el{' '}
-              <Link to={`/admin/rutinas/${rutinaId}`} className="text-enlace underline">editor de la rutina</Link>.
-            </p>
-          )}
           {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { setAbierto(false); setError('') }} className={BOTON_SEC}>Cancelar</button>
@@ -191,7 +173,7 @@ export default function CargasAtleta({ atletaId }) {
             id, orden, nombre,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
+              progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
               exercises ( nombre, implemento, grupo_muscular )
             )
           )

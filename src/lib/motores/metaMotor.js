@@ -42,7 +42,8 @@ function sesionesDe(fila, historial, ultimaVez, hoy) {
     if (vistas.has(clave)) continue
     vistas.add(clave)
     const fecha = fechaLocalISO(new Date(s.realizado_en))
-    if (fecha >= hoy) continue
+    // motor_desde: tras un cambio de sistema solo cuentan las series desde ese día
+    if (fecha >= hoy || (fila.motor_desde && fecha < fila.motor_desde)) continue
     if (!dias.has(fecha)) dias.set(fecha, [])
     dias.get(fecha).push(s)
   }
@@ -75,7 +76,7 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
   const comun = { series: fila.series, estado: { ...estado, exercise_id: fila.exercise_id } }
 
   // Tope semanal: si ya mejoró esta semana, se repite lo logrado.
-  const mejora = mejoraDeLaSemana('doble', ultimaVez?.semana)
+  const mejora = mejoraDeLaSemana(ultimaVez?.semana)
   if (mejora) {
     const peso = Math.max(...mejora.map((s) => Number(s.peso_kg)))
     const reps = Math.max(...mejora.filter((s) => Number(s.peso_kg) === peso).map((s) => Number(s.repeticiones)))
@@ -84,7 +85,7 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
   }
   if (decision === null) {
     const anterior = ultimaVez?.series?.length ? Math.max(...ultimaVez.series.map((s) => Number(s.peso_kg))) : null
-    const peso = numero(fila.peso_inicial_kg) ?? anterior ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg)
+    const peso = anterior ?? numero(fila.peso_inicial_kg) ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg)
     return meta(fila, { ...comun, peso_kg: peso, reps: repsMin, nota: 'Punto de partida: completa todas las series.' })
   }
   const notas = {

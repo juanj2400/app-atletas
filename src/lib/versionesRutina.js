@@ -22,8 +22,8 @@ export function ejerciciosDeFoto(foto) {
 }
 
 function textoProgresion(e) {
-  if (e.progresion_tipo === 'doble') return `Rango de repeticiones (+${formatearKg(e.incremento_kg)} kg)`
-  if (e.progresion_tipo === 'escalera') return `Fuerza simple (+${formatearKg(e.incremento_kg)} kg)`
+  if (e.progresion_tipo === 'doble') return 'Sistema anterior (rango de repeticiones)'
+  if (e.progresion_tipo === 'escalera') return 'Sistema anterior (fuerza simple)'
   if (e.progresion_tipo === 'carga') return `Peso al completar el tiempo (+${formatearKg(e.incremento_kg)} kg)`
   if (e.progresion_tipo === 'hipertrofia') return `Motor hipertrofia (+${formatearKg(e.incremento_kg)} kg)`
   if (e.progresion_tipo === 'fuerza') return 'Motor fuerza (ciclos con Training Max)'
@@ -61,7 +61,6 @@ function descripcion(e) {
 // igual que antes de existir las opciones).
 const sufijoOpcion = (fila) => (opcionDe(fila) === 'B' ? ' (opción B)' : '')
 
-// Escalera de fuerza simple: se compara aparte porque no cabe en un texto corto.
 const clave = (x) => JSON.stringify(x ?? null)
 
 // Compara dos fotos y devuelve la lista de cambios de `nueva` respecto a `anterior`:
@@ -106,9 +105,6 @@ export function compararFotos(anterior, nueva) {
     const antesDesc = new Map(descripcion(previo))
     for (const [etiqueta, texto] of descripcion(e)) {
       if (antesDesc.get(etiqueta) !== texto) lineas.push(`${etiqueta}: ${antesDesc.get(etiqueta)} → ${texto}`)
-    }
-    if (previo.progresion_tipo === 'escalera' && e.progresion_tipo === 'escalera' && clave(previo.escalera) !== clave(e.escalera)) {
-      lineas.push('Escalera de fuerza simple: cambió')
     }
     if ((previo.notas ?? '') !== (e.notas ?? '')) lineas.push('Notas del ejercicio: cambiaron')
 

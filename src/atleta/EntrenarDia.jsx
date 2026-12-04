@@ -431,7 +431,7 @@ export default function EntrenarDia({ atleta = null }) {
             routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre ),
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, descanso_seg, peso_sugerido_kg, notas,
-              progresion_tipo, escalera, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
+              progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               tiempo_seg,
               exercises ( nombre, grupo_muscular, pista_sensacion, video_url, tipo_ejercicio, es_isometrico )
             ),

@@ -19,7 +19,7 @@ import { bloqueDe } from './bloques'
 import { diasEntre } from './ciclos'
 import { fechaLocalISO, formatearFecha } from './fechas'
 import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor'
-import { calcularMeta, formatearKg, normalizarEscalera, textoMeta } from './progresion'
+import { calcularMeta, formatearKg, textoMeta } from './progresion'
 
 export const DIAS_DESCARGA = 7
 export const FACTOR_SERIES = 0.6
@@ -90,13 +90,9 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
   const arranque = fila.peso_inicial_kg ?? fila.peso_sugerido_kg
   const pesoBase = pesoTrabajo ?? (arranque == null ? null : Number(arranque))
 
-  // Series y repeticiones de partida: sin progresar (primer paso de la escalera o rango bajo).
-  let series = fila.series
-  let reps = fila.progresion_tipo === 'doble' ? (fila.reps_min ?? fila.reps_max) : (fila.reps_max ?? fila.reps_min)
-  if (fila.progresion_tipo === 'escalera') {
-    const primero = normalizarEscalera(fila.escalera)[0]
-    if (primero) { series = primero.series; reps = primero.reps }
-  }
+  // Series y repeticiones de partida: sin progresar (el mínimo del rango en hipertrofia).
+  const series = fila.series
+  const reps = fila.progresion_tipo === 'hipertrofia' ? (fila.reps_min ?? fila.reps_max) : (fila.reps_max ?? fila.reps_min)
 
   return {
     sistema: 'descarga',
@@ -139,7 +135,6 @@ export function prescripcionDescarga(fila, meta) {
     ...fila,
     series: meta.series,
     progresion_tipo: 'ninguna',
-    escalera: null,
     // La carga de descarga sale del peso de trabajo real: no se muestra el % del RM asignado.
     porcentaje_rm: null,
     rm_referencia_kg: null,

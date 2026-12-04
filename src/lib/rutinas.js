@@ -4,7 +4,7 @@
 // pantalla ni la base de datos, por eso es fácil comprobar que funcionan.
 // =====================================================================
 import { fechaLocalISO } from './fechas'
-import { formatearKg, normalizarEscalera, textoEscalera } from './progresion'
+import { formatearKg } from './progresion'
 import { textoPorcentaje } from './porcentajeRm'
 import { esFilaIsometrica, textoTiempo } from './isometricos'
 
@@ -27,9 +27,6 @@ export function textoDescanso(seg) {
 
 // "4 × 5-6 reps · descanso 2 min"
 // Halterofilia con porcentaje: "5 × 2 reps · al 75 % del RM (90 kg) · descanso 2 min"
-// En fuerza simple (escalera) el atleta NO ve la secuencia completa: solo las series y reps de su
-// meta actual (`meta`, de calcularMeta). Sin meta se muestra el primer paso; el entrenador ve el
-// resumen de la escalera (textoEscalera) en sus pantallas.
 export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
   // Isométrico: series × tiempo (con peso si lo hay). Sin repeticiones ni porcentaje del RM.
   if (esFilaIsometrica(fila)) {
@@ -48,16 +45,7 @@ export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
     return [`${meta.series} × ${meta.reps ?? textoReps(fila)} reps`, fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`]
       .filter(Boolean).join(' · ')
   }
-  let base
-  if (fila.progresion_tipo === 'escalera' && fila.escalera) {
-    if (resumen) base = `Fuerza simple ${textoEscalera(fila.escalera)}`
-    else {
-      const paso = meta ? { series: meta.series, reps: meta.reps } : normalizarEscalera(fila.escalera)[0]
-      base = paso ? `${paso.series} × ${paso.reps} reps` : `${fila.series} × ${textoReps(fila)} reps`
-    }
-  } else {
-    base = `${fila.series} × ${textoReps(fila)} reps`
-  }
+  const base = `${fila.series} × ${textoReps(fila)} reps`
   return [
     base,
     textoPorcentaje(fila),

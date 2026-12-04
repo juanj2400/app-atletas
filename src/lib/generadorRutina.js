@@ -14,6 +14,7 @@ import { saltoDeImplemento } from './implementos'
 import { planificarCardio } from './planCardio'
 import { SIN_IMPACTO, contraindicado } from './restricciones'
 import { minutosEstimados, umbralesDe } from './umbralesVolumen'
+import { anotarPatron, avisosDePatrones, nuevaCuenta, penalizacionPatron } from './patrones'
 import { calcularVolumen } from './volumen'
 import { cumpleRequisitos, esUnilateral, inventarioDe, pesoMaximoDe } from './equipo'
 
@@ -142,10 +143,11 @@ const factorEn = (ej, musculo) => Number((ej.musculos ?? []).find((m) => m.muscl
 
 // Elige un ejercicio de la biblioteca para un espacio. Determinista: mismo resultado con los mismos datos.
 // `usados` evita repetir el mismo ejercicio en la semana si hay alternativa.
-function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos, permitidos = null, preferencia = 'equilibrada', gimnasio = null, casa = null }) {
+function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos, permitidos = null, preferencia = 'equilibrada', gimnasio = null, casa = null, patrones = null }) {
   const compuesto = rol !== 'aislado'
   const candidatos = biblioteca.filter((ej) => {
     if (ej.restringido || prohibidos.has(ej.id)) return false
+    if (ej.variante_de_id) return false // la variante con pausa (migración 56) la elige el entrenador, no el asistente
     if (ej.es_isometrico) return false // el asistente no sabe prescribir tiempo (migración 46): se agregan a mano
     if (ej.tipo_ejercicio === 'halterofilia') return false
     if (compuesto && ej.tipo_ejercicio === 'aislado') return false
@@ -171,7 +173,7 @@ function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos,
     if (usados.has(ej.id)) p -= 6
     if (opcion === 'A' && ['barra', 'mancuernas', 'polea', 'maquina'].includes(ej.implemento)) p += 1
     if (opcion === 'A' && preferencia === 'maquinas') p += ['maquina', 'polea'].includes(ej.implemento) ? 3 : ej.implemento === 'barra' ? -1 : 0
-    return p - nombre.length / 100
+    return p - penalizacionPatron(patrones, ej) - nombre.length / 100
   }
   return [...candidatos].sort((a, b) => puntuar(b) - puntuar(a) || a.nombre.localeCompare(b.nombre, 'es'))[0]
 }
@@ -355,7 +357,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const filasCardio = (s) => (s ? [{ ...s.A, opcion: 'A' }, ...(usaOpciones ? [{ ...s.B, opcion: 'B' }] : [])] : [])
 
   const marcasHalt = halt?.marcas ?? {}
+  // Equilibrio de patrones de movimiento, llevado aparte para la opción A y la B.
+  const patronesA = nuevaCuenta()
+  const patronesB = nuevaCuenta()
+  const porId = new Map(biblioteca.map((e) => [e.id, e]))
+
   const diasSalida = plantilla.map((tpl, idx) => {
+    patronesA.dia.clear()
+    patronesB.dia.clear()
     const ejercicios = []
     const tipoHalt = posHalt.get(idx)
 
@@ -435,13 +444,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
         ej = esp.forzado
         if (!cumpleRequisitos(ej, gimnasio)) avisos.push(`Incluiste «${ej.nombre}», pero pide equipo que no está en el inventario del gimnasio.`)
       }
-      if (!ej) ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rol, opcion: 'A', usados, prohibidos })
+      if (!ej) ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rol, opcion: 'A', usados, prohibidos, patrones: patronesA })
       if (!ej && esp.rolOriginal) { // la preferencia «compuestos» no encontró candidato: se vuelve al aislado de siempre
         p = presc[esp.rolOriginal]
-        ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rolOriginal, opcion: 'A', usados, prohibidos })
+        ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rolOriginal, opcion: 'A', usados, prohibidos, patrones: patronesA })
       }
       if (!ej) { avisos.push(`Sin ejercicio disponible para ${esp.musculo} (${esp.rol}) en «${tpl.nombre}».`); continue }
       usados.add(ej.id)
+      anotarPatron(patronesA, porId.get(ej.id))
       const extraSerie = esPrioritario && esp.rol !== 'aislado' ? 1 : 0
       // Con mucho cardio se quita una serie a los aislados de pierna que no sean prioritarios.
       const recorte = plan.cargaAlta && esp.rol === 'aislado' && !esPrioritario && !esp.forzado && MUSCULOS_PIERNA.includes(esp.musculo) && p.series > 2 ? 1 : 0
@@ -461,13 +471,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       const usadosB = new Set()
       for (const f of filas) {
         let rol = f.espacio.rol
-        let ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos })
+        let ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos, patrones: patronesB })
         if (!ejB && casa) { // con poco equipo puede no haber compuesto (o aislado): se usa el otro tipo
           rol = rol === 'aislado' ? 'secundario' : 'aislado'
-          ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos })
+          ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos, patrones: patronesB })
         }
         if (!ejB) { avisos.push(`Opción B: sin ejercicio de casa para ${f.espacio.musculo} en «${tpl.nombre}» (día ${idx + 1}).`); continue }
         usadosB.add(ejB.id)
+        anotarPatron(patronesB, ejB)
         const filaB = filaCasa(ejB, rol, f.fila.series)
         parejas.set(f.fila, filaB)
         ejercicios.push(filaB)
@@ -574,6 +585,8 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   // Orden de la sesión: halterofilia, compuestos pesados, secundarios y por último aislados.
   const orden = (x) => (x.bloque === 'halterofilia' ? -1 : rangos.get(x) ?? 3)
   for (const d of diasSalida) d.ejercicios.sort((a, b) => (a.opcion ?? 'A').localeCompare(b.opcion ?? 'A') || orden(a) - orden(b))
+
+  avisos.push(...avisosDePatrones(diasSalida.flatMap((d) => d.ejercicios).filter((x) => (x.opcion ?? 'A') === 'A' && x.bloque === 'musculacion'), biblioteca))
 
   const volumen = medirVolumen()
   if (umbrales) {

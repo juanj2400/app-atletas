@@ -120,7 +120,7 @@ export default function AsistenteRutina() {
       try {
         const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
-          traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico').order('nombre')),
+          traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico, variante_de_id').order('nombre')),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
           supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
           supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),

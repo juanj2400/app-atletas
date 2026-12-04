@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Asistente: equilibrio por patrones de movimiento
+- **feat:** el asistente deduce el patrón de cada compuesto por el nombre (`lib/patrones.js`), evita repetirlo en el día, lo reparte en la semana y avisa si hay mucho más empuje que tracción o falta sentadilla/zancada o bisagra. Sin migración.
+- **fix:** el asistente ya no elige solo las variantes «· con pausa» (migración 56); si el entrenador la pone en «incluir», se usa. Reemplaza la nota anterior según la cual bastaba la penalización por nombre.
+- **Verificado:** 60 combinaciones con la biblioteca exportada más variantes simuladas (patrones repetidos en un día: 52 de 696; antes 120 de 652); pruebas previas del asistente y motores con tsx (una aserción de equipo ahora admite goblet en casa con mancuernas); sintaxis y `no-undef` con ESLint en `src/` (único aviso: `IDBKeyRange`, global del navegador). **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** el patrón sale del nombre (criterio propio); un ejercicio renombrado o nuevo puede quedar sin clasificar.
+
 ## 2026-12-04 · Variante «con pausa» como ejercicio propio (reemplaza el interruptor)
 - **db (migración 56, aplicar ANTES del código):** `exercises.variante_de_id` (una variante por ejercicio) y RPC `crear_variante_pausa` / `cambiar_variante_pausa` (solo admin). Solo `drop constraint` de su propia restricción (repetible); sin delete. Las columnas `pausa_estiramiento` / `con_pausa` se conservan como legado.
 - **feat:** en el editor, «¿Con pausa en el máximo estiramiento? Sí/No» se reemplazó por «Variante del ejercicio: Normal / Con pausa». «Con pausa» crea (si no existe) y usa el ejercicio «<nombre> · con pausa» de la biblioteca: el nombre se ve en rutina, entreno, Récords y Cargas, y los récords se separan solos. Filas antiguas con pausa: se pasan a la variante o se apaga la marca.

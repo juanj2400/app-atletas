@@ -26,6 +26,7 @@ import { motorSugerido } from '../lib/motores/metaMotor'
 import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
+import { esVariantePausa, filaConPausa } from '../lib/variantes'
 import { MAX_LARGO_NOMBRE_OPCION, OPCIONES, conteoOpcion, etiquetaOpcion, filasDeOpcion, textoConteo, usaOpciones } from '../lib/opcionesRutina'
 import {
   SISTEMAS_PROGRESION, SALTOS_PESO, formatearKg,
@@ -55,7 +56,6 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     repsMin: String(fila.reps_min ?? ''),
     repsMax: String(fila.reps_max ?? ''),
     bloque: bloqueDe(fila), // 'halterofilia' o 'musculacion' (solo cuenta en rutinas híbridas)
-    pausa: fila.pausa_estiramiento === true, // ¿se hace con pausa en el máximo estiramiento? (migración 35)
     descanso: String(fila.descanso_seg ?? ''),
     notas: fila.notas ?? '',
     // Isométricos (migración 46): tiempo por serie y peso opcional (el peso de partida va en peso_sugerido_kg).
@@ -76,6 +76,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
   const [guardando, setGuardando] = useState(false)
   const [reemplazando, setReemplazando] = useState(false) // ¿está abierto el selector para reemplazar el ejercicio?
   const [cambiando, setCambiando] = useState(false) // ¿se está reemplazando ahora mismo?
+  const [cambiandoVariante, setCambiandoVariante] = useState(false) // ¿se está cambiando entre normal y con pausa?
   // Sube en 1 cada vez que el ejercicio se guarda bien: la tarjeta se pliega sola (ver `cerrarSenal` en Plegable).
   const [cierres, setCierres] = useState(0)
   const hayCambios = JSON.stringify(f) !== fotoGuardada
@@ -145,7 +146,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
     // 1) Datos básicos del ejercicio. Va primero porque set_progresion revisa las reps ya guardadas.
     const base = await supabase.from('routine_exercises')
       .update({
-        series, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: null, pide_rpe: false, pausa_estiramiento: esHalter ? false : f.pausa, // la app ya no usa RPE
+        series, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: null, pide_rpe: false, // la app ya no usa RPE; la pausa ya no se guarda aquí (migración 56: es un ejercicio aparte)
         bloque: hibrido ? f.bloque : 'musculacion',
         porcentaje_rm: trabajo.porcentaje, rm_referencia_kg: trabajo.rm,
         descanso_seg: descanso, notas: f.notas.trim() || null,
@@ -266,6 +267,44 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
       `Ejercicio reemplazado por ${nuevo.nombre}. Revisa su peso inicial y su RM si los usabas.`,
     )
   }
+
+  // Variante con pausa (migración 56): es un ejercicio propio de la biblioteca («<nombre> · con pausa»). Cambiar
+  // la fila entre normal y con pausa la mueve de ejercicio con la RPC `cambiar_variante_pausa` (crea la variante si
+  // no existe y conserva orden, series, reps, descanso, notas y progresión; reinicia peso inicial, RM y % del RM).
+  async function cambiarVariante(conPausa) {
+    if (cambiandoVariante) return
+    const soloApagar = !conPausa && !esVariantePausa(fila.exercises) // fila antigua con el interruptor encendido
+    const detalle = soloApagar
+      ? 'Solo se apaga la marca antigua de pausa de esta fila. Las series ya hechas no cambian.'
+      : 'Si la variante no existe en la biblioteca, se crea sola. Se conservan el orden, el bloque, las series, las repeticiones, '
+        + 'el descanso y las notas. Se reinician el peso inicial, el RM de referencia y el % del RM, porque cambia de ejercicio. '
+        + 'La variante con pausa tiene sus propios récords.'
+    const pregunta = conPausa
+      ? `¿Cambiar «${fila.exercises.nombre}» por su variante con pausa?`
+      : `¿Volver a la versión normal de «${fila.exercises.nombre}»?`
+    if (!window.confirm(`${pregunta}\n\n${detalle}`)) return
+    setCambiandoVariante(true)
+    const { data, error: errorBD } = await supabase.rpc('cambiar_variante_pausa', {
+      p_routine_exercise_id: fila.id,
+      p_con_pausa: conPausa,
+    })
+    setCambiandoVariante(false)
+    if (errorBD) {
+      // Los mensajes de la función ya vienen redactados en español (código P0001 o 42501).
+      const redactado = errorBD.code === 'P0001' || errorBD.code === '42501'
+      return setError(redactado ? errorBD.message : 'No se pudo cambiar la variante. Inténtalo de nuevo.')
+    }
+    const nombreNuevo = data?.nombre ?? 'la variante elegida'
+    // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina (la fila se vuelve a montar con el ejercicio nuevo).
+    aplicar(
+      Promise.resolve({ data: [{ id: fila.id }], error: null }),
+      soloApagar ? 'Marca de pausa quitada.' : `Ahora usa «${nombreNuevo}». Revisa su peso inicial y su RM si los usabas.`,
+    )
+  }
+
+  const conPausa = filaConPausa(fila)
+  const esVariante = esVariantePausa(fila.exercises)
+  const bloqueaVariante = hayCambios || guardando || cambiando || reemplazando || cambiandoVariante
 
   const mini = 'text-xs text-suave'
   return (
@@ -444,21 +483,27 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
         </p>
       )}
 
-      {/* Pausa en máximo estiramiento: es una variante distinta; en Récords no se mezcla con la normal.
-          No aplica a isométricos ni a halterofilia (levantamientos olímpicos): allí se guarda siempre sin pausa. */}
+      {/* Variante con pausa (migración 56): es un ejercicio propio de la biblioteca y su nombre lo dice
+          («<nombre> · con pausa»). No aplica a isométricos ni a halterofilia (levantamientos olímpicos). */}
       {!esIso && !esHalter && (
       <div className="mt-3">
-        <p className={mini}>¿Con pausa en el máximo estiramiento?</p>
+        <p className={mini}>Variante del ejercicio</p>
         <div className="mt-1 grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={f.pausa} onClick={() => cambiar('pausa', true)} className={claseToggle(f.pausa)}>
-            Sí
+          <button type="button" aria-pressed={!conPausa} disabled={bloqueaVariante} onClick={() => { if (conPausa) cambiarVariante(false) }} className={claseToggle(!conPausa)}>
+            Normal
           </button>
-          <button type="button" aria-pressed={!f.pausa} onClick={() => cambiar('pausa', false)} className={claseToggle(!f.pausa)}>
-            No
+          <button type="button" aria-pressed={conPausa} disabled={bloqueaVariante} onClick={() => { if (!esVariante) cambiarVariante(true) }} className={claseToggle(conPausa)}>
+            Con pausa
           </button>
         </div>
         <p className="mt-1 text-xs text-suave">
-          Las series con pausa y sin pausa tienen récords separados. Cambiarlo no modifica las series ya hechas.
+          {cambiandoVariante
+            ? 'Cambiando de variante...'
+            : esVariante
+              ? 'Este ejercicio es la variante con pausa de la biblioteca: su nombre lo indica y tiene sus propios récords.'
+              : conPausa
+                ? 'Esta fila usa la marca antigua de pausa. Pulsa «Con pausa» para pasarla a su ejercicio propio, o «Normal» para quitar la marca.'
+                : 'Pulsa «Con pausa» para usar la variante «con pausa» (se crea sola en la biblioteca y tiene sus propios récords).'}
         </p>
       </div>
       )}
@@ -542,7 +587,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
         </button>
         <button type="button" onClick={quitar} className={`${BOTON_SEC} text-alerta`}>Quitar</button>
       </div>
-      {hayCambios && <p className="mt-1 text-xs text-suave">Guarda los cambios de este ejercicio antes de reemplazarlo.</p>}
+      {hayCambios && <p className="mt-1 text-xs text-suave">Guarda los cambios de este ejercicio antes de reemplazarlo o cambiar su variante.</p>}
       {reemplazando && (
         <div className="mt-3">
           <SelectorEjercicio
@@ -1046,7 +1091,7 @@ export default function EditorRutina() {
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
               progresion_tipo, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               tiempo_seg, peso_sugerido_kg,
-              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento, es_isometrico )
+              exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento, es_isometrico, variante_de_id )
             ),
             routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
           )

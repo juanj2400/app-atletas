@@ -4,6 +4,19 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Variante «con pausa» como ejercicio propio (reemplaza el interruptor)
+- **db (migración 56, aplicar ANTES del código):** `exercises.variante_de_id` (una variante por ejercicio) y RPC `crear_variante_pausa` / `cambiar_variante_pausa` (solo admin). Solo `drop constraint` de su propia restricción (repetible); sin delete. Las columnas `pausa_estiramiento` / `con_pausa` se conservan como legado.
+- **feat:** en el editor, «¿Con pausa en el máximo estiramiento? Sí/No» se reemplazó por «Variante del ejercicio: Normal / Con pausa». «Con pausa» crea (si no existe) y usa el ejercicio «<nombre> · con pausa» de la biblioteca: el nombre se ve en rutina, entreno, Récords y Cargas, y los récords se separan solos. Filas antiguas con pausa: se pasan a la variante o se apaga la marca.
+- **fix:** el asistente (opción B de casa) ya no marca filas con la pausa antigua: la pide en la nota.
+- **Verificado:** migraciones 02–56 en PostgreSQL 16 local (crear, idempotencia, cambiar a variante y volver, fila antigua, isométrico/halterofilia/variante de variante/nombre repetido rechazados, atleta y anon sin permiso; 56 aplicada dos veces); editor probado con jsdom y Supabase simulado; `npm run build`. **Sin verificar:** pantallas en un navegador real ni Supabase real.
+- **Riesgos/deuda:** cambiar de variante reinicia peso inicial, RM y % del RM de esa fila; las series antiguas «con pausa» NO se pasan a la variante nueva (queda decisión del entrenador); si se renombra el ejercicio normal, la variante no cambia de nombre; la biblioteca no tiene aún un botón propio «Crear variante» (se crea desde la fila de la rutina).
+
+## 2026-12-04 · Editor de rutinas: cambios que no se reflejaban hasta recargar
+- **fix:** `EditorRutina.jsx` usaba `fallo(...)` sin definirla (la borró por accidente el commit `e5137f0`). Al agregar, quitar, reemplazar o guardar, el cambio SÍ llegaba a la base, pero `aplicar` lanzaba `ReferenceError` antes de recargar: la pantalla no se actualizaba y el botón quedaba en «Guardando...». Se restauró el helper.
+- **fix:** `guardar` (ejercicio) y `guardarDia` liberan el botón con `try/finally`, así un error inesperado ya no lo deja en «Guardando...».
+- **Verificado:** `npm run build` sin errores; chequeo `no-undef` sobre `src/` sin hallazgos. **Sin verificar:** prueba manual en pantalla ni Supabase real.
+- **Riesgos/deuda:** `fallo` también está duplicada en `BloqueCardio.jsx`; convendría moverla a `src/lib/`.
+
 ## 2026-12-04 · Historial de bloques y sesiones omitidas
 - **db (migración 55, aplicar ANTES del código):** tabla `routine_blocks` con RLS de solo lectura y trigger en `routines`. Sin drop de datos ni delete.
 - **feat:** sección «Bloques» en la ficha del atleta: semanas de cada bloque, sesiones hechas y omitidas.

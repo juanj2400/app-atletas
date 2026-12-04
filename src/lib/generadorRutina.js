@@ -45,10 +45,11 @@ export const PATRON_CASA_SIN_CLASIFICAR = /(goblet|zancada|step-up|subida al caj
 
 const esDeCasa = (ej) => IMPLEMENTOS_CASA.includes(ej.implemento) || (ej.implemento == null && PATRON_CASA_SIN_CLASIFICAR.test(sinTildes(ej.nombre)))
 
-// Opción B con peso limitado en casa: más repeticiones, bajada lenta y, en los compuestos, pausa.
+// Opción B con peso limitado en casa: más repeticiones, bajada lenta y, en los compuestos, una breve pausa abajo
+// (va en la nota: desde la migración 56 la pausa como variante con récord propio es un ejercicio aparte de la biblioteca).
 export const PRESCRIPCION_PESO_LIMITADO = { repsMin: 12, repsMax: 20 }
-export const notaPesoLimitado = (kg) =>
-  `En casa tienes hasta ${String(kg).replace('.', ',')} kg: baja en 3 segundos. Si llegas al tope de peso, mantenlo y suma repeticiones.`
+export const notaPesoLimitado = (kg, conPausa = false) =>
+  `En casa tienes hasta ${String(kg).replace('.', ',')} kg: baja en 3 segundos${conPausa ? ' y haz una breve pausa abajo' : ''}. Si llegas al tope de peso, mantenlo y suma repeticiones.`
 
 // Con inventario de casa manda lo que hay ahí (el peso corporal siempre está disponible).
 function sirveEnCasa(ej, inventario) {
@@ -330,8 +331,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     if (tope == null) return { ...filaMusculacion(ej, p, { series }), opcion: 'B' }
     return {
       ...filaMusculacion(ej, { ...p, ...PRESCRIPCION_PESO_LIMITADO }, { series }),
-      pausa_estiramiento: rol !== 'aislado', // la variante con pausa lleva su propio récord
-      notas: notaPesoLimitado(tope),
+      notas: notaPesoLimitado(tope, rol !== 'aislado'), // la pausa va en la nota: ya no se marca la fila con el interruptor antiguo
       opcion: 'B',
     }
   }

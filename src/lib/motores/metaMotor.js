@@ -134,6 +134,11 @@ function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
   }
   const semana = (actual % SEMANAS.length) + 1
   const p = prescribirFuerza(estado, semana, incrementoKg)
+  // Sin marca todavía: si el entrenador puso un peso inicial, se parte de ahí.
+  const inicial = p.peso_kg == null ? numero(fila.peso_inicial_kg) : null
+  if (inicial != null) {
+    return meta(fila, { series: p.series, reps: p.reps, peso_kg: inicial, nota: `Semana ${semana} de 4. Punto de partida: usa el peso inicial y anota tus series.`, estado: { ...estado, exercise_id: fila.exercise_id } })
+  }
   const nota = p.peso_kg == null
     ? `Semana ${semana} de 4. Aún no hay marca de este ejercicio: usa un peso que domines y anótalo; desde el siguiente día se calcula solo.`
     : `Semana ${semana} de 4${p.descarga ? ' (descarga)' : ''}: ${p.pct} % de tu Training Max (${formatearKg(estado.training_max_kg)} kg).`

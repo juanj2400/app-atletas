@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Asistente: objetivo, nivel, articulaciones y topes de volumen
+- **feat:** objetivo halterofilia, nivel de experiencia, articulaciones a cuidar (preseleccionadas desde las lesiones activas), topes de series semanales, recorte por duración y orden por exigencia. Sin migración.
+- **feat:** la fuerza base nace con el motor de fuerza (salvo en hipertrofia) y arranque, envión y despegues con el de halterofilia.
+- **fix:** el motor de fuerza sin marca usa el peso inicial del ejercicio.
+- **Verificado:** 192 combinaciones con la biblioteca real; rutinas generadas guardadas y activadas en PostgreSQL 16 local; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** contraindicaciones por nombre (criterio propio, no médico); umbrales y tiempos estimados son criterio propio; con articulaciones marcadas puede quedar un músculo sin ejercicio (se avisa).
+
 ## 2026-12-04 · Alertas de progresión en la lista de atletas
 - **feat:** la lista del entrenador muestra ejercicios estancados (2 o más sesiones) o con 3 o más fallos técnicos, con filtro «Solo con alertas de progresión». Sin migración.
 - **Verificado:** pruebas de lógica con node y sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, consultas contra Supabase real.

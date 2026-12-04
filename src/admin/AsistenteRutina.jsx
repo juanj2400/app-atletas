@@ -17,6 +17,8 @@ import { MODALIDADES } from '../lib/cardio'
 import { IMPACTOS_CARDIO, MAX_DIAS_CARDIO, MOMENTOS_CARDIO, OBJETIVOS_CARDIO } from '../lib/planCardio'
 import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO } from '../lib/fechas'
+import { ARTICULACIONES, zonasDeLesiones } from '../lib/restricciones'
+import { NIVELES } from '../lib/umbralesVolumen'
 import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
@@ -27,7 +29,8 @@ const claseToggle = (activo) =>
 const PRIORIDADES = [
   { valor: 'fuerza', etiqueta: 'Fuerza' },
   { valor: 'hipertrofia', etiqueta: 'Hipertrofia' },
-  { valor: 'equilibrado', etiqueta: 'Equilibrado' },
+  { valor: 'equilibrado', etiqueta: 'Híbrido' },
+  { valor: 'halterofilia', etiqueta: 'Halterofilia' },
 ]
 const PREFERENCIAS = [
   { valor: 'equilibrada', etiqueta: 'Equilibrada', ayuda: 'Mezcla compuestos y aislados como siempre.' },
@@ -101,7 +104,7 @@ export default function AsistenteRutina() {
   const [error, setError] = useState('')
 
   const [f, setF] = useState({
-    nombre: '', diasSemana: 4, prioridad: 'equilibrado', prioritarios: [],
+    nombre: '', diasSemana: 4, prioridad: 'equilibrado', prioritarios: [], nivel: 'intermedio', articulaciones: null,
     haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
@@ -115,15 +118,16 @@ export default function AsistenteRutina() {
     let cancelado = false
     async function cargar() {
       try {
-        const [atleta, ejercicios, musculos, grupos, negra, equipo] = await Promise.all([
+        const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
           traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico').order('nombre')),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
           supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
           supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),
           supabase.from('athlete_equipment').select('ubicacion, equipo, peso_max_kg').eq('user_id', atletaId),
+          supabase.from('athlete_injuries').select('zona, fecha_fin').eq('user_id', atletaId).is('fecha_fin', null),
         ])
-        if (atleta.error || grupos.error || negra.error || equipo.error || !atleta.data) throw new Error('carga')
+        if (atleta.error || grupos.error || negra.error || equipo.error || lesiones.error || !atleta.data) throw new Error('carga')
         const porEjercicio = new Map()
         for (const m of musculos) {
           const lista = porEjercicio.get(m.exercise_id) ?? []
@@ -137,6 +141,7 @@ export default function AsistenteRutina() {
           grupos: grupos.data,
           listaNegra: negra.data.map((x) => x.exercise_id),
           inventario: equipo.data,
+          lesiones: lesiones.data,
         })
       } catch {
         if (!cancelado) setErrorCarga('No se pudo cargar la biblioteca de ejercicios o el atleta.')
@@ -160,6 +165,8 @@ export default function AsistenteRutina() {
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
       listaNegra: datos.listaNegra,
       inventario: datos.inventario,
+      nivel: f.nivel,
+      articulaciones: f.articulaciones ?? zonasDeLesiones(datos.lesiones),
       duracionMin: f.duracionMin || null,
       preferencia: f.preferencia,
       implementos: f.implementos,
@@ -235,11 +242,32 @@ export default function AsistenteRutina() {
                 <button key={n} type="button" aria-pressed={f.diasSemana === n} onClick={() => poner('diasSemana', n)} className={claseToggle(f.diasSemana === n)}>{n}</button>
               ))}
             </div>
-            <p className="text-sm text-suave">Prioridad</p>
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Prioridad">
+            <p className="text-sm text-suave">Objetivo</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Objetivo">
               {PRIORIDADES.map((p) => (
-                <button key={p.valor} type="button" aria-pressed={f.prioridad === p.valor} onClick={() => poner('prioridad', p.valor)} className={claseToggle(f.prioridad === p.valor)}>{p.etiqueta}</button>
+                <button key={p.valor} type="button" aria-pressed={f.prioridad === p.valor} onClick={() => { poner('prioridad', p.valor); if (p.valor === 'halterofilia') poner('haltActiva', true) }} className={claseToggle(f.prioridad === p.valor)}>{p.etiqueta}</button>
               ))}
+            </div>
+          </Seccion>
+
+          <Seccion titulo="Nivel y articulaciones" ayuda="El nivel pone topes de series semanales. Las articulaciones marcadas descartan ejercicios por su nombre: no es criterio médico, revisa la rutina.">
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Nivel de experiencia">
+              {NIVELES.map((n) => (
+                <button key={n.valor} type="button" aria-pressed={f.nivel === n.valor} onClick={() => poner('nivel', n.valor)} className={claseToggle(f.nivel === n.valor)}>{n.etiqueta}</button>
+              ))}
+            </div>
+            <p className="text-sm text-suave">
+              Articulaciones a cuidar{datos.lesiones.length > 0 && ` · lesiones activas: ${datos.lesiones.map((l) => l.zona).join(', ')}`}
+            </p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Articulaciones a cuidar">
+              {ARTICULACIONES.map((z) => {
+                const marcadas = f.articulaciones ?? zonasDeLesiones(datos.lesiones)
+                const activo = marcadas.includes(z.valor)
+                return (
+                  <button key={z.valor} type="button" aria-pressed={activo} className={claseToggle(activo)}
+                    onClick={() => poner('articulaciones', activo ? marcadas.filter((v) => v !== z.valor) : [...marcadas, z.valor])}>{z.etiqueta}</button>
+                )
+              })}
             </div>
           </Seccion>
 

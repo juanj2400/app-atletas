@@ -12,6 +12,8 @@
 import { kgDePorcentaje } from './porcentajeRm'
 import { saltoDeImplemento } from './implementos'
 import { planificarCardio } from './planCardio'
+import { SIN_IMPACTO, contraindicado } from './restricciones'
+import { minutosEstimados, umbralesDe } from './umbralesVolumen'
 import { calcularVolumen } from './volumen'
 import { cumpleRequisitos, esUnilateral, inventarioDe, pesoMaximoDe } from './equipo'
 
@@ -62,10 +64,17 @@ export const SERIES_SEMANALES = {
   fuerza: { base: 8, prioritario: 12 },
   hipertrofia: { base: 12, prioritario: 18 },
   equilibrado: { base: 10, prioritario: 15 },
+  halterofilia: { base: 6, prioritario: 10 },
 }
 
 // Prescripción por prioridad y rol del ejercicio en el día.
 export const PRESCRIPCION = {
+  // Objetivo halterofilia: tirones y sentadillas de soporte en 3–6, pocos accesorios.
+  halterofilia: {
+    principal: { series: 4, repsMin: 3, repsMax: 6, descanso: 180 },
+    secundario: { series: 3, repsMin: 4, repsMax: 6, descanso: 120 },
+    aislado: { series: 2, repsMin: 8, repsMax: 12, descanso: 75 },
+  },
   fuerza: {
     principal: { series: 4, repsMin: 4, repsMax: 6, descanso: 180 },
     secundario: { series: 3, repsMin: 6, repsMax: 8, descanso: 120 },
@@ -235,6 +244,8 @@ const posicionesSesiones = (dias, n) => Array.from({ length: n }, (_, i) => Math
 //   { nombre?, objetivo?, diasSemana, prioridad: 'fuerza'|'hipertrofia'|'equilibrado',
 //     musculosPrioritarios: [codigo], cardio: { dias: 0–7, objetivo, impacto, momento, minutos?, maquina? } | null,
 //     edad?: años (para las pulsaciones del cardio),
+//     nivel?: 'principiante'|'intermedio'|'avanzado' (activa los topes de volumen), articulaciones?: [codigo]
+//     (lib/restricciones.js: esos ejercicios nunca se eligen),
 //     halterofilia: { activa, sesiones, enfasis: 'arranque'|'envion'|'ambos', marcas: { arranque, envion } } | null,
 //     fuerzaBase: { activa, marcas: { sentadilla, banca, peso_muerto } } | null,
 //     opciones: { activa, nombreA, nombreB } | null, listaNegra: [exercise_id],
@@ -252,7 +263,16 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const prioritarios = [...new Set(entrada.musculosPrioritarios ?? [])].slice(0, MAX_PRIORITARIOS)
   const listaNegra = new Set(entrada.listaNegra ?? [])
   const excluidos = new Set(entrada.ejerciciosExcluir ?? [])
-  const prohibidos = new Set([...listaNegra, ...excluidos])
+  const zonas = entrada.articulaciones ?? []
+  const lesionados = new Set(biblioteca.filter((ej) => contraindicado(ej, zonas)).map((ej) => ej.id))
+  const prohibidos = new Set([...listaNegra, ...excluidos, ...lesionados])
+  const umbrales = umbralesDe(entrada.nivel)
+  const principiante = entrada.nivel === 'principiante'
+  // Con fuerza, híbrido o halterofilia los básicos de fuerza base van con el motor de fuerza.
+  const basicosConMotorFuerza = prioridad !== 'hipertrofia'
+  const parejas = new Map() // fila A -> fila B, para que un recorte de series valga en las dos
+  const rangos = new WeakMap() // fila -> orden dentro del día (compuesto pesado, secundario, aislado)
+  if (zonas.length) avisos.push(`Por las articulaciones marcadas se descartaron ${lesionados.size} ejercicios (filtro por nombre, no es criterio médico: revisa la rutina).`)
   const tope = EJERCICIOS_POR_DURACION[entrada.duracionMin] ?? MAX_EJERCICIOS_POR_DIA
   const recortar = Boolean(EJERCICIOS_POR_DURACION[entrada.duracionMin])
   const preferencia = PREFERENCIAS.includes(entrada.preferencia) ? entrada.preferencia : 'equilibrada'
@@ -284,7 +304,12 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   // Espacios de cada día (copias): primero se ubican los ejercicios que el entrenador quiere incluir; después, con la
   // preferencia «compuestos», los espacios de aislamiento de músculos grandes pasan a compuestos secundarios.
   const espaciosPorDia = plantilla.map((tpl) => tpl.espacios.map((x) => ({ ...x })))
-  ubicarIncluidos({ biblioteca, ids: entrada.ejerciciosIncluir ?? [], espaciosPorDia, tope, excluidos, listaNegra, avisos })
+  const incluir = (entrada.ejerciciosIncluir ?? []).filter((id) => {
+    if (!lesionados.has(id)) return true
+    avisos.push(`No se incluyó «${biblioteca.find((x) => x.id === id)?.nombre}»: no va con las articulaciones marcadas.`)
+    return false
+  })
+  ubicarIncluidos({ biblioteca, ids: incluir, espaciosPorDia, tope, excluidos, listaNegra, avisos })
   if (preferencia === 'compuestos') {
     for (const espacios of espaciosPorDia) {
       for (const esp of espacios) {
@@ -295,6 +320,11 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
 
   // Fila de la opción B. Con tope de peso en casa cambia la prescripción; nunca toca las filas de la A.
   const filaCasa = (ej, rol, series) => {
+    const fila = armarFilaCasa(ej, rol, series)
+    rangos.set(fila, ej.tipo_ejercicio === 'aislado' ? 3 : rol === 'principal' ? 1 : 2)
+    return fila
+  }
+  const armarFilaCasa = (ej, rol, series) => {
     const p = rol === 'principal' ? presc.secundario : presc[rol]
     const tope = pesoMaximoDe(ej, casa)
     if (tope == null) return { ...filaMusculacion(ej, p, { series }), opcion: 'B' }
@@ -317,7 +347,9 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
 
   // Cardio de la semana (lib/planCardio.js). Pesado = pierna como principal o halterofilia.
   const diaPesado = plantilla.map((tpl, i) => posHalt.has(i) || tpl.espacios.some((x) => x.rol === 'principal' && MUSCULOS_PIERNA.includes(x.musculo)))
-  const plan = planificarCardio(entrada.cardio, diaPesado, entrada.edad ?? null)
+  const cardioPedido = entrada.cardio && zonas.some((z) => SIN_IMPACTO.includes(z)) ? { ...entrada.cardio, impacto: 'bajo' } : entrada.cardio
+  if (cardioPedido !== entrada.cardio && entrada.cardio.impacto !== 'bajo' && entrada.cardio.dias > 0) avisos.push('El cardio quedó de bajo impacto por las articulaciones marcadas.')
+  const plan = planificarCardio(cardioPedido, diaPesado, entrada.edad ?? null)
   avisos.push(...plan.avisos)
   let seriesRecortadas = 0
   const filasCardio = (s) => (s ? [{ ...s.A, opcion: 'A' }, ...(usaOpciones ? [{ ...s.B, opcion: 'B' }] : [])] : [])
@@ -338,7 +370,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
         const rm = marcaValida(marcasHalt[lev.marca]) ? Number(marcasHalt[lev.marca]) : null
         ejercicios.push({
           exercise_id: ej.id, bloque: 'halterofilia', series: lev.series, reps_min: lev.reps, reps_max: lev.reps,
-          rpe_objetivo: null, pide_rpe: false, descanso_seg: lev.descanso, progresion_tipo: 'ninguna',
+          rpe_objetivo: null, pide_rpe: false, descanso_seg: lev.descanso, progresion_tipo: 'halterofilia',
           porcentaje_rm: lev.pct, rm_referencia_kg: rm,
         })
       }
@@ -349,7 +381,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       if (ejT && !(gimnasio && !gimnasio.has('barra'))) {
         ejercicios.push({
           exercise_id: ejT.id, bloque: 'halterofilia', series: tir.series, reps_min: tir.reps, reps_max: tir.reps,
-          rpe_objetivo: null, pide_rpe: false, descanso_seg: tir.descanso, progresion_tipo: 'ninguna',
+          rpe_objetivo: null, pide_rpe: false, descanso_seg: tir.descanso, progresion_tipo: 'halterofilia',
           porcentaje_rm: tir.pct, rm_referencia_kg: rmT,
         })
       }
@@ -414,10 +446,13 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       // Con mucho cardio se quita una serie a los aislados de pierna que no sean prioritarios.
       const recorte = plan.cargaAlta && esp.rol === 'aislado' && !esPrioritario && !esp.forzado && MUSCULOS_PIERNA.includes(esp.musculo) && p.series > 2 ? 1 : 0
       seriesRecortadas += recorte
-      filas.push({
-        espacio: esp,
-        fila: { ...filaMusculacion(ej, p, { series: p.series + extraSerie - recorte, pesoInicial }), opcion: 'A' },
-      })
+      const esBasico = p === PRESCRIPCION_FUERZA_BASE
+      const menos = principiante && esp.rol === 'principal' && p.series > 3 ? 1 : 0
+      const fila = { ...filaMusculacion(ej, p, { series: p.series + extraSerie - recorte - menos, pesoInicial }), opcion: 'A' }
+      // El motor de fuerza necesita 4 series o más.
+      if (esBasico && basicosConMotorFuerza) Object.assign(fila, { progresion_tipo: 'fuerza', series: Math.max(4, fila.series) })
+      rangos.set(fila, esBasico ? 0 : { principal: 1, secundario: 2, aislado: 3 }[ej.tipo_ejercicio === 'aislado' ? 'aislado' : esp.rol])
+      filas.push({ espacio: esp, fila })
     }
     for (const f of filas) ejercicios.push(f.fila)
 
@@ -433,7 +468,9 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
         }
         if (!ejB) { avisos.push(`Opción B: sin ejercicio de casa para ${f.espacio.musculo} en «${tpl.nombre}» (día ${idx + 1}).`); continue }
         usadosB.add(ejB.id)
-        ejercicios.push(filaCasa(ejB, rol, f.fila.series))
+        const filaB = filaCasa(ejB, rol, f.fila.series)
+        parejas.set(f.fila, filaB)
+        ejercicios.push(filaB)
       }
     }
 
@@ -471,7 +508,10 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     musculos,
     grupos: gruposVolumen,
   })
-  const objetivoDe = (codigo) => (prioritarios.includes(codigo) ? SERIES_SEMANALES[prioridad].prioritario : SERIES_SEMANALES[prioridad].base)
+  const objetivoDe = (codigo) => {
+    const pedido = prioritarios.includes(codigo) ? SERIES_SEMANALES[prioridad].prioritario : SERIES_SEMANALES[prioridad].base
+    return umbrales ? Math.min(pedido, prioritarios.includes(codigo) ? umbrales.mrv : umbrales.mav) : pedido
+  }
 
   // Músculos prioritarios por debajo de su objetivo: se agrega un ejercicio de aislamiento en los días con cupo
   // (máximo un ejercicio extra por día y por músculo) hasta llegar al objetivo o quedarse sin días.
@@ -485,14 +525,61 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       const ej = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'A', usados, prohibidos })
       if (!ej) break
       usados.add(ej.id)
-      diasSalida[i].ejercicios.push({ ...filaMusculacion(ej, presc.aislado), opcion: 'A' })
+      const extra = { ...filaMusculacion(ej, presc.aislado), opcion: 'A' }
+      rangos.set(extra, 3)
+      diasSalida[i].ejercicios.push(extra)
       if (usaOpciones) {
         const ejB = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'B', usados: new Set(), prohibidos })
-        if (ejB) diasSalida[i].ejercicios.push(filaCasa(ejB, 'aislado', presc.aislado.series))
+        if (ejB) {
+          const filaB = filaCasa(ejB, 'aislado', presc.aislado.series)
+          parejas.set(extra, filaB)
+          diasSalida[i].ejercicios.push(filaB)
+        }
       }
     }
   }
+  // Recortes: solo series de musculación fuera del motor de fuerza, nunca por debajo de 2.
+  const recortable = (x) => (x.opcion ?? 'A') === 'A' && x.bloque === 'musculacion' && x.progresion_tipo !== 'fuerza' && x.series > 2
+  const quitarSerie = (x) => { x.series -= 1; const b = parejas.get(x); if (b) b.series = x.series }
+  const elMenosImportante = (lista) => [...lista].sort((a, b) => (rangos.get(b) ?? 3) - (rangos.get(a) ?? 3) || b.series - a.series)[0]
+
+  // Tope de volumen (MRV) según el nivel.
+  if (umbrales) {
+    const trabaja = (x, m) => factorEn(biblioteca.find((e) => e.id === x.exercise_id) ?? {}, m) >= 1
+    const pasados = []
+    for (const g of gruposVolumen) {
+      let guardia = 0
+      while ((medirVolumen().filas.find((f) => f.codigo === g.codigo)?.total ?? 0) > umbrales.mrv && guardia++ < 60) {
+        const x = elMenosImportante(diasSalida.flatMap((d) => d.ejercicios).filter((y) => recortable(y) && trabaja(y, g.codigo)))
+        if (!x) { pasados.push(g.nombre); break }
+        quitarSerie(x)
+      }
+      if (guardia > 0 && !pasados.includes(g.nombre)) avisos.push(`${g.nombre}: se recortaron series para no pasar de ${umbrales.mrv} por semana.`)
+    }
+    if (pasados.length) avisos.push(`Siguen por encima de ${umbrales.mrv} series semanales (principalmente indirectas): ${pasados.join(', ')}.`)
+  }
+
+  // Tiempo por sesión: si no cabe, se quitan series empezando por los aislados.
+  if (recortar) {
+    for (const d of diasSalida.slice(0, dias)) {
+      const deA = () => d.ejercicios.filter((x) => (x.opcion ?? 'A') === 'A')
+      while (minutosEstimados(deA()) > Number(entrada.duracionMin)) {
+        const x = elMenosImportante(deA().filter(recortable))
+        if (!x) { avisos.push(`«${d.nombre}» puede pasar de ${entrada.duracionMin} min (≈ ${minutosEstimados(deA())}).`); break }
+        quitarSerie(x)
+      }
+    }
+  }
+
+  // Orden de la sesión: halterofilia, compuestos pesados, secundarios y por último aislados.
+  const orden = (x) => (x.bloque === 'halterofilia' ? -1 : rangos.get(x) ?? 3)
+  for (const d of diasSalida) d.ejercicios.sort((a, b) => (a.opcion ?? 'A').localeCompare(b.opcion ?? 'A') || orden(a) - orden(b))
+
   const volumen = medirVolumen()
+  if (umbrales) {
+    const cortos = volumen.filas.filter((f) => (MUSCULOS_GRANDES.includes(f.codigo) || prioritarios.includes(f.codigo)) && f.total < umbrales.mev)
+    if (cortos.length) avisos.push(`Por debajo del mínimo para progresar (${umbrales.mev} series): ${cortos.map((f) => f.nombre).join(', ')}.`)
+  }
   const objetivosVolumen = prioritarios.map((m) => ({ muscle: m, series_semanales: objetivoDe(m) }))
   for (const m of prioritarios) {
     const logrado = volumen.filas.find((f) => f.codigo === m)?.total ?? 0

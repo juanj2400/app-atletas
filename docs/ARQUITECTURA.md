@@ -104,6 +104,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 **Alertas en la lista (sin migración):** `lib/cargarAlertas.js` trae las rutinas activas y las series de sus filas con motor (últimos 120 días, por lotes) y `lib/alertasLista.js` repite los motores y aplica `alertasEntrenador`. `ListaAtletas` las muestra y permite filtrar.
 
+**Generador (sin migración):** `entrada.prioridad` admite `halterofilia`; `entrada.nivel` activa `umbralesDe` (MV/MEV/MAV/MRV), `entrada.articulaciones` descarta ejercicios (`contraindicado`; la pantalla las preselecciona desde `athlete_injuries` activas) y `duracionMin` ahora también recorta series. La fuerza base usa el motor `fuerza` salvo en objetivo hipertrofia (sin marca parte de `peso_inicial_kg`) y los levantamientos olímpicos usan el motor `halterofilia`. Estas respuestas no se guardan en el perfil.
+
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.
 - **Supabase Auth:** Desactivar registro libre; configurar Site URL y Redirect URLs (`https://<tu-worker>.workers.dev/restablecer`); SMTP propio (Brevo/Resend) para recuperación; contraseña mínima 8 chars.

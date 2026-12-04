@@ -112,14 +112,15 @@ export default function AsistenteRutina() {
     let cancelado = false
     async function cargar() {
       try {
-        const [atleta, ejercicios, musculos, grupos, negra] = await Promise.all([
+        const [atleta, ejercicios, musculos, grupos, negra, equipo] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email').eq('id', atletaId).maybeSingle(),
           traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico').order('nombre')),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
           supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
           supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),
+          supabase.from('athlete_equipment').select('ubicacion, equipo, peso_max_kg').eq('user_id', atletaId),
         ])
-        if (atleta.error || grupos.error || negra.error || !atleta.data) throw new Error('carga')
+        if (atleta.error || grupos.error || negra.error || equipo.error || !atleta.data) throw new Error('carga')
         const porEjercicio = new Map()
         for (const m of musculos) {
           const lista = porEjercicio.get(m.exercise_id) ?? []
@@ -132,6 +133,7 @@ export default function AsistenteRutina() {
           biblioteca: ejercicios.map((e) => ({ ...e, musculos: porEjercicio.get(e.id) ?? [] })),
           grupos: grupos.data,
           listaNegra: negra.data.map((x) => x.exercise_id),
+          inventario: equipo.data,
         })
       } catch {
         if (!cancelado) setErrorCarga('No se pudo cargar la biblioteca de ejercicios o el atleta.')
@@ -153,6 +155,7 @@ export default function AsistenteRutina() {
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
       listaNegra: datos.listaNegra,
+      inventario: datos.inventario,
       duracionMin: f.duracionMin || null,
       preferencia: f.preferencia,
       implementos: f.implementos,
@@ -270,7 +273,7 @@ export default function AsistenteRutina() {
             <p className="text-xs text-suave">{PREFERENCIAS.find((x) => x.valor === f.preferencia)?.ayuda}</p>
           </Seccion>
 
-          <Seccion titulo="Implementos disponibles" ayuda="Solo para la opción A (gimnasio). Sin marcar ninguno se usan todos. Los ejercicios sin implemento clasificado no se eligen si filtras.">
+          <Seccion titulo="Implementos disponibles" ayuda="Solo para la opción A (gimnasio). Sin marcar ninguno se usa el inventario de gimnasio del atleta (o todos si no tiene). Los ejercicios sin implemento clasificado no se eligen si filtras.">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Implementos disponibles">
               {IMPLEMENTOS.map((i) => (
                 <button key={i.valor} type="button" aria-pressed={f.implementos.includes(i.valor)} onClick={() => alternarImplemento(i.valor)} className={claseToggle(f.implementos.includes(i.valor))}>{i.etiqueta}</button>

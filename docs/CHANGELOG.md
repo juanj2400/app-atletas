@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Inventario de equipo y opción B de casa
+- **db (migración 53, aplicar ANTES del código):** tabla `athlete_equipment` con RLS (lee el atleta lo suyo; escribe solo admin). Sin drop de datos ni delete.
+- **feat:** sección «Equipo» en la ficha del atleta; el asistente arma A y B según el inventario y respeta rack, banco y barra de dominadas; con tope de peso en casa: unilaterales, 12–20 reps, nota de bajada lenta y pausa en compuestos.
+- **Verificado:** migraciones hasta la 53 en PostgreSQL 16 local (RLS) y generador probado con la biblioteca de 341 ejercicios; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** los requisitos de equipo se deducen del nombre; el motor de hipertrofia no conoce el tope de peso (puede sugerir más de lo que hay en casa); el inventario no modifica rutinas ya creadas.
+
 ## 2026-12-03 · Bloque de 4 semanas común a la rutina
 - **db (migración 52, aplicar ANTES del código):** `routines.bloque_inicio`, trigger al activar, relleno de las rutinas activas y `marcas_base_motor` actualizada. Sin drop ni delete.
 - **feat:** fuerza y halterofilia descargan la misma semana; «Cargas y progresión» muestra la semana y permite empezar un bloque nuevo.

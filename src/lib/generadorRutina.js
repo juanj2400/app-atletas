@@ -12,6 +12,7 @@
 import { kgDePorcentaje } from './porcentajeRm'
 import { saltoDeImplemento } from './implementos'
 import { calcularVolumen } from './volumen'
+import { cumpleRequisitos, esUnilateral, inventarioDe, pesoMaximoDe } from './equipo'
 
 export const MIN_DIAS = 2
 export const MAX_DIAS = 6
@@ -39,6 +40,20 @@ export const IMPLEMENTOS_CASA = ['mancuernas', 'peso_corporal', 'otro']
 export const PATRON_CASA_SIN_CLASIFICAR = /(goblet|zancada|step-up|subida al cajon|elevacion de talones (de pie|a una pierna|sentado a una pierna)|curl femoral (de pie|con pelota|deslizante)|nordic|puente de gluteos|remo invertido|sentadilla a una pierna|pistol|hiperextension|plancha|crunch|abdominal|elevacion de piernas|flexion)/
 
 const esDeCasa = (ej) => IMPLEMENTOS_CASA.includes(ej.implemento) || (ej.implemento == null && PATRON_CASA_SIN_CLASIFICAR.test(sinTildes(ej.nombre)))
+
+// Opción B con peso limitado en casa: más repeticiones, bajada lenta y, en los compuestos, pausa.
+export const PRESCRIPCION_PESO_LIMITADO = { repsMin: 12, repsMax: 20 }
+export const notaPesoLimitado = (kg) =>
+  `En casa tienes hasta ${String(kg).replace('.', ',')} kg: baja en 3 segundos. Si llegas al tope de peso, mantenlo y suma repeticiones.`
+
+// Con inventario de casa manda lo que hay ahí (el peso corporal siempre está disponible).
+function sirveEnCasa(ej, inventario) {
+  if (!inventario) return esDeCasa(ej)
+  const implementoOk = ej.implemento == null
+    ? PATRON_CASA_SIN_CLASIFICAR.test(sinTildes(ej.nombre))
+    : ej.implemento === 'peso_corporal' || inventario.has(ej.implemento)
+  return implementoOk && cumpleRequisitos(ej, inventario)
+}
 
 // Series semanales objetivo por músculo según la prioridad (referencia de partida).
 export const SERIES_SEMANALES = {
@@ -115,7 +130,7 @@ const factorEn = (ej, musculo) => Number((ej.musculos ?? []).find((m) => m.muscl
 
 // Elige un ejercicio de la biblioteca para un espacio. Determinista: mismo resultado con los mismos datos.
 // `usados` evita repetir el mismo ejercicio en la semana si hay alternativa.
-function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos, permitidos = null, preferencia = 'equilibrada' }) {
+function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos, permitidos = null, preferencia = 'equilibrada', gimnasio = null, casa = null }) {
   const compuesto = rol !== 'aislado'
   const candidatos = biblioteca.filter((ej) => {
     if (ej.restringido || prohibidos.has(ej.id)) return false
@@ -125,7 +140,8 @@ function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos,
     if (!compuesto && ej.tipo_ejercicio !== 'aislado') return false
     if (factorEn(ej, musculo) < 1) return false // el músculo del espacio debe ser principal (factor 1) del ejercicio
     if (ej.grupo_muscular === 'Cuerpo completo') return false // thrusters, swings, burpees...: no sirven para cubrir un músculo concreto
-    if (opcion === 'B' && !esDeCasa(ej)) return false
+    if (opcion === 'B' && !sirveEnCasa(ej, casa)) return false
+    if (opcion === 'A' && !cumpleRequisitos(ej, gimnasio)) return false
     // Implementos disponibles (solo opción A): un ejercicio sin implemento clasificado no se asume.
     if (opcion === 'A' && permitidos && !permitidos.has(ej.implemento)) return false
     return true
@@ -136,7 +152,10 @@ function elegirEjercicio({ biblioteca, musculo, rol, opcion, usados, prohibidos,
     let p = 0
     if (ej.basico_de) p += 3
     if (!compuesto || ej.tipo_ejercicio === 'compuesto' || ej.tipo_ejercicio === 'fuerza') p += 1
-    if (VARIANTE_RARA.test(nombre)) p -= 4
+    // Peso limitado en casa: un ejercicio a una pierna o a un brazo aprovecha mejor la carga.
+    const limitado = opcion === 'B' && pesoMaximoDe(ej, casa) != null
+    if (VARIANTE_RARA.test(nombre) && !(limitado && esUnilateral(ej))) p -= 4
+    if (limitado && esUnilateral(ej)) p += 3
     if (usados.has(ej.id)) p -= 6
     if (opcion === 'A' && ['barra', 'mancuernas', 'polea', 'maquina'].includes(ej.implemento)) p += 1
     if (opcion === 'A' && preferencia === 'maquinas') p += ['maquina', 'polea'].includes(ej.implemento) ? 3 : ej.implemento === 'barra' ? -1 : 0
@@ -218,7 +237,8 @@ const posicionesSesiones = (dias, n) => Array.from({ length: n }, (_, i) => Math
 //     opciones: { activa, nombreA, nombreB } | null, listaNegra: [exercise_id],
 //     duracionMin?: 45|60|75|90 (máx. de ejercicios por día), preferencia?: 'equilibrada'|'compuestos'|'maquinas',
 //     implementos?: [valor de implemento] (solo opción A; vacío = todos),
-//     ejerciciosIncluir?: [exercise_id] (se fuerzan, máx. MAX_INCLUIDOS), ejerciciosExcluir?: [exercise_id] (nunca se eligen) }
+//     ejerciciosIncluir?: [exercise_id] (se fuerzan, máx. MAX_INCLUIDOS), ejerciciosExcluir?: [exercise_id] (nunca se eligen),
+//     inventario?: [{ ubicacion: 'gimnasio'|'casa', equipo, peso_max_kg }] (athlete_equipment, migración 53) }
 // biblioteca: [{ id, nombre, tipo_ejercicio, implemento, basico_de, restringido, musculos: [{ muscle, factor }] }]
 // grupos: catálogo de músculos [{ codigo, nombre }] (para comprobar el volumen)
 export function generarRutina(entrada, biblioteca, grupos = []) {
@@ -233,8 +253,18 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const tope = EJERCICIOS_POR_DURACION[entrada.duracionMin] ?? MAX_EJERCICIOS_POR_DIA
   const recortar = Boolean(EJERCICIOS_POR_DURACION[entrada.duracionMin])
   const preferencia = PREFERENCIAS.includes(entrada.preferencia) ? entrada.preferencia : 'equilibrada'
-  const permitidos = Array.isArray(entrada.implementos) && entrada.implementos.length > 0 ? new Set(entrada.implementos) : null
-  const elegir = (args) => elegirEjercicio({ ...args, permitidos, preferencia })
+  const gimnasio = inventarioDe(entrada.inventario, 'gimnasio')
+  const casa = inventarioDe(entrada.inventario, 'casa')
+  // Opción A: el filtro marcado a mano manda; sin él, lo que haya en el inventario del gimnasio.
+  const filtroManual = Array.isArray(entrada.implementos) && entrada.implementos.length > 0 ? entrada.implementos : null
+  const permitidos = filtroManual ? new Set(filtroManual) : gimnasio ? new Set([...gimnasio.keys(), 'peso_corporal']) : null
+  const elegir = (args) => elegirEjercicio({ ...args, permitidos, preferencia, gimnasio, casa })
+  // Los ejercicios que se buscan por nombre (fuerza base, halterofilia) también respetan la seguridad.
+  const seguroEnGimnasio = (ej) => {
+    if (!ej || cumpleRequisitos(ej, gimnasio)) return true
+    avisos.push(`«${ej.nombre}» pide equipo que no está en el inventario del gimnasio: no se usó.`)
+    return false
+  }
   const usaOpciones = Boolean(entrada.opciones?.activa)
   const halt = entrada.halterofilia?.activa ? entrada.halterofilia : null
   const base = entrada.fuerzaBase?.activa ? entrada.fuerzaBase : null
@@ -257,6 +287,19 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       for (const esp of espacios) {
         if (!esp.forzado && esp.rol === 'aislado' && MUSCULOS_GRANDES.includes(esp.musculo)) { esp.rolOriginal = 'aislado'; esp.rol = 'secundario' }
       }
+    }
+  }
+
+  // Fila de la opción B. Con tope de peso en casa cambia la prescripción; nunca toca las filas de la A.
+  const filaCasa = (ej, rol, series) => {
+    const p = rol === 'principal' ? presc.secundario : presc[rol]
+    const tope = pesoMaximoDe(ej, casa)
+    if (tope == null) return { ...filaMusculacion(ej, p, { series }), opcion: 'B' }
+    return {
+      ...filaMusculacion(ej, { ...p, ...PRESCRIPCION_PESO_LIMITADO }, { series }),
+      pausa_estiramiento: rol !== 'aislado', // la variante con pausa lleva su propio récord
+      notas: notaPesoLimitado(tope),
+      opcion: 'B',
     }
   }
 
@@ -290,6 +333,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
         const lev = LEVANTAMIENTOS[clave]
         const ej = buscarPorNombre(biblioteca, lev.nombre, prohibidos)
         if (!ej) { avisos.push(`No se encontró «${lev.nombre}» en la biblioteca: ese espacio quedó sin ejercicio.`); continue }
+        if (gimnasio && !gimnasio.has('barra')) { avisos.push(`«${lev.nombre}» necesita barra y no está en el inventario del gimnasio: no se agregó.`); continue }
         const rm = marcaValida(marcasHalt[lev.marca]) ? Number(marcasHalt[lev.marca]) : null
         ejercicios.push({
           exercise_id: ej.id, bloque: 'halterofilia', series: lev.series, reps_min: lev.reps, reps_max: lev.reps,
@@ -301,7 +345,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       const tir = TIRONES[claveTiron]
       const ejT = buscarPorNombre(biblioteca, tir.nombre, prohibidos)
       const rmT = marcaValida(marcasHalt[LEVANTAMIENTOS[claveTiron].marca]) ? Number(marcasHalt[LEVANTAMIENTOS[claveTiron].marca]) : null
-      if (ejT) {
+      if (ejT && !(gimnasio && !gimnasio.has('barra'))) {
         ejercicios.push({
           exercise_id: ejT.id, bloque: 'halterofilia', series: tir.series, reps_min: tir.reps, reps_max: tir.reps,
           rpe_objetivo: null, pide_rpe: false, descanso_seg: tir.descanso, progresion_tipo: 'ninguna',
@@ -345,6 +389,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       if (esp.fb && !usados.has(`fb:${esp.fb.clave}`)) {
         ej = buscarPorNombre(biblioteca, esp.fb.nombre, prohibidos)
         if (!ej && esp.fb.clave === 'banca') ej = buscarPorNombre(biblioteca, 'Press de banca', prohibidos)
+        if (!seguroEnGimnasio(ej)) ej = null
         if (ej) {
           usados.add(`fb:${esp.fb.clave}`)
           p = PRESCRIPCION_FUERZA_BASE
@@ -353,7 +398,10 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
           if (pesoInicial === null) avisos.push(`Sin marca de ${esp.fb.etiqueta}: queda sin peso inicial (el atleta lo define en su primera sesión).`)
         }
       }
-      if (!ej && esp.forzado) ej = esp.forzado
+      if (!ej && esp.forzado) {
+        ej = esp.forzado
+        if (!cumpleRequisitos(ej, gimnasio)) avisos.push(`Incluiste «${ej.nombre}», pero pide equipo que no está en el inventario del gimnasio.`)
+      }
       if (!ej) ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rol, opcion: 'A', usados, prohibidos })
       if (!ej && esp.rolOriginal) { // la preferencia «compuestos» no encontró candidato: se vuelve al aislado de siempre
         p = presc[esp.rolOriginal]
@@ -373,11 +421,15 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     if (usaOpciones) {
       const usadosB = new Set()
       for (const f of filas) {
-        const ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol: f.espacio.rol, opcion: 'B', usados: usadosB, prohibidos })
+        let rol = f.espacio.rol
+        let ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos })
+        if (!ejB && casa) { // con poco equipo puede no haber compuesto (o aislado): se usa el otro tipo
+          rol = rol === 'aislado' ? 'secundario' : 'aislado'
+          ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos })
+        }
         if (!ejB) { avisos.push(`Opción B: sin ejercicio de casa para ${f.espacio.musculo} en «${tpl.nombre}» (día ${idx + 1}).`); continue }
         usadosB.add(ejB.id)
-        const pB = f.espacio.rol === 'principal' ? presc.secundario : presc[f.espacio.rol]
-        ejercicios.push({ ...filaMusculacion(ejB, pB, { series: f.fila.series }), opcion: 'B' })
+        ejercicios.push(filaCasa(ejB, rol, f.fila.series))
       }
     }
 
@@ -401,7 +453,9 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       if (!marcaValida(marcasHalt[LEVANTAMIENTOS[clave].marca])) avisos.push(`Sin marca de ${LEVANTAMIENTOS[clave].etiqueta.toLowerCase()}: se guardó el porcentaje pero sin kilos.`)
     }
   }
-  if (permitidos) {
+  if (gimnasio) avisos.push('La opción A respeta el inventario del gimnasio del atleta.')
+  if (usaOpciones) avisos.push(casa ? 'La opción B respeta el inventario de casa del atleta.' : 'El atleta no tiene inventario de casa: la opción B usa mancuernas, peso corporal y otros.')
+  if (filtroManual) {
     avisos.push('Con filtro de implementos solo se eligen ejercicios clasificados con ellos (en la opción A); los que no tienen implemento clasificado no se usan.')
     if ((halt || base) && !permitidos.has('barra')) avisos.push('Halterofilia y fuerza base usan barra y no se filtran por implemento.')
   }
@@ -432,7 +486,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       diasSalida[i].ejercicios.push({ ...filaMusculacion(ej, presc.aislado), opcion: 'A' })
       if (usaOpciones) {
         const ejB = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'B', usados: new Set(), prohibidos })
-        if (ejB) diasSalida[i].ejercicios.push({ ...filaMusculacion(ejB, presc.aislado), opcion: 'B' })
+        if (ejB) diasSalida[i].ejercicios.push(filaCasa(ejB, 'aislado', presc.aislado.series))
       }
     }
   }
@@ -454,5 +508,5 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     objetivos_volumen: objetivosVolumen,
     dias: diasSalida,
   }
-  return { rutina, avisos, volumen: volumen.filas.filter((f) => f.total > 0) }
+  return { rutina, avisos: [...new Set(avisos)], volumen: volumen.filas.filter((f) => f.total > 0) }
 }

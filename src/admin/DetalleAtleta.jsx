@@ -27,6 +27,7 @@ import RutinasAtleta from './RutinasAtleta'
 import DescargaAtleta from './DescargaAtleta'
 import CiclosAtleta from './CiclosAtleta'
 import ListaNegraAtleta from './ListaNegraAtleta'
+import InventarioAtleta from './InventarioAtleta'
 import VolumenMuscular from './VolumenMuscular'
 import HistorialEntrenamiento from './HistorialEntrenamiento'
 import HistorialRutina from './HistorialRutina'
@@ -57,6 +58,7 @@ const INDICE = {
     { id: 'seccion-cargas', texto: 'Cargas' },
     { id: 'seccion-ciclos', texto: 'Ciclos' },
     { id: 'seccion-volumen', texto: 'Volumen' },
+    { id: 'seccion-equipo', texto: 'Equipo' },
     { id: 'seccion-listanegra', texto: 'Lista negra' },
     { id: 'seccion-records', texto: 'Récords' },
     { id: 'seccion-periodos', texto: 'Periodos' },
@@ -276,6 +278,7 @@ export default function DetalleAtleta() {
                 <div id="seccion-volumen" className="scroll-mt-20">
                   <VolumenMuscular atletaId={atleta.id} titulo="Volumen semanal (rutina activa)" />
                 </div>
+                <div id="seccion-equipo" className="scroll-mt-20"><InventarioAtleta atletaId={atleta.id} /></div>
                 <div id="seccion-listanegra" className="scroll-mt-20"><ListaNegraAtleta atletaId={atleta.id} /></div>
                 <section id="seccion-records" className="flex scroll-mt-20 flex-col gap-3">
                   <h3 className="text-lg font-bold">Récords personales</h3>

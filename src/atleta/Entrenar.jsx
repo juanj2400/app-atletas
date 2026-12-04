@@ -186,9 +186,9 @@ export default function Entrenar({ atleta = null }) {
                   ))
                 ) : (
                   <p className="text-sm text-suave">
-                    {filasMostradas.length} {filasMostradas.length === 1 ? 'ejercicio' : 'ejercicios'}
-                    {rutina.modo_hibrido && ` · ${textoBloques(filasMostradas)}`}
-                    {cardioMostrado.length > 0 && ` · ${cardioMostrado.length} ${cardioMostrado.length === 1 ? 'bloque de cardio' : 'bloques de cardio'}`}
+                    {(filasMostradas.length > 0 || cardioMostrado.length === 0) && `${filasMostradas.length} ${filasMostradas.length === 1 ? 'ejercicio' : 'ejercicios'}`}
+                    {rutina.modo_hibrido && filasMostradas.length > 0 && ` · ${textoBloques(filasMostradas)}`}
+                    {cardioMostrado.length > 0 && `${filasMostradas.length > 0 ? ' · ' : ''}${cardioMostrado.length} ${cardioMostrado.length === 1 ? 'bloque de cardio' : 'bloques de cardio'}`}
                   </p>
                 )}
                 {d.notas && <p className="text-sm text-suave">{d.notas}</p>}

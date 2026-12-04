@@ -77,7 +77,7 @@ export function opcionVigente({ opciones, elegida = null, conSeries = null }) {
 // "5 ejercicios · 1 bloque de cardio" (solo lo que hay).
 export function textoConteo({ ejercicios, cardio }) {
   const partes = []
-  partes.push(`${ejercicios} ${ejercicios === 1 ? 'ejercicio' : 'ejercicios'}`)
+  if (ejercicios > 0 || cardio === 0) partes.push(`${ejercicios} ${ejercicios === 1 ? 'ejercicio' : 'ejercicios'}`)
   if (cardio > 0) partes.push(`${cardio} ${cardio === 1 ? 'bloque de cardio' : 'bloques de cardio'}`)
   return partes.join(' · ')
 }

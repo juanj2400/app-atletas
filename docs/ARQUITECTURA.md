@@ -100,6 +100,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 **Inventario (migración 53):** `admin/InventarioAtleta.jsx` (ficha › Entrenamiento › Equipo) → `AsistenteRutina` lo pasa a `generarRutina` como `entrada.inventario`. Gimnasio: filtra la opción A (el filtro manual de implementos manda sobre los implementos; los requisitos de seguridad se aplican siempre). Casa: filtra la opción B. Reglas en `lib/equipo.js`.
 
+**Cardio (migración 54):** `lib/planCardio.js` recibe `{ dias 0–7, objetivo, impacto, momento, minutos?, maquina? }`, qué días de pesas son pesados y la edad (pulsaciones con `fcMaxima`). Devuelve sesiones por día y días propios; con carga alta `generarRutina` quita una serie a los aislados de pierna. `routine_day_completions.bloques_cardio` permite terminar días solo de cardio (`resumenRutinaDia(estados, bloquesCardio)`). Estas respuestas no se guardan en el perfil: quedan en la rutina creada.
+
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.
 - **Supabase Auth:** Desactivar registro libre; configurar Site URL y Redirect URLs (`https://<tu-worker>.workers.dev/restablecer`); SMTP propio (Brevo/Resend) para recuperación; contraseña mínima 8 chars.

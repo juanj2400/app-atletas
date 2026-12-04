@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Cardio semanal en el asistente
+- **db (migración 54, aplicar ANTES del código):** `routine_day_completions.bloques_cardio`; reemplaza (con `drop constraint`) la regla de «al menos 1 ejercicio» por una que también admite cardio. No borra filas.
+- **feat:** 0–7 días de cardio con objetivo, impacto y momento; lo exigente no se pone antes de pierna pesada o halterofilia; pulsaciones según la edad; opción B de casa; con mucho cardio se quita volumen aislado de pierna.
+- **fix:** un día solo de cardio ya se puede terminar.
+- **Verificado:** migraciones hasta la 54 en PostgreSQL 16 local (crear, activar y terminar un día de cardio); 135 combinaciones del asistente; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, cola sin conexión en un teléfono, Supabase real.
+- **Riesgos/deuda:** minutos, zonas y umbrales son criterio propio; el atleta no registra datos de cada sesión de cardio; los días propios cuentan en el progreso semanal.
+
 ## 2026-12-04 · Inventario de equipo y opción B de casa
 - **db (migración 53, aplicar ANTES del código):** tabla `athlete_equipment` con RLS (lee el atleta lo suyo; escribe solo admin). Sin drop de datos ni delete.
 - **feat:** sección «Equipo» en la ficha del atleta; el asistente arma A y B según el inventario y respeta rack, banco y barra de dominadas; con tope de peso en casa: unilaterales, 12–20 reps, nota de bajada lenta y pausa en compuestos.

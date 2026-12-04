@@ -614,7 +614,7 @@ export default function EntrenarDia({ atleta = null }) {
     const objetivo = seriesObjetivoDe(fila, ultimaVez[fila.exercise_id], descarga)
     return estadoEjercicio(hechas, objetivo, cierresHoy.find((c) => c.routine_exercise_id === fila.id))
   })
-  const resumen = resumenRutinaDia(estados)
+  const resumen = resumenRutinaDia(estados, cardioDia.length)
   // Rutina híbrida: los ejercicios se muestran en dos bloques (halterofilia y musculación)
   const hibrido = Boolean(dia.routines?.modo_hibrido)
   const grupos = agruparPorBloque(filasDia, hibrido)
@@ -639,6 +639,8 @@ export default function EntrenarDia({ atleta = null }) {
         semana_inicio: inicioSemanaISO(),
         ejercicios_completos: resumen.completos,
         ejercicios_finalizados: resumen.cerrados,
+        // Día solo de cardio (migración 54): no tiene ejercicios que contar
+        ...(resumen.soloCardio ? { bloques_cardio: cardioDia.length } : {}),
         // Solo si el atleta escribió una nota (opcional): queda null en las demás
         ...(validacion.nota ? { nota: validacion.nota } : {}),
         // Solo si la rutina usa opciones: se guarda con cuál terminó el día (en las demás queda null, como siempre).
@@ -680,7 +682,7 @@ export default function EntrenarDia({ atleta = null }) {
         </section>
       )}
 
-      {resumen.terminada && (
+      {resumen.terminada && !resumen.soloCardio && (
         <div role="status" className="rounded-2xl border border-exito/40 bg-exito/10 p-4 text-exito">
           <p className="text-lg font-bold">¡Rutina del día completada! ✓</p>
           <p className="text-sm">

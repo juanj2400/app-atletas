@@ -24,11 +24,13 @@ export function estadoEjercicio(seriesHechas, seriesObjetivo, cierre) {
 }
 
 // Resume el día: la rutina está terminada cuando ningún ejercicio queda pendiente.
-export function resumenRutinaDia(estados) {
+// Un día sin ejercicios pero con cardio (día propio) también se puede terminar.
+export function resumenRutinaDia(estados, bloquesCardio = 0) {
   const completos = estados.filter((e) => e === 'completo').length
   const cerrados = estados.filter((e) => e === 'cerrado').length
   const pendientes = estados.length - completos - cerrados
-  return { total: estados.length, completos, cerrados, pendientes, terminada: estados.length > 0 && pendientes === 0 }
+  const soloCardio = estados.length === 0 && bloquesCardio > 0
+  return { total: estados.length, completos, cerrados, pendientes, soloCardio, terminada: soloCardio || (estados.length > 0 && pendientes === 0) }
 }
 
 // Valida la nota del motivo. Devuelve { ok, nota } o { ok: false, mensaje }.

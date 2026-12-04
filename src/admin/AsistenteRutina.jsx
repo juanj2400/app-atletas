@@ -14,6 +14,9 @@ import { MarcoAdmin } from '../components/MarcoApp'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { aNumero } from '../lib/numeros'
 import { MODALIDADES } from '../lib/cardio'
+import { IMPACTOS_CARDIO, MAX_DIAS_CARDIO, MOMENTOS_CARDIO, OBJETIVOS_CARDIO } from '../lib/planCardio'
+import { edadEnFecha } from '../lib/cumpleanos'
+import { fechaLocalISO } from '../lib/fechas'
 import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
@@ -101,7 +104,7 @@ export default function AsistenteRutina() {
     nombre: '', diasSemana: 4, prioridad: 'equilibrado', prioritarios: [],
     haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
-    cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '20',
+    cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
     duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
   })
@@ -113,7 +116,7 @@ export default function AsistenteRutina() {
     async function cargar() {
       try {
         const [atleta, ejercicios, musculos, grupos, negra, equipo] = await Promise.all([
-          supabase.from('profiles').select('id, nombre_completo, email').eq('id', atletaId).maybeSingle(),
+          supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
           traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico').order('nombre')),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
           supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
@@ -150,7 +153,8 @@ export default function AsistenteRutina() {
       diasSemana: f.diasSemana,
       prioridad: f.prioridad,
       musculosPrioritarios: f.prioritarios,
-      cardio: f.cardioDias > 0 ? { dias: f.cardioDias, modalidad: f.cardioModalidad, minutos: marca(f.cardioMinutos) ?? 20 } : null,
+      cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
+      edad: datos.atleta.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
       halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
@@ -346,26 +350,43 @@ export default function AsistenteRutina() {
             )}
           </Seccion>
 
-          <Seccion titulo="Cardio" ayuda="Va aparte de la fuerza. Se pone en días sin pierna cuando se puede.">
+          <Seccion titulo="Cardio" ayuda="Va aparte de las pesas. Lo exigente nunca se pone antes de pierna pesada o halterofilia.">
             <p className="text-sm text-suave">Días con cardio</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Días con cardio">
-              {Array.from({ length: f.diasSemana + 1 }, (_, n) => n).map((n) => (
+              {Array.from({ length: MAX_DIAS_CARDIO + 1 }, (_, n) => n).map((n) => (
                 <button key={n} type="button" aria-pressed={f.cardioDias === n} onClick={() => poner('cardioDias', n)} className={`${claseToggle(f.cardioDias === n)} min-w-11`}>{n}</button>
               ))}
             </div>
             {f.cardioDias > 0 && (
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label htmlFor="asist-cardio-mod" className="text-xs text-suave">Tipo</label>
-                  <select id="asist-cardio-mod" value={f.cardioModalidad} onChange={(e) => poner('cardioModalidad', e.target.value)} className={CAMPO}>
-                    {MODALIDADES.map((m) => <option key={m.valor} value={m.valor}>{m.etiqueta}</option>)}
-                  </select>
+              <>
+                {[
+                  { campo: 'cardioObjetivo', titulo: 'Objetivo', opciones: OBJETIVOS_CARDIO },
+                  { campo: 'cardioImpacto', titulo: 'Impacto', opciones: IMPACTOS_CARDIO },
+                  { campo: 'cardioMomento', titulo: 'Cuándo', opciones: MOMENTOS_CARDIO },
+                ].map((g) => (
+                  <div key={g.campo} className="flex flex-col gap-2">
+                    <p className="text-sm text-suave">{g.titulo}</p>
+                    <div className="grid grid-cols-3 gap-2" role="group" aria-label={g.titulo}>
+                      {g.opciones.map((o) => (
+                        <button key={o.valor} type="button" aria-pressed={f[g.campo] === o.valor} onClick={() => poner(g.campo, o.valor)} className={claseToggle(f[g.campo] === o.valor)}>{o.etiqueta}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="asist-cardio-mod" className="text-xs text-suave">Máquina preferida</label>
+                    <select id="asist-cardio-mod" value={f.cardioModalidad} onChange={(e) => poner('cardioModalidad', e.target.value)} className={CAMPO}>
+                      {MODALIDADES.map((m) => <option key={m.valor} value={m.valor}>{m.etiqueta}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="asist-cardio-min" className="text-xs text-suave">Minutos</label>
+                    <input id="asist-cardio-min" inputMode="numeric" value={f.cardioMinutos} onChange={(e) => poner('cardioMinutos', e.target.value)}
+                      placeholder={`${OBJETIVOS_CARDIO.find((o) => o.valor === f.cardioObjetivo)?.minutos} (según el objetivo)`} className={CAMPO} />
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="asist-cardio-min" className="text-xs text-suave">Minutos</label>
-                  <input id="asist-cardio-min" inputMode="numeric" value={f.cardioMinutos} onChange={(e) => poner('cardioMinutos', e.target.value)} className={CAMPO} />
-                </div>
-              </div>
+              </>
             )}
           </Seccion>
 

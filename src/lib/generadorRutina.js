@@ -11,6 +11,7 @@
 // =====================================================================
 import { kgDePorcentaje } from './porcentajeRm'
 import { saltoDeImplemento } from './implementos'
+import { planificarCardio } from './planCardio'
 import { calcularVolumen } from './volumen'
 import { cumpleRequisitos, esUnilateral, inventarioDe, pesoMaximoDe } from './equipo'
 
@@ -28,6 +29,7 @@ export const DURACIONES = Object.keys(EJERCICIOS_POR_DURACION).map(Number)
 // compuestos secundarios) o 'maquinas' (se prefieren máquinas y poleas a la barra).
 export const PREFERENCIAS = ['equilibrada', 'compuestos', 'maquinas']
 export const MUSCULOS_GRANDES = ['pecho', 'dorsales', 'cuadriceps', 'isquios']
+export const MUSCULOS_PIERNA = ['cuadriceps', 'isquios', 'gluteos', 'pantorrillas']
 
 // Ejercicios que el entrenador puede forzar en la rutina.
 export const MAX_INCLUIDOS = 6
@@ -231,7 +233,8 @@ const posicionesSesiones = (dias, n) => Array.from({ length: n }, (_, i) => Math
 
 // Lo principal. entrada:
 //   { nombre?, objetivo?, diasSemana, prioridad: 'fuerza'|'hipertrofia'|'equilibrado',
-//     musculosPrioritarios: [codigo], cardio: { dias, modalidad, minutos } | null,
+//     musculosPrioritarios: [codigo], cardio: { dias: 0–7, objetivo, impacto, momento, minutos?, maquina? } | null,
+//     edad?: años (para las pulsaciones del cardio),
 //     halterofilia: { activa, sesiones, enfasis: 'arranque'|'envion'|'ambos', marcas: { arranque, envion } } | null,
 //     fuerzaBase: { activa, marcas: { sentadilla, banca, peso_muerto } } | null,
 //     opciones: { activa, nombreA, nombreB } | null, listaNegra: [exercise_id],
@@ -312,14 +315,12 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   })
   const posHalt = new Map(posicionesSesiones(dias, sesionesHalt).map((p, i) => [p, tiposSesion[i]]))
 
-  // Días de cardio: los últimos días no consecutivos con el de pierna cuando se pueda.
-  const diasCardio = new Set()
-  const nCardio = Math.min(Number(entrada.cardio?.dias) || 0, dias)
-  if (nCardio > 0) {
-    const sinPierna = plantilla.map((p, i) => ({ p, i })).filter((x) => !/Pierna|completo/.test(x.p.nombre)).map((x) => x.i)
-    const orden = [...sinPierna.reverse(), ...plantilla.map((_, i) => i).filter((i) => !sinPierna.includes(i)).reverse()]
-    orden.slice(0, nCardio).forEach((i) => diasCardio.add(i))
-  }
+  // Cardio de la semana (lib/planCardio.js). Pesado = pierna como principal o halterofilia.
+  const diaPesado = plantilla.map((tpl, i) => posHalt.has(i) || tpl.espacios.some((x) => x.rol === 'principal' && MUSCULOS_PIERNA.includes(x.musculo)))
+  const plan = planificarCardio(entrada.cardio, diaPesado, entrada.edad ?? null)
+  avisos.push(...plan.avisos)
+  let seriesRecortadas = 0
+  const filasCardio = (s) => (s ? [{ ...s.A, opcion: 'A' }, ...(usaOpciones ? [{ ...s.B, opcion: 'B' }] : [])] : [])
 
   const marcasHalt = halt?.marcas ?? {}
   const diasSalida = plantilla.map((tpl, idx) => {
@@ -410,9 +411,12 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       if (!ej) { avisos.push(`Sin ejercicio disponible para ${esp.musculo} (${esp.rol}) en «${tpl.nombre}».`); continue }
       usados.add(ej.id)
       const extraSerie = esPrioritario && esp.rol !== 'aislado' ? 1 : 0
+      // Con mucho cardio se quita una serie a los aislados de pierna que no sean prioritarios.
+      const recorte = plan.cargaAlta && esp.rol === 'aislado' && !esPrioritario && !esp.forzado && MUSCULOS_PIERNA.includes(esp.musculo) && p.series > 2 ? 1 : 0
+      seriesRecortadas += recorte
       filas.push({
         espacio: esp,
-        fila: { ...filaMusculacion(ej, p, { series: p.series + extraSerie, pesoInicial }), opcion: 'A' },
+        fila: { ...filaMusculacion(ej, p, { series: p.series + extraSerie - recorte, pesoInicial }), opcion: 'A' },
       })
     }
     for (const f of filas) ejercicios.push(f.fila)
@@ -434,16 +438,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     }
 
     // --- Cardio ---
-    const cardio = []
-    if (diasCardio.has(idx)) {
-      const modalidad = entrada.cardio?.modalidad || 'caminadora'
-      const minutos = Number(entrada.cardio?.minutos) || 20
-      cardio.push({ modalidad, minutos, opcion: 'A' })
-      if (usaOpciones) cardio.push({ modalidad: 'otro', nombre: 'Caminata o trote', minutos, opcion: 'B' })
-    }
+    const cardio = filasCardio(plan.enDias.get(idx))
 
     return { nombre: `Día ${idx + 1} · ${tipoHalt ? `Halterofilia + ${tpl.nombre}` : tpl.nombre}`, ejercicios, cardio }
   })
+
+  // Días propios de cardio: van al final y no llevan pesas.
+  plan.propios.forEach((s, k) => diasSalida.push({ nombre: `Día ${dias + k + 1} · Cardio`, ejercicios: [], cardio: filasCardio(s) }))
+  if (seriesRecortadas > 0) avisos.push(`Mucho cardio esta semana: se quitaron ${seriesRecortadas} serie(s) a los aislados de pierna.`)
 
   if (halt && usaOpciones && sesionesHalt > 0) {
     avisos.push('La halterofilia solo va en la opción A (gimnasio): la opción B de esos días queda solo con musculación.')
@@ -477,7 +479,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     const yaConM = new Set()
     let guardia = 0
     while ((medirVolumen().filas.find((f) => f.codigo === m)?.total ?? 0) < objetivoDe(m) && guardia++ < dias) {
-      const i = diasSalida.findIndex((d, k) => !yaConM.has(k) && d.ejercicios.filter((x) => (x.opcion ?? 'A') === 'A' && x.bloque !== 'halterofilia').length < tope)
+      const i = diasSalida.findIndex((d, k) => k < dias && !yaConM.has(k) && d.ejercicios.filter((x) => (x.opcion ?? 'A') === 'A' && x.bloque !== 'halterofilia').length < tope)
       if (i < 0) break
       yaConM.add(i)
       const ej = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'A', usados, prohibidos })

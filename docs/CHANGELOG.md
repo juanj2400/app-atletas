@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Asistente: respuestas guardadas por atleta
+- **db (migración 57, aplicar ANTES del código):** tabla `athlete_assistant_prefs` con RLS solo administrador. Aditiva.
+- **feat:** el asistente precarga nivel, articulaciones (guardadas más lesiones activas) y cardio, y los guarda al crear la rutina.
+- **Verificado:** esquema y migraciones 02–57 en PostgreSQL 16 local con `auth` simulado (57 dos veces; admin upsert; atleta y anon sin acceso; CHECK); lógica con tsx; ESLint (sintaxis y `no-undef`) en los archivos tocados. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** una zona que entró por una lesión queda guardada al crear la rutina; si la lesión se cierra, hay que desmarcarla a mano. Los valores permitidos están duplicados en JS y en los `CHECK`.
+
+---
+
 ## 2026-12-04 · Asistente: equilibrio por patrones de movimiento
 - **feat:** el asistente deduce el patrón de cada compuesto por el nombre (`lib/patrones.js`), evita repetirlo en el día, lo reparte en la semana y avisa si hay mucho más empuje que tracción o falta sentadilla/zancada o bisagra. Sin migración.
 - **fix:** el asistente ya no elige solo las variantes «· con pausa» (migración 56); si el entrenador la pone en «incluir», se usa. Reemplaza la nota anterior según la cual bastaba la penalización por nombre.

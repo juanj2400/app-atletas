@@ -5,6 +5,8 @@
 // cardio, opciones A/B, duración, preferencia, implementos y ejercicios incluidos/excluidos) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
 // puro). Nada se guarda hasta pulsar «Crear rutina»: entonces la RPC `crear_rutina_guiada` (migración 42) crea
 // todo en una sola operación, en BORRADOR, y se abre el editor de siempre para ajustarla.
+// Nivel, articulaciones y cardio se precargan y se guardan por atleta (migración 57); si eso falla,
+// el asistente sigue funcionando.
 // =====================================================================
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -22,6 +24,7 @@ import { NIVELES } from '../lib/umbralesVolumen'
 import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
+import { COLUMNAS_PREFERENCIAS, formularioDePreferencias, preferenciasDeFormulario } from '../lib/preferenciasAsistente'
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
 const claseToggle = (activo) =>
@@ -102,6 +105,7 @@ export default function AsistenteRutina() {
   const [errorCarga, setErrorCarga] = useState('')
   const [creando, setCreando] = useState(false)
   const [error, setError] = useState('')
+  const [sinGuardar, setSinGuardar] = useState(null) // id de la rutina creada si las respuestas no se pudieron guardar
 
   const [f, setF] = useState({
     nombre: '', diasSemana: 4, prioridad: 'equilibrado', prioritarios: [], nivel: 'intermedio', articulaciones: null,
@@ -118,7 +122,7 @@ export default function AsistenteRutina() {
     let cancelado = false
     async function cargar() {
       try {
-        const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones] = await Promise.all([
+        const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones, preferencias] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
           traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico, variante_de_id').order('nombre')),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
@@ -126,6 +130,8 @@ export default function AsistenteRutina() {
           supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),
           supabase.from('athlete_equipment').select('ubicacion, equipo, peso_max_kg').eq('user_id', atletaId),
           supabase.from('athlete_injuries').select('zona, fecha_fin').eq('user_id', atletaId).is('fecha_fin', null),
+          // Opcional: si falla (p. ej. falta la migración 57) se sigue con los valores por defecto.
+          supabase.from('athlete_assistant_prefs').select(COLUMNAS_PREFERENCIAS).eq('user_id', atletaId).maybeSingle(),
         ])
         if (atleta.error || grupos.error || negra.error || equipo.error || lesiones.error || !atleta.data) throw new Error('carga')
         const porEjercicio = new Map()
@@ -135,7 +141,9 @@ export default function AsistenteRutina() {
           porEjercicio.set(m.exercise_id, lista)
         }
         if (cancelado) return
+        if (!preferencias.error) setF((x) => ({ ...x, ...formularioDePreferencias(preferencias.data, lesiones.data) }))
         setDatos({
+          estadoPreferencias: preferencias.error ? 'error' : preferencias.data ? 'cargadas' : 'vacias',
           atleta: atleta.data,
           biblioteca: ejercicios.map((e) => ({ ...e, musculos: porEjercicio.get(e.id) ?? [] })),
           grupos: grupos.data,
@@ -206,12 +214,25 @@ export default function AsistenteRutina() {
   const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
 
   async function crear() {
-    if (!resultado || creando) return
+    if (!resultado || creando || sinGuardar) return
     setCreando(true)
     setError('')
     const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: resultado.rutina })
-    setCreando(false)
-    if (errorRpc || !data) return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
+    if (errorRpc || !data) {
+      setCreando(false)
+      return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
+    }
+    // Si no se pudieron leer, no se escribe: así no se pisan respuestas guardadas que no se vieron.
+    if (datos.estadoPreferencias !== 'error') {
+      const fila = preferenciasDeFormulario(atletaId, f, f.articulaciones ?? zonasDeLesiones(datos.lesiones))
+      const guardado = await supabase.from('athlete_assistant_prefs')
+        .upsert({ ...fila, actualizado_en: new Date().toISOString() }, { onConflict: 'user_id' })
+        .select('user_id')
+      if (guardado.error || !guardado.data?.length) {
+        setCreando(false)
+        return setSinGuardar(data)
+      }
+    }
     navigate(`/admin/rutinas/${data}`) // se abre el editor para ajustar la base
   }
 
@@ -251,6 +272,8 @@ export default function AsistenteRutina() {
           </Seccion>
 
           <Seccion titulo="Nivel y articulaciones" ayuda="El nivel pone topes de series semanales. Las articulaciones marcadas descartan ejercicios por su nombre: no es criterio médico, revisa la rutina.">
+            {datos.estadoPreferencias === 'cargadas' && <p role="status" className="text-sm text-suave">Nivel, articulaciones y cardio precargados de la última vez.</p>}
+            {datos.estadoPreferencias === 'error' && <p role="alert" className="text-sm text-alerta">No se pudieron cargar las respuestas guardadas. Puedes crear la rutina, pero estas respuestas no se guardarán.</p>}
             <div className="grid grid-cols-3 gap-2" role="group" aria-label="Nivel de experiencia">
               {NIVELES.map((n) => (
                 <button key={n.valor} type="button" aria-pressed={f.nivel === n.valor} onClick={() => poner('nivel', n.valor)} className={claseToggle(f.nivel === n.valor)}>{n.etiqueta}</button>
@@ -443,9 +466,15 @@ export default function AsistenteRutina() {
                 <h2 className="font-bold">{rutina.nombre}</h2>
                 <p className="text-sm text-suave">{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
               </div>
-              <button type="button" onClick={crear} disabled={creando} className={BOTON}>{creando ? 'Creando...' : 'Crear rutina'}</button>
+              <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar)} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+            {sinGuardar && (
+              <div role="alert" className="flex flex-col gap-2">
+                <p className="text-sm text-alerta">La rutina se creó, pero no se pudieron guardar las respuestas para la próxima vez.</p>
+                <div><button type="button" onClick={() => navigate(`/admin/rutinas/${sinGuardar}`)} className={BOTON_SEC}>Abrir la rutina</button></div>
+              </div>
+            )}
 
             <ol className="flex flex-col gap-3">
               {rutina.dias.map((d, i) => (

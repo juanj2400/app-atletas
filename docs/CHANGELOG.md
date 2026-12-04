@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Alertas de progresión en la lista de atletas
+- **feat:** la lista del entrenador muestra ejercicios estancados (2 o más sesiones) o con 3 o más fallos técnicos, con filtro «Solo con alertas de progresión». Sin migración.
+- **Verificado:** pruebas de lógica con node y sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, consultas contra Supabase real.
+- **Riesgos/deuda:** se calculan en el navegador con 120 días de series; con muchos atletas convendrá pasarlas a una función de la base. No hay botón para descartar una alerta.
+
 ## 2026-12-04 · Cardio semanal en el asistente
 - **db (migración 54, aplicar ANTES del código):** `routine_day_completions.bloques_cardio`; reemplaza (con `drop constraint`) la regla de «al menos 1 ejercicio» por una que también admite cardio. No borra filas.
 - **feat:** 0–7 días de cardio con objetivo, impacto y momento; lo exigente no se pone antes de pierna pesada o halterofilia; pulsaciones según la edad; opción B de casa; con mucho cardio se quita volumen aislado de pierna.

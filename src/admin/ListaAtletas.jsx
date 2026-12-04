@@ -14,6 +14,8 @@ import CumpleanosAtletas from './CumpleanosAtletas'
 import { useHoy } from '../lib/useHoy'
 import { hayNovedades, nivelNovedad, textoNovedadesLista } from '../lib/novedades'
 import PuntoNovedad from '../components/PuntoNovedad'
+import { cargarAlertasProgresion } from '../lib/cargarAlertas'
+import { textoAlertasLista } from '../lib/alertasLista'
 
 export default function ListaAtletas() {
   const hoy = useHoy() // fecha local; se actualiza sola a medianoche (para los cumpleaños)
@@ -23,6 +25,9 @@ export default function ListaAtletas() {
   const [busqueda, setBusqueda] = useState('') // texto del buscador por nombre
   const [novedades, setNovedades] = useState(new Map()) // id del atleta -> fila de novedades_atletas()
   const [soloNovedades, setSoloNovedades] = useState(false)
+  const [alertas, setAlertas] = useState(new Map()) // id del atleta -> alertas de progresión
+  const [errorAlertas, setErrorAlertas] = useState(false)
+  const [soloAlertas, setSoloAlertas] = useState(false)
 
   useEffect(() => {
     supabase
@@ -41,6 +46,8 @@ export default function ListaAtletas() {
     supabase.rpc('novedades_atletas').then(({ data, error }) => {
       if (!error && Array.isArray(data)) setNovedades(new Map(data.map((n) => [n.user_id, n])))
     })
+    // Alertas de progresión: van aparte para que la lista aparezca sin esperarlas.
+    cargarAlertasProgresion().then(setAlertas).catch(() => setErrorAlertas(true))
   }, [])
 
   const activos = atletas.filter((a) => a.activo !== false)
@@ -48,6 +55,9 @@ export default function ListaAtletas() {
   const conNovedades = atletas.filter((a) => hayNovedades(novedades.get(a.id))).length
   const visibles = filtrarAtletasPorNombre(atletas, busqueda)
     .filter((a) => !soloNovedades || hayNovedades(novedades.get(a.id)))
+    .filter((a) => !soloAlertas || alertas.has(a.id))
+  const conAlertas = atletas.filter((a) => alertas.has(a.id)).length
+  const filtrando = soloNovedades || soloAlertas
 
   return (
     <MarcoAdmin>
@@ -90,8 +100,15 @@ export default function ListaAtletas() {
                 Solo con novedades ({conNovedades})
               </label>
             )}
+            {conAlertas > 0 && (
+              <label className="mt-1 flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" checked={soloAlertas} onChange={(e) => setSoloAlertas(e.target.checked)} />
+                Solo con alertas de progresión ({conAlertas})
+              </label>
+            )}
+            {errorAlertas && <p role="alert" className="mt-1 text-xs text-alerta">No se pudieron calcular las alertas de progresión.</p>}
             <p role="status" className="mt-1 text-xs text-suave">
-              {busqueda.trim() === '' && !soloNovedades
+              {busqueda.trim() === '' && !filtrando
                 ? `${atletas.length} ${atletas.length === 1 ? 'atleta' : 'atletas'}`
                 : `${visibles.length} de ${atletas.length}`}
             </p>
@@ -99,7 +116,7 @@ export default function ListaAtletas() {
         )}
         {!cargando && !error && atletas.length > 0 && visibles.length === 0 && (
           <p className="mb-3 text-suave">
-            {soloNovedades && busqueda.trim() === '' ? 'Ningún atleta tiene novedades.' : `Ningún atleta coincide con «${busqueda.trim()}».`}
+            {filtrando && busqueda.trim() === '' ? 'Ningún atleta cumple los filtros marcados.' : `Ningún atleta coincide con la búsqueda${filtrando ? ' y los filtros' : ''}.`}
           </p>
         )}
         <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -121,6 +138,7 @@ export default function ListaAtletas() {
                       {textoNovedadesLista(novedades.get(a.id))}
                     </p>
                   )}
+                  {alertas.has(a.id) && <p className="text-sm text-alerta">{textoAlertasLista(alertas.get(a.id))}</p>}
                   <p className="text-sm text-suave">{a.email}</p>
                   {a.activo === false && <p className="text-sm text-alerta">Acceso desactivado</p>}
                 </div>

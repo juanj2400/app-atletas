@@ -102,6 +102,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 **Cardio (migración 54):** `lib/planCardio.js` recibe `{ dias 0–7, objetivo, impacto, momento, minutos?, maquina? }`, qué días de pesas son pesados y la edad (pulsaciones con `fcMaxima`). Devuelve sesiones por día y días propios; con carga alta `generarRutina` quita una serie a los aislados de pierna. `routine_day_completions.bloques_cardio` permite terminar días solo de cardio (`resumenRutinaDia(estados, bloquesCardio)`). Estas respuestas no se guardan en el perfil: quedan en la rutina creada.
 
+**Alertas en la lista (sin migración):** `lib/cargarAlertas.js` trae las rutinas activas y las series de sus filas con motor (últimos 120 días, por lotes) y `lib/alertasLista.js` repite los motores y aplica `alertasEntrenador`. `ListaAtletas` las muestra y permite filtrar.
+
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.
 - **Supabase Auth:** Desactivar registro libre; configurar Site URL y Redirect URLs (`https://<tu-worker>.workers.dev/restablecer`); SMTP propio (Brevo/Resend) para recuperación; contraseña mínima 8 chars.

@@ -49,7 +49,8 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 - **Comidas:** Máx. 10 comidas (nombre 2–40 chars), máx. 30 alimentos por opción (nombre 2–80 chars, cantidad >0..10000 hasta 2 decimales, unidad `g`/`ml`/`unidad`/`porcion`).
 
 ## 4. Pendientes y Hoja de Ruta
-- **Hecho (2026-12-04):** asistente con objetivo (hipertrofia, fuerza, híbrido, halterofilia), nivel, articulaciones a cuidar, topes de volumen, tiempo por sesión y orden por exigencia. **Pendiente:** historial de bloques y sesiones omitidas, rotación de accesorios entre bloques y equilibrio por patrones de movimiento.
+- **Hecho (2026-12-04):** historial de bloques y sesiones omitidas en la ficha del atleta (migración 55). **Pendiente:** rotación de accesorios entre bloques y equilibrio por patrones de movimiento.
+- **Hecho (2026-12-04):** asistente con objetivo (hipertrofia, fuerza, híbrido, halterofilia), nivel, articulaciones a cuidar, topes de volumen, tiempo por sesión y orden por exigencia.
 - **Hecho (2026-12-04):** alertas de progresión (estancamiento y fallos técnicos) en la lista de atletas, con filtro. 
 - **Hecho (2026-12-04):** cardio en el asistente (0–7 días; salud, grasa o condición; impacto; después de pesas, otra sesión o días propios; migración 54). 
 - **Hecho (2026-12-04):** inventario de equipo por atleta (gimnasio y casa, migración 53) usado por el asistente: seguridad (sin rack no hay sentadilla con barra) y, con tope de peso en casa, unilaterales, 12–20 reps y bajada lenta. 

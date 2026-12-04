@@ -58,6 +58,7 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 - `nutrition_plans` (1 vigente `vigente_hasta is null`), `training_cycles` (macro/meso): atleta lee; admin escribe vía RPC/tabla. Desde la `26`, `nutrition_plans` guarda la configuración del configurador (`objetivo_fisico` deficit/recomposicion/volumen, `intensidad`, `tipo_dieta`, `tmb_kcal`, `gasto_kcal`, `peso_base_kg`; todo o nada por CHECK) y `profiles` los datos físicos `sexo`, `estatura_cm`, `nivel_actividad` (solo admin, vía `set_nutrition_plan`). `meals.peso_reparto` y `meal_foods.rol_macro`/`gramos_fijos` guardan los ajustes del autocálculo.
 - `ai_load_suggestions` (atleta lee `aceptadas`), `ai_nutrition_suggestions`, `athlete_exercise_blacklist` (solo admin).
 - `athlete_equipment` (migración 53): PK `(user_id, ubicacion, equipo)`; `ubicacion` `gimnasio`/`casa`; `peso_max_kg` y `notas` opcionales. RLS: el atleta lee lo suyo; solo admin inserta, actualiza y borra.
+- `routine_blocks` (migración 55): periodos de bloque (`routine_id`, `desde` lunes, `abierto_el`, `hasta`). RLS: lectura del dueño de la rutina y del admin; escribe el trigger `routines_registrar_bloque`.
 
 - `user_exercise_state` (migración 48): PK `(user_id, exercise_id, con_pausa)`. Récords (`record_peso_kg`, `record_reps`, `record_tiempo_seg`, `record_e1rm_kg`, `record_fecha`), marcas (`peso_trabajo_kg`, `estimado_1rm_kg`, `training_max_kg`, `reps_objetivo`) y contadores de los motores. RLS: el atleta lee las suyas y el admin todas; **sin políticas de escritura**. `cargar_records_en_estado()` (solo SQL Editor, repetible) la llena desde `routine_logs`: récords nunca bajan; las marcas solo se refrescan si `sesiones_aplicadas = 0`.
 
@@ -105,6 +106,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 **Alertas en la lista (sin migración):** `lib/cargarAlertas.js` trae las rutinas activas y las series de sus filas con motor (últimos 120 días, por lotes) y `lib/alertasLista.js` repite los motores y aplica `alertasEntrenador`. `ListaAtletas` las muestra y permite filtrar.
 
 **Generador (sin migración):** `entrada.prioridad` admite `halterofilia`; `entrada.nivel` activa `umbralesDe` (MV/MEV/MAV/MRV), `entrada.articulaciones` descarta ejercicios (`contraindicado`; la pantalla las preselecciona desde `athlete_injuries` activas) y `duracionMin` ahora también recorta series. La fuerza base usa el motor `fuerza` salvo en objetivo hipertrofia (sin marca parte de `peso_inicial_kg`) y los levantamientos olímpicos usan el motor `halterofilia`. Estas respuestas no se guardan en el perfil.
+
+**Historial (migración 55):** `admin/HistorialBloques.jsx` (ficha › Entrenamiento › Bloques) cruza `routine_blocks` con `routine_day_completions`: bloques de 4 semanas, sesiones hechas y omitidas. Se compara contra los días que la rutina tiene hoy.
 
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.

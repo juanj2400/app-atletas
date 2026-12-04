@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Historial de bloques y sesiones omitidas
+- **db (migración 55, aplicar ANTES del código):** tabla `routine_blocks` con RLS de solo lectura y trigger en `routines`. Sin drop de datos ni delete.
+- **feat:** sección «Bloques» en la ficha del atleta: semanas de cada bloque, sesiones hechas y omitidas.
+- **Verificado:** migraciones hasta la 55 en PostgreSQL 16 local (trigger al activar, cambiar y reactivar; RLS); lógica con tsx; sintaxis de `src/`. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** el historial empieza al aplicar la migración; se compara con los días actuales de la rutina (si cambias los días, cambia el conteo pasado).
+
 ## 2026-12-04 · Asistente: objetivo, nivel, articulaciones y topes de volumen
 - **feat:** objetivo halterofilia, nivel de experiencia, articulaciones a cuidar (preseleccionadas desde las lesiones activas), topes de series semanales, recorte por duración y orden por exigencia. Sin migración.
 - **feat:** la fuerza base nace con el motor de fuerza (salvo en hipertrofia) y arranque, envión y despegues con el de halterofilia.

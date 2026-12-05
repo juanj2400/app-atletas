@@ -17,7 +17,6 @@ import { cargarPesoReciente } from '../lib/cargarPesoReciente'
 import { edadEnFecha } from '../lib/cumpleanos'
 import { useHoy } from '../lib/useHoy'
 import { diferenciaMacrosPct } from '../lib/nutricion'
-import { ESTADOS_CALORICOS, textoEstadoCalorico } from '../lib/opciones'
 import {
   DIAS_SEMANA, INTENSIDADES, NIVELES_ACTIVIDAD, OBJETIVOS, REDUCCION_MAX_PCT, REDUCCION_MIN_PCT, SEXOS, TIPOS_DIETA,
   calcularPlan, tablaSemana, estadoCaloricoDe, kcalDeMacrosG, leerNumeroPlan, porcentajes, reequilibrar,
@@ -112,7 +111,6 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
     ? { kcal: activo.calorias_objetivo, proteina: activo.proteina_g ?? 0, carbohidratos: activo.carbohidratos_g ?? 0, grasas: activo.grasas_g ?? 0 }
     : VACIO))
   const [bloqueados, setBloqueados] = useState([])
-  const [estadoManual, setEstadoManual] = useState(activo?.objetivo_calorico ?? '')
   const [notas, setNotas] = useState('')
   const [avisosEdicion, setAvisosEdicion] = useState([])
   const [mensaje, setMensaje] = useState(null)
@@ -209,7 +207,9 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
   const diferencia = valores.kcal > 0 && sumaMacros > 0
     ? diferenciaMacrosPct(valores.kcal, valores.proteina, valores.carbohidratos, valores.grasas)
     : null
-  // Con configuración completa el estado calórico sale de comparar calorías y gasto.
+  // Con configuración completa el estado calórico (déficit / superávit / normocalórica) sale solo de comparar calorías y
+  // gasto y se guarda en `objetivo_calorico` sin mostrarse aquí: el «Objetivo físico» de arriba ya dice lo mismo. Sin
+  // configuración completa no hay gasto con qué compararlo y se guarda vacío.
   const estadoAuto = completo ? estadoCaloricoDe(valores.kcal, calculo.gasto) : ''
 
   const alternarDia = (valor, lista, setLista) => {
@@ -253,7 +253,7 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
       p_proteina_g: valores.proteina,
       p_carbohidratos_g: valores.carbohidratos,
       p_grasas_g: valores.grasas,
-      p_objetivo: (completo ? estadoAuto : estadoManual) || null,
+      p_objetivo: estadoAuto || null,
       p_notas: notas.trim() || null,
     }
     // Configuración: todo o nada (la base de datos lo exige con un CHECK)
@@ -477,22 +477,6 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
           Es solo el objetivo del día que ve el atleta y con el que se mide su semana; el menú de «Comidas del día» sigue siendo uno solo.
         </p>
       </fieldset>
-
-      {/* Estado calórico: automático si hay configuración completa; manual si no */}
-      {completo ? (
-        <p className="text-sm">
-          Estado calórico: <span className="font-bold">{textoEstadoCalorico(estadoAuto)}</span>
-          <span className="text-suave"> (según las calorías frente al gasto)</span>
-        </p>
-      ) : (
-        <div>
-          <label htmlFor="cfg-estado" className="text-sm text-suave">Estado calórico (opcional)</label>
-          <select id="cfg-estado" value={estadoManual} onChange={(e) => setEstadoManual(e.target.value)} className={CAMPO}>
-            <option value="">Sin definir</option>
-            {ESTADOS_CALORICOS.map((e) => <option key={e.valor} value={e.valor}>{e.etiqueta}</option>)}
-          </select>
-        </div>
-      )}
 
       <div>
         <label htmlFor="cfg-notas" className="text-sm text-suave">Notas para el atleta (opcional)</label>

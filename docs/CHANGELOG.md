@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Plan nutricional: se quita «Estado calórico» del formulario
+- **feat:** en «Definir plan» (`ConfiguradorPlan`) desaparece el bloque «Estado calórico» (el texto automático con configuración completa y el selector «Estado calórico (opcional)» manual). Era redundante con el «Objetivo físico» (déficit / recomposición / volumen) de arriba.
+- **Comportamiento al guardar (sin SQL):** con configuración completa, `objetivo_calorico` se sigue guardando solo (déficit / superávit / normocalórica, comparando calorías y gasto) para que lo sigan mostrando la tarjeta del plan, el panel y el historial. Sin configuración completa (modo manual) ya no hay forma de elegirlo: se guarda vacío y esas pantallas simplemente no lo muestran.
+- **No cambia:** el «Estado calórico» de las mediciones (`metrics.estado_calorico`) y su resumen en Mediciones.
+- **Verificado:** `npm run build`; formulario probado con jsdom (sin el bloque, «Objetivo físico» intacto, y el guardado envía `p_objetivo` = déficit/superávit según el caso y vacío en modo manual). **Sin verificar:** pantalla en navegador real.
+- **Riesgos/deuda:** las pantallas que muestran el estado del plan (tarjeta, panel, historial) siguen mostrándolo; si también te resulta redundante con el objetivo físico, se puede quitar de ahí aparte.
+
 ## 2026-12-04 · Armar comidas por cantidades (segunda forma)
 - **feat:** en «Comidas del día», «Armar con mi lista» pasa a «Armar comidas automáticamente» con dos pestañas: «Con mi lista» (igual que antes) y «Por cantidades». En la segunda das cuántas proteínas, carbohidratos, grasas, verduras y frutas quieres para el día (por defecto 3/2/1/2/1) y la app escoge los alimentos del catálogo; ves la lista (Fijar / Cambiar / Otra combinación) y «Generar propuesta» usa el mismo motor y el mismo borrador sin guardar.
 - **Archivos:** `src/lib/elegirAlimentos.js` (lógica pura nueva), `src/admin/ArmarPorCantidades.jsx` (nuevo), `src/admin/ArmarComidas.jsx` (pestañas y generación compartida), `src/lib/estilos.js` (`claseToggle`). **Sin SQL.**

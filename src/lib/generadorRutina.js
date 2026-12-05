@@ -53,7 +53,7 @@ export const notaPesoLimitado = (kg, conPausa = false) =>
   `En casa tienes hasta ${String(kg).replace('.', ',')} kg: baja en 3 segundos${conPausa ? ' y haz una breve pausa abajo' : ''}. Si llegas al tope de peso, mantenlo y suma repeticiones.`
 
 // Con inventario de casa manda lo que hay ahí (el peso corporal siempre está disponible).
-function sirveEnCasa(ej, inventario) {
+export function sirveEnCasa(ej, inventario) {
   if (!inventario) return esDeCasa(ej)
   const implementoOk = ej.implemento == null
     ? PATRON_CASA_SIN_CLASIFICAR.test(sinTildes(ej.nombre))

@@ -80,6 +80,7 @@ React 19 + Vite 8 · Tailwind CSS 4 (`src/index.css` con `@theme`) · PWA (`vite
 36. **Nivel, articulaciones y topes del asistente:** las contraindicaciones se deducen del nombre (`lib/restricciones.js`, no es criterio médico) y valen para A, B, fuerza base y halterofilia. Los topes (`lib/umbralesVolumen.js`) solo quitan series de musculación fuera del motor de fuerza (mínimo 2; el de fuerza mínimo 4). Orden del día: halterofilia, compuestos pesados, secundarios, aislados.
 37. **Historial de bloques (migración 55):** `routine_blocks` lo escribe SOLO el trigger de `routines` (sin políticas de escritura). Las sesiones omitidas se calculan (`lib/historialBloques.js`), no se guardan; semanas incompletas o en curso no cuentan omisiones y los motores nunca penalizan por ellas.
 38. **Patrones y variantes en el asistente:** el patrón de movimiento se deduce del nombre (`lib/patrones.js`, criterio propio) y solo puntúa o avisa, nunca bloquea. La selección automática excluye toda fila con `variante_de_id` (variante «con pausa»); solo entra si el entrenador la incluye. La consulta de la biblioteca del asistente debe traer `variante_de_id`.
+39. **Rotación de accesorios:** `lib/rotacion.js` solo propone (aislados no básicos; nunca básicos, isométricos, halterofilia ni fuerza). Ningún cambio es automático: cada uno lo confirma el entrenador y usa `reemplazar_ejercicio_rutina`.
 
 ## 8. Verificación y Git
 - Ejecutar `npm run build` sin errores. Probar lógica pura en `src/lib/` con ejemplos y entregar pasos cortos de prueba al dueño.

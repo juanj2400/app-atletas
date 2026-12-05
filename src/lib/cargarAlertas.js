@@ -8,7 +8,7 @@ import { fechaLocalISO } from './fechas'
 const PAGINA = 1000 // tope de filas por consulta en Supabase
 const LOTE = 100    // ids por consulta, para no pasarse del largo de la dirección
 
-async function traerTodo(construir) {
+export async function traerTodo(construir) {
   const filas = []
   for (let desde = 0; ; desde += PAGINA) {
     const { data, error } = await construir().range(desde, desde + PAGINA - 1)

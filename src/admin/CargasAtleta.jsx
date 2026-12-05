@@ -25,6 +25,7 @@ import { semanaDeBloque } from '../lib/motores/metaMotor'
 import { etiquetaImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometricos'
+import RotarAccesorios from './RotarAccesorios'
 
 const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
 const claseToggle = (activo) =>
@@ -162,6 +163,7 @@ export default function CargasAtleta({ atletaId }) {
   const [mensaje, setMensaje] = useState('')
   const [version, setVersion] = useState(0)
   const [disciplina, setDisciplina] = useState('halterofilia')
+  const [rotando, setRotando] = useState(false)
 
   useEffect(() => {
     let cancelado = false
@@ -175,7 +177,7 @@ export default function CargasAtleta({ atletaId }) {
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
               progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
-              exercises ( nombre, implemento, grupo_muscular )
+              exercises ( nombre, implemento, grupo_muscular, tipo_ejercicio, es_isometrico, basico_de, variante_de_id )
             )
           )
         `)
@@ -229,6 +231,7 @@ export default function CargasAtleta({ atletaId }) {
     const r = await supabase.from('routines').update({ bloque_inicio: inicioSemanaISO() }).eq('id', rutina.id).select('id')
     if (r.error || r.data.length === 0) return setMensaje('No se pudo empezar el bloque. Inténtalo de nuevo.')
     setMensaje('Bloque nuevo desde esta semana.')
+    setRotando(true) // propone cambiar accesorios; nada se cambia sin confirmar
     setVersion((v) => v + 1)
   }
 
@@ -268,7 +271,20 @@ export default function CargasAtleta({ atletaId }) {
         <button type="button" onClick={empezarBloque} disabled={rutina.bloque_inicio === inicioSemanaISO()} className={BOTON_SEC}>
           Empezar bloque nuevo esta semana
         </button>
+        <button type="button" onClick={() => setRotando((v) => !v)} aria-expanded={rotando} className={BOTON_SEC}>
+          Rotar accesorios
+        </button>
       </div>
+
+      {rotando && (
+        <RotarAccesorios
+          key={rutina.id}
+          atletaId={atletaId}
+          rutina={rutina}
+          onCambiado={(texto) => { setMensaje(texto); setVersion((v) => v + 1) }}
+          onCerrar={() => setRotando(false)}
+        />
+      )}
 
       {mensaje && <p role="status" className="rounded-xl border border-borde bg-superficie p-3 text-enlace">{mensaje}</p>}
 

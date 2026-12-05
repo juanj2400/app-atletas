@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Rotación de accesorios al empezar un bloque
+- **feat:** panel «Rotar accesorios» en «Cargas y progresión»: propone reemplazos para aislados (A y B), primero los no hechos en 12 semanas; cada cambio se confirma. Sin migración.
+- **Verificado:** `proponerRotacion` con la biblioteca de las migraciones (341 ejercicios; los 128 aislados no básicos tienen propuesta) y casos de equipo, articulaciones, lista negra y filas que no rotan; en PostgreSQL 16 local, reemplazo de una fila B: la serie y el récord del ejercicio anterior se conservan; ESLint en los archivos tocados. **Sin verificar:** `npm run build`, el panel en pantalla, Supabase real.
+- **Riesgos/deuda:** «Mantener» no se recuerda al cerrar el panel; las notas de la fila se conservan y pueden referirse al ejercicio anterior; equipo y articulaciones se deducen en parte por nombre.
+
+---
+
 ## 2026-12-05 · Hipertrofia: respeta el peso máximo de casa
 - **feat:** en filas de la opción B con motor de hipertrofia la meta no supera `athlete_equipment.peso_max_kg` (casa); si el siguiente salto lo supera se propone el tope exacto y, en el tope, se progresa en repeticiones. Aplica también a la meta de descarga y a las alertas de la lista. Sin migración.
 - **Verificado:** casos concretos con tsx (llegar al tope, progresar en repeticiones, peso anotado por encima, bajadas del 10 %, descarga, alertas); sin tope, 36 000 sesiones aleatorias dan igual que el motor anterior; ESLint en los archivos tocados. **Sin verificar:** `npm run build`, pantallas, Supabase real, modo sin conexión.

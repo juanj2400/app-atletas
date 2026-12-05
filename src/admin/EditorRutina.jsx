@@ -50,7 +50,9 @@ const claseToggle = (activo) =>
 // ---------------------------------------------------------------------
 // `mover` (opcional) trae los botones de subir/bajar: { puedeSubir, puedeBajar, ocupado, subir, bajar }.
 // Todas las filas nacen plegadas (también la recién agregada): se abren con «Editar».
-function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
+// `seleccion` (opcional): modo «Seleccionar varios» del día { activa, marcado, alternar }. Con el modo activo, la casilla
+// reemplaza a las flechas ↑/↓ y la tarjeta se resalta si está marcada.
+function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, seleccion = null }) {
   const [f, setF] = useState({
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
@@ -308,7 +310,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
 
   const mini = 'text-xs text-suave'
   return (
-    <li className="rounded-xl border border-borde bg-hundido p-3">
+    <li className={`rounded-xl border ${seleccion?.activa && seleccion.marcado ? 'border-primario' : 'border-borde'} bg-hundido p-3`}>
       {/* Compacto por defecto: nombre + resumen de lo guardado. Al abrir se edita todo. */}
       <Plegable
         titulo={fila.exercises.nombre}
@@ -319,7 +321,12 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null }) {
           textoPrescripcion(fila, null, { resumen: true }),
         ].filter(Boolean).join(' · ')}
         aviso={[aviso && `Atención: ${aviso}`, hayCambios && 'Cambios sin guardar'].filter(Boolean).join(' · ') || null}
-        acciones={mover && (
+        acciones={seleccion?.activa ? (
+          <button type="button" role="checkbox" aria-checked={seleccion.marcado} aria-label={`Seleccionar ${fila.exercises.nombre}`}
+            onClick={seleccion.alternar} className={`${claseToggle(seleccion.marcado)} min-w-11 px-0`}>
+            {seleccion.marcado ? '✓' : ''}
+          </button>
+        ) : mover && (
           <div className="flex shrink-0 gap-1">
             <button type="button" aria-label={`Subir ${fila.exercises.nombre}`} disabled={!mover.puedeSubir || mover.ocupado} onClick={mover.subir} className={`${BOTON_SEC} min-w-11 px-0`}>↑</button>
             <button type="button" aria-label={`Bajar ${fila.exercises.nombre}`} disabled={!mover.puedeBajar || mover.ocupado} onClick={mover.bajar} className={`${BOTON_SEC} min-w-11 px-0`}>↓</button>
@@ -655,6 +662,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
   const cardioOpcion = filasDeOpcion(dia.routine_cardio, opcion)
   const [copiando, setCopiando] = useState(false)
 
+  // Modo «Seleccionar varios»: se marcan ejercicios del día (de la opción que se ve) y se quitan todos juntos.
+  const [modoSeleccion, setModoSeleccion] = useState(false)
+  const [marcados, setMarcados] = useState(() => new Set())
+  const [quitandoVarios, setQuitandoVarios] = useState(false)
+
   // El orden crece sobre TODAS las filas del día (A y B): nunca se repite al agregar en una u otra opción.
   const siguienteOrden = dia.routine_exercises.reduce((max, e) => Math.max(max, e.orden), 0) + 1
 
@@ -749,6 +761,49 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
   function cambiarOpcion(nueva) {
     setOpcionActiva(nueva)
     setEligiendo(null) // el selector de ejercicio abierto era de la otra opción
+    setMarcados(new Set()) // lo marcado era de la otra opción
+  }
+
+  const marcadosAqui = ejerciciosOpcion.filter((e) => marcados.has(e.id)) // solo lo que se ve ahora
+  const todosMarcados = ejerciciosOpcion.length > 0 && marcadosAqui.length === ejerciciosOpcion.length
+  const salirSeleccion = () => { setModoSeleccion(false); setMarcados(new Set()) }
+  const alternarMarca = (id) => setMarcados((actual) => {
+    const nuevo = new Set(actual)
+    if (nuevo.has(id)) nuevo.delete(id)
+    else nuevo.add(id)
+    return nuevo
+  })
+  const marcarTodos = () => setMarcados(todosMarcados ? new Set() : new Set(ejerciciosOpcion.map((e) => e.id)))
+
+  // Quita todos los marcados en UNA sola instrucción (todo o nada). Las series que el atleta ya registró NO se
+  // borran: quedan en su historial sin ligarse a la rutina (`routine_logs.routine_exercise_id` es `on delete set null`).
+  async function quitarSeleccionados() {
+    if (marcadosAqui.length === 0 || quitandoVarios) return
+    const lista = marcadosAqui.slice(0, 8).map((e) => `• ${e.exercises.nombre}`).join('\n')
+    const resto = marcadosAqui.length > 8 ? `\n… y ${marcadosAqui.length - 8} más` : ''
+    if (!window.confirm(
+      `¿Quitar ${marcadosAqui.length} ${marcadosAqui.length === 1 ? 'ejercicio' : 'ejercicios'} de «${dia.nombre}»?\n\n${lista}${resto}\n\n`
+      + 'Las series que el atleta ya registró se conservan en su historial.',
+    )) return
+    setQuitandoVarios(true)
+    const ids = marcadosAqui.map((e) => e.id)
+    let ok = false
+    try {
+      const res = await supabase.from('routine_exercises').delete().in('id', ids).select('id')
+      if (res.error) {
+        await aplicar(Promise.resolve({ data: null, error: res.error }), null) // muestra el error y no recarga
+      } else {
+        const quitados = res.data?.length ?? 0
+        const texto = quitados === ids.length
+          ? (quitados === 1 ? 'Ejercicio quitado.' : `${quitados} ejercicios quitados.`)
+          : `Se quitaron ${quitados} de ${ids.length}: los demás ya no estaban en la rutina.`
+        // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina.
+        ok = await aplicar(Promise.resolve({ data: [{ id: ids[0] }], error: null }), texto)
+      }
+    } finally {
+      setQuitandoVarios(false)
+    }
+    if (ok) salirSeleccion()
   }
 
   // Copia la opción A del día en la B (RPC de la migración 43; solo si la B está vacía). Después el entrenador
@@ -838,6 +893,14 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
           <p className="text-sm text-suave">En la sesión: {textoBloques(ejerciciosOpcion)}.</p>
         )}
 
+        {/* Seleccionar varios ejercicios para quitarlos juntos (con 2 o más; con uno basta «Quitar» en su tarjeta). */}
+        {cantidadOpcion >= 2 && !modoSeleccion && (
+          <button type="button" onClick={() => setModoSeleccion(true)} className={BOTON_SEC}>Seleccionar varios</button>
+        )}
+        {modoSeleccion && (
+          <p className="text-sm text-suave">Marca los ejercicios que quieres quitar y pulsa «Quitar seleccionados».</p>
+        )}
+
         {/* Rutina normal: una sola lista. Híbrida: un bloque de halterofilia y otro de musculación. */}
         {(hibrido ? BLOQUES : [{ valor: 'musculacion', titulo: null }]).map((b) => {
           const filas = hibrido ? ejerciciosOpcion.filter((f) => bloqueDe(f) === b.valor) : ejerciciosOpcion
@@ -864,6 +927,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                     listaNegra={listaNegra}
                     aplicar={aplicar}
                     hibrido={hibrido}
+                    seleccion={{ activa: modoSeleccion, marcado: marcados.has(fila.id), alternar: () => alternarMarca(fila.id) }}
                     mover={{
                       puedeSubir: i > 0,
                       puedeBajar: i < filas.length - 1,
@@ -888,6 +952,22 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
             </div>
           )
         })}
+
+        {modoSeleccion && (
+          <div role="region" aria-label="Acciones sobre los ejercicios marcados"
+            className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-borde bg-superficie p-3 shadow-lg">
+            <p className="mr-auto text-sm font-semibold" aria-live="polite">
+              {marcadosAqui.length} de {ejerciciosOpcion.length} {ejerciciosOpcion.length === 1 ? 'seleccionado' : 'seleccionados'}
+            </p>
+            <button type="button" onClick={marcarTodos} disabled={quitandoVarios || ejerciciosOpcion.length === 0} className={BOTON_SEC}>
+              {todosMarcados ? 'Ninguno' : 'Todos'}
+            </button>
+            <button type="button" onClick={quitarSeleccionados} disabled={marcadosAqui.length === 0 || quitandoVarios} className={`${BOTON_SEC} text-alerta`}>
+              {quitandoVarios ? 'Quitando...' : 'Quitar seleccionados'}
+            </button>
+            <button type="button" onClick={salirSeleccion} disabled={quitandoVarios} className={BOTON_SEC}>Cancelar</button>
+          </div>
+        )}
 
         {/* El cardio va aparte de los ejercicios (tabla propia): no cuenta para series, récords ni volumen. */}
         <BloqueCardio key={opcion} dia={{ ...dia, routine_cardio: cardioOpcion }} opcion={opcion} aplicar={aplicar} datos={datosCardio} cargandoDatos={cargandoDatosCardio} />

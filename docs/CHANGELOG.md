@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Editor de rutinas: seleccionar varios ejercicios para quitarlos
+- **feat:** en cada día con 2 o más ejercicios aparece «Seleccionar varios». Con el modo activo, cada tarjeta muestra una casilla (en lugar de las flechas ↑/↓), hay «Todos / Ninguno», un contador «N de M seleccionados» y «Quitar seleccionados» (con confirmación que lista los nombres) o «Cancelar». Funciona con opciones A/B (solo lo que se ve) y con rutinas híbridas (ambos bloques).
+- **Cómo borra:** una sola instrucción (`delete ... in (...)`), todo o nada. Sin SQL.
+- **Verificado:** en PostgreSQL 16 local (migraciones 02–56): borrar 3 de 4 ejercicios de una vez devuelve los 3, deja UNA sola foto de la versión anterior (con los 4), conserva las 3 series ya registradas (quedan sin vínculo a la rutina) y el atleta no puede borrar. Pantalla probada con jsdom y Supabase simulado: casillas, Todos/Ninguno, confirmación rechazada (no borra), error de la base (conserva lo marcado y avisa), éxito (la lista pasa de 4 a 2 sin recargar la página, ~100 ms con latencia simulada), Cancelar; `npm run build`. **Sin verificar:** navegador real ni Supabase real.
+- **Riesgos/deuda:** las filas marcadas pierden sus cambios sin guardar al quitarse (la confirmación las lista por nombre). Reordenar sigue siendo con flechas (↑/↓, intercambio de `orden` en dos escrituras no atómicas): arrastrar requeriría una función SQL atómica nueva (propuesta pendiente).
+
 ## 2026-12-04 · Plan nutricional: se quita «Estado calórico» del formulario
 - **feat:** en «Definir plan» (`ConfiguradorPlan`) desaparece el bloque «Estado calórico» (el texto automático con configuración completa y el selector «Estado calórico (opcional)» manual). Era redundante con el «Objetivo físico» (déficit / recomposición / volumen) de arriba.
 - **Comportamiento al guardar (sin SQL):** con configuración completa, `objetivo_calorico` se sigue guardando solo (déficit / superávit / normocalórica, comparando calorías y gasto) para que lo sigan mostrando la tarjeta del plan, el panel y el historial. Sin configuración completa (modo manual) ya no hay forma de elegirlo: se guarda vacío y esas pantallas simplemente no lo muestran.

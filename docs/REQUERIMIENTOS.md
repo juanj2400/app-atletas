@@ -50,6 +50,7 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 - **Comidas:** Máx. 10 comidas (nombre 2–40 chars), máx. 30 alimentos por opción (nombre 2–80 chars, cantidad >0..10000 hasta 2 decimales, unidad `g`/`ml`/`unidad`/`porcion`).
 
 ## 4. Pendientes y Hoja de Ruta
+- **Hecho (2026-12-05):** en la opción B con motor de hipertrofia la meta no supera el peso máximo de casa; al llegar a él se mantienen los kilos y se suma de una en una repetición, sin parar en el tope del rango. Con mancuernas se anota el peso de UNA mancuerna.
 - **Hecho (2026-12-04):** el asistente recuerda por atleta el nivel, las articulaciones a cuidar y las respuestas de cardio, y las precarga la próxima vez (se guardan al crear la rutina; solo el entrenador; migración 57). Las zonas de lesiones activas siempre se suman a lo guardado.
 - **Hecho (2026-12-04):** historial de bloques y sesiones omitidas en la ficha del atleta (migración 55). **Pendiente:** rotación de accesorios entre bloques y equilibrio por patrones de movimiento.
 - **Hecho (2026-12-04):** asistente con objetivo (hipertrofia, fuerza, híbrido, halterofilia), nivel, articulaciones a cuidar, topes de volumen, tiempo por sesión y orden por exigencia. Equilibrio por patrones de movimiento con avisos; las variantes «con pausa» solo entran si el entrenador las incluye.

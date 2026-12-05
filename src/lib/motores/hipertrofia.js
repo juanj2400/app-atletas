@@ -4,6 +4,8 @@
 //   2) Alguna serie bajo reps_min 2 sesiones seguidas -> −10 %.
 //   3) 3 sesiones seguidas sin más repeticiones ni más tonelaje -> reset de −10 %.
 //   4) En otro caso -> mismo peso, buscando una repetición más.
+// Con tope de peso (pesoMaxKg, casa) nunca se propone más: si el salto lo supera se va al tope
+// exacto y, estando en él, se progresa en repeticiones por encima de repsMax.
 // "Las series" son las N prescritas más pesadas; el peso de trabajo es el mayor de ellas.
 // =====================================================================
 import { rebajarCarga, redondearACarga, seriesValidas, sesionValida } from './comun.js'
@@ -11,10 +13,12 @@ import { rebajarCarga, redondearACarga, seriesValidas, sesionValida } from './co
 export const SESIONES_BAJO_MINIMO = 2
 export const SESIONES_ESTANCADAS = 3
 export const REBAJA_PCT = 10
+export const REPS_MAX_REGISTRO = 100 // lo más que deja anotar la pantalla de entrenamiento
 
-// prescripcion: { series, repsMin, repsMax, incrementoKg }
+// prescripcion: { series, repsMin, repsMax, incrementoKg, pesoMaxKg? }
 export function progresarHipertrofia(estado, prescripcion, sesion) {
-  const { series, repsMin, repsMax, incrementoKg } = prescripcion
+  const { series, repsMin, repsMax, incrementoKg, pesoMaxKg = null } = prescripcion
+  const tope = pesoMaxKg > 0 ? Number(pesoMaxKg) : Infinity
   if (!sesionValida(sesion, series)) return { estado, decision: 'sin_cambio' }
 
   const hechas = seriesValidas(sesion)
@@ -34,13 +38,18 @@ export function progresarHipertrofia(estado, prescripcion, sesion) {
   // Al cambiar de peso, la comparación empieza de cero.
   const reiniciar = (nuevoPeso, decision) => ({
     estado: {
-      ...base, peso_trabajo_kg: nuevoPeso, reps_objetivo: repsMin,
+      ...base, peso_trabajo_kg: Math.min(nuevoPeso, tope), reps_objetivo: repsMin,
       sesiones_bajo_minimo: 0, sesiones_estancadas: 0, reps_total_previas: null, tonelaje_previo_kg: null,
     },
     decision,
   })
 
-  if (hechas.every((s) => s.peso === peso && s.reps >= repsMax)) {
+  // Anotó más de lo que hay en casa (o el tope bajó): se vuelve al tope.
+  if (peso > tope) return reiniciar(tope, 'ajustar_tope')
+
+  const completo = hechas.every((s) => s.peso === peso && s.reps >= repsMax)
+  const enTope = completo && peso === tope
+  if (completo && !enTope) {
     return reiniciar(redondearACarga(peso + incrementoKg, incrementoKg), 'subir_peso')
   }
 
@@ -53,11 +62,12 @@ export function progresarHipertrofia(estado, prescripcion, sesion) {
   if (estancadas >= SESIONES_ESTANCADAS) return reiniciar(rebajarCarga(peso, REBAJA_PCT, incrementoKg), 'reset_estancamiento')
 
   const peor = Math.min(...hechas.map((s) => s.reps))
+  const techo = enTope ? REPS_MAX_REGISTRO : repsMax
   return {
     estado: {
-      ...base, peso_trabajo_kg: peso, reps_objetivo: Math.min(repsMax, Math.max(repsMin, peor + 1)),
+      ...base, peso_trabajo_kg: peso, reps_objetivo: Math.min(techo, Math.max(repsMin, peor + 1)),
       sesiones_bajo_minimo: bajo, sesiones_estancadas: estancadas,
     },
-    decision: bajo > 0 ? 'repetir' : 'sumar_reps',
+    decision: enTope ? 'sumar_reps_tope' : bajo > 0 ? 'repetir' : 'sumar_reps',
   }
 }

@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Hipertrofia: respeta el peso máximo de casa
+- **feat:** en filas de la opción B con motor de hipertrofia la meta no supera `athlete_equipment.peso_max_kg` (casa); si el siguiente salto lo supera se propone el tope exacto y, en el tope, se progresa en repeticiones. Aplica también a la meta de descarga y a las alertas de la lista. Sin migración.
+- **Verificado:** casos concretos con tsx (llegar al tope, progresar en repeticiones, peso anotado por encima, bajadas del 10 %, descarga, alertas); sin tope, 36 000 sesiones aleatorias dan igual que el motor anterior; ESLint en los archivos tocados. **Sin verificar:** `npm run build`, pantallas, Supabase real, modo sin conexión.
+- **Riesgos/deuda:** con mancuernas se asume que se anota el peso de una; el peso que escribe el atleta no se bloquea (solo la meta); las copias sin conexión antiguas no traen el tope hasta volver a cargar con señal.
+
+---
+
 ## 2026-12-05 · Editor de rutinas: seleccionar varios ejercicios para quitarlos
 - **feat:** en cada día con 2 o más ejercicios aparece «Seleccionar varios». Con el modo activo, cada tarjeta muestra una casilla (en lugar de las flechas ↑/↓), hay «Todos / Ninguno», un contador «N de M seleccionados» y «Quitar seleccionados» (con confirmación que lista los nombres) o «Cancelar». Funciona con opciones A/B (solo lo que se ve) y con rutinas híbridas (ambos bloques).
 - **Cómo borra:** una sola instrucción (`delete ... in (...)`), todo o nada. Sin SQL.

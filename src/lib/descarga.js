@@ -78,6 +78,8 @@ export function reducirCarga(kg, factor) {
   return Math.max(REDONDEO_KG, Math.round((kg * factor) / REDONDEO_KG) * REDONDEO_KG)
 }
 
+const limitarCarga = (kg, tope) => (tope == null || kg == null ? kg : Math.min(kg, tope))
+
 // Meta del ejercicio durante la descarga. Siempre devuelve una meta (aunque el ejercicio no
 // tenga progresión). seriesUltimaVez: series de la última sesión normal ({ peso_kg, repeticiones }).
 //   { sistema: 'descarga', series, reps, peso_kg, pesoTrabajo, factorCarga, halterofilia, motivo: 'descarga' }
@@ -101,7 +103,8 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
     reps: reps ?? null,
     // Isométrico (migración 46): mismo tiempo por serie, sin repeticiones.
     tiempo_seg: fila.tiempo_seg ?? null,
-    peso_kg: reducirCarga(pesoBase, factorCarga),
+    // En casa tampoco la descarga puede pasar del peso máximo disponible
+    peso_kg: limitarCarga(reducirCarga(pesoBase, factorCarga), fila.motorDatos?.pesoMaxKg),
     pesoTrabajo,
     factorCarga,
     halterofilia,

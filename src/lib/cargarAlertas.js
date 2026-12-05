@@ -20,7 +20,7 @@ async function traerTodo(construir) {
 
 export async function cargarAlertasProgresion(hoy = fechaLocalISO()) {
   const rutinas = await traerTodo(() => supabase.from('routines')
-    .select('id, user_id, bloque_inicio, routine_days ( routine_exercises ( id, exercise_id, series, reps_min, reps_max, progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento, exercises ( nombre, grupo_muscular ) ) )')
+    .select('id, user_id, bloque_inicio, routine_days ( routine_exercises ( id, opcion, exercise_id, series, reps_min, reps_max, progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento, exercises ( nombre, grupo_muscular, implemento ) ) )')
     .eq('estado', 'activa').order('id'))
   const ids = filasConMotor(rutinas).map((f) => f.id)
   const desde = new Date(Date.now() - DIAS_HISTORIAL_ALERTAS * 86_400_000).toISOString()
@@ -30,5 +30,7 @@ export async function cargarAlertasProgresion(hoy = fechaLocalISO()) {
       .select('id, routine_exercise_id, numero_serie, repeticiones, peso_kg, fallos, en_descarga, realizado_en')
       .in('routine_exercise_id', ids.slice(i, i + LOTE)).gte('realizado_en', desde).order('realizado_en').order('id')))
   }
-  return alertasPorAtleta(rutinas, logs, hoy)
+  const equipo = await traerTodo(() => supabase.from('athlete_equipment')
+    .select('user_id, ubicacion, equipo, peso_max_kg').eq('ubicacion', 'casa').order('user_id').order('equipo'))
+  return alertasPorAtleta(rutinas, logs, hoy, equipo)
 }

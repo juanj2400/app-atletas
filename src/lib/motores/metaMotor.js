@@ -8,7 +8,7 @@ import { diasEntre } from '../ciclos.js'
 import { fechaLocalISO, inicioSemanaISO } from '../fechas.js'
 import { formatearKg, mejoraDeLaSemana } from '../progresion.js'
 import { redondearACarga, sesionValida, trainingMax } from './comun.js'
-import { progresarHipertrofia } from './hipertrofia.js'
+import { REPS_MAX_REGISTRO, progresarHipertrofia } from './hipertrofia.js'
 import { SEMANAS, cerrarCicloFuerza, prescribirFuerza } from './fuerza.js'
 import { cerrarBloqueHalterofilia, prescribirHalterofilia, progresarSesionHalterofilia } from './halterofilia.js'
 
@@ -83,7 +83,9 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
   const repsMin = fila.reps_min
   const repsMax = fila.reps_max
   if (repsMin == null || repsMax == null) return null
-  const prescripcion = { series: fila.series, repsMin, repsMax, incrementoKg }
+  const tope = numero(fila.motorDatos?.pesoMaxKg) // solo filas de casa (opción B) con tope declarado
+  const limitar = (kg) => (tope == null || kg == null ? kg : Math.min(kg, tope))
+  const prescripcion = { series: fila.series, repsMin, repsMax, incrementoKg, pesoMaxKg: tope }
   let estado = {}
   let decision = null
   for (const s of sesiones) {
@@ -97,13 +99,14 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
   if (mejora) {
     const peso = Math.max(...mejora.map((s) => Number(s.peso_kg)))
     const reps = Math.max(...mejora.filter((s) => Number(s.peso_kg) === peso).map((s) => Number(s.repeticiones)))
-    return meta(fila, { ...comun, peso_kg: peso, reps: Math.min(repsMax, Math.max(repsMin, reps)),
+    const techo = tope != null && peso >= tope ? REPS_MAX_REGISTRO : repsMax
+    return meta(fila, { ...comun, peso_kg: limitar(peso), reps: Math.min(techo, Math.max(repsMin, reps)),
       nota: 'Esta semana ya mejoraste: repite lo logrado hasta la próxima semana.' })
   }
   if (decision === null) {
     const anterior = ultimaVez?.series?.length ? Math.max(...ultimaVez.series.map((s) => Number(s.peso_kg))) : null
     const peso = anterior ?? numero(fila.peso_inicial_kg) ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg)
-    return meta(fila, { ...comun, peso_kg: peso, reps: repsMin, nota: 'Punto de partida: completa todas las series.' })
+    return meta(fila, { ...comun, peso_kg: limitar(peso), reps: repsMin, nota: 'Punto de partida: completa todas las series.' })
   }
   const notas = {
     subir_peso: 'Llegaste al tope en todas las series: sube el peso y vuelve al mínimo de repeticiones.',
@@ -111,6 +114,8 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
     repetir: 'Quedaste bajo el mínimo: repite el peso y completa el rango.',
     bajar_peso: 'Dos sesiones bajo el mínimo: baja un 10 % para recuperar el rango.',
     reset_estancamiento: 'Tres sesiones sin avanzar: baja un 10 % y vuelve a construir.',
+    sumar_reps_tope: `Ya usas el máximo de casa (${formatearKg(tope)} kg): mantén el peso y busca una repetición más.`,
+    ajustar_tope: `En casa el máximo son ${formatearKg(tope)} kg: usa ese peso y completa el rango.`,
   }
   return meta(fila, { ...comun, peso_kg: estado.peso_trabajo_kg, reps: estado.reps_objetivo, nota: notas[decision] })
 }
@@ -174,7 +179,7 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
   return meta(fila, { series: fila.series, reps: fila.reps_max ?? fila.reps_min, peso_kg: peso, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
 }
 
-// fila.motorDatos = { historial, base } (lo carga lib/cargarMotores.js)
+// fila.motorDatos = { historial, base, pesoMaxKg } (lo carga lib/cargarMotores.js)
 export function calcularMetaMotor(fila, ultimaVez, hoy = fechaLocalISO()) {
   if (!esFilaConMotor(fila)) return null
   const { historial, base } = fila.motorDatos ?? {}

@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Documentación al día
+- **docs:** el dueño confirma que todas las migraciones del README de SQL están aplicadas y que el hosting es solo Cloudflare. Se quitan del backlog el modo offline para series (ya implementado) y el cronómetro de descanso (descartado).
+- **Verificado:** en el código, serie, cierre, día realizado, check-in y reemplazo de alimento usan `registrar()`. **Sin verificar:** Supabase real ni el modo sin conexión en un celular.
+
+---
+
 ## 2026-12-05 · Corregir el peso de un check-in
 - **db (migración 58, aplicar ANTES del código):** `daily_check_ins.peso_corregido_en` y `peso_original_kg`, llenadas por trigger. Aditiva.
 - **feat:** en las mediciones del atleta, el entrenador cambia o deja vacío el peso de un check-in con confirmación; las gráficas lo marcan como corregido.

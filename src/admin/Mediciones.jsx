@@ -19,6 +19,8 @@ import { resumirMediciones, textoMedicion } from '../lib/mediciones'
 import ResumenMediciones from '../components/ResumenMediciones'
 import GraficoEvolucion from '../components/GraficoEvolucionLazy'
 import GraficoOscilacionPeso from '../components/GraficoOscilacionPesoLazy'
+import GraficoTendenciaPeso from '../components/GraficoTendenciaPesoLazy'
+import { combinarPesos } from '../lib/pesoCombinado'
 
 const CAMPO = 'min-h-11 w-full rounded-xl border border-borde-campo bg-fondo px-3'
 
@@ -78,6 +80,23 @@ export default function Mediciones({ atletaId, versionPlan = 0 }) {
       .then(({ data }) => { if (!cancelado && data) setPlanes(data) })
     return () => { cancelado = true }
   }, [atletaId, versionPlan])
+
+  // Pesos que el atleta anota en su check-in: se suman a las GRÁFICAS, nunca a metrics.
+  const [checkIns, setCheckIns] = useState({ atletaId: null, filas: [], error: false })
+  useEffect(() => {
+    let cancelado = false
+    supabase
+      .from('daily_check_ins')
+      .select('fecha, peso_corporal_kg')
+      .eq('user_id', atletaId)
+      .not('peso_corporal_kg', 'is', null)
+      .order('fecha', { ascending: false })
+      .limit(60)
+      .then(({ data, error }) => { if (!cancelado) setCheckIns({ atletaId, filas: data ?? [], error: Boolean(error) }) })
+    return () => { cancelado = true }
+  }, [atletaId])
+  const delAtleta = checkIns.atletaId === atletaId ? checkIns : { filas: [], error: false }
+  const pesos = combinarPesos(mediciones, delAtleta.filas)
 
   // Resumen compartido con la pantalla del atleta (ver lib/mediciones.js).
   const datos = resumirMediciones(mediciones)
@@ -176,8 +195,10 @@ export default function Mediciones({ atletaId, versionPlan = 0 }) {
 
       <ResumenMediciones resumen={datos} objetivoKcal={planes.find((p) => p.vigente_hasta === null)?.calorias_objetivo ?? null} />
 
-      <GraficoEvolucion mediciones={mediciones} planes={planes} />
-      <GraficoOscilacionPeso mediciones={mediciones} />
+      {delAtleta.error && <p role="alert" className="text-sm text-alerta">No se pudieron cargar los pesos de los check-ins: las gráficas muestran solo tus mediciones.</p>}
+      <GraficoTendenciaPeso mediciones={pesos} paraEntrenador />
+      <GraficoOscilacionPeso mediciones={pesos} paraEntrenador />
+      <GraficoEvolucion mediciones={pesos} planes={planes} />
 
       <form
         ref={formRef}

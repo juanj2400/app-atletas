@@ -14,6 +14,8 @@ import CajaGrafico from './CajaGrafico'
 import { formatearFecha, formatearFechaCorta } from '../lib/fechas'
 import { calcularOscilacionPeso, textoOscilacion } from '../lib/oscilacionPeso'
 import LineaTemporal from './LineaTemporal'
+import { LeyendaAutor, PuntoAtleta, PuntoPeso } from './PuntoPeso'
+import { autorDePeso } from '../lib/pesoCombinado'
 
 const kg = (v) => Number(v).toLocaleString('es-CO', { maximumFractionDigits: 2 })
 const conSigno = (v) => `${v > 0 ? '+' : ''}${kg(v)} kg`
@@ -38,7 +40,7 @@ function CajaCambio({ active, payload }) {
   )
 }
 
-export default function GraficoOscilacionPeso({ mediciones }) {
+export default function GraficoOscilacionPeso({ mediciones, paraEntrenador = false }) {
   const o = calcularOscilacionPeso(mediciones)
 
   if (!o.suficiente) {
@@ -50,18 +52,25 @@ export default function GraficoOscilacionPeso({ mediciones }) {
     )
   }
 
+  const texto = paraEntrenador ? textoOscilacion(o).replace('Tu peso', 'Su peso') : textoOscilacion(o)
   const cambios = o.puntos.filter((p) => p.cambio !== null)
 
   return (
     <div className="rounded-2xl border border-borde bg-superficie p-4">
       <h4 className="text-base font-bold">Oscilación del peso</h4>
-      <p className="mb-3 text-sm text-suave">{textoOscilacion(o)}</p>
+      <p className="mb-3 text-sm text-suave">{texto}</p>
 
       <LineaTemporal
         datos={o.puntos} clave="peso" nombre="Peso" unidad=" kg" color={COLOR.peso}
         referencia={o.promedio} etiquetaReferencia={`Promedio ${kg(o.promedio)} kg`} margenY={0.5} altura={220}
-        extra={(p) => (p.cambio === null ? 'Primera medición' : `${conSigno(p.cambio)} vs. anterior`)}
+        punto={<PuntoPeso />} puntosAparte={{ clave: 'pesoAtleta', punto: <PuntoAtleta /> }}
+        extra={(p) => [
+          autorDePeso(p.origen),
+          p.cambio === null ? 'primera medición' : `${conSigno(p.cambio)} vs. anterior`,
+          p.pesoAtleta != null && `Atleta: ${kg(p.pesoAtleta)} kg`,
+        ].filter(Boolean).join(' · ')}
       />
+      <LeyendaAutor />
 
       <p className="mb-1 mt-4 text-sm font-semibold">Cambio entre mediciones</p>
       <CajaGrafico etiqueta="Gráfico de barras con lo que subió o bajó el peso entre mediciones" altura={150}>

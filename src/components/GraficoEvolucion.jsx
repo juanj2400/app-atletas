@@ -18,22 +18,16 @@ import { COLOR } from '../lib/coloresGrafico'
 import { kcalObjetivoEnFecha } from '../lib/nutricion'
 import { TICK, REJILLA, CAJA_RECHARTS, CURSOR } from '../lib/estiloGrafico'
 import CajaGrafico from './CajaGrafico'
+import { LeyendaAutor, PuntoAtleta, PuntoPeso } from './PuntoPeso'
+import { autorDePeso, filasDePeso } from '../lib/pesoCombinado'
 
 
 export default function GraficoEvolucion({ mediciones, planes = [] }) {
-  // 1) Preparar los datos. Supabase las entrega de la más reciente a la más
-  //    antigua; un gráfico necesita el orden contrario (izquierda = pasado).
-  //    [...mediciones] hace una COPIA antes de ordenar, porque .sort() modifica
-  //    el arreglo original y en React nunca se modifican los datos recibidos.
-  const datos = [...mediciones]
-    .sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .map((m) => ({
-      fecha: m.fecha,
-      peso: m.peso_corporal_kg === null ? null : Number(m.peso_corporal_kg),
-      kcal: m.calorias_consumidas,
-      // Objetivo de calorías que regía ese día (null si no había plan)
-      objetivo: kcalObjetivoEnFecha(planes, m.fecha),
-    }))
+  // 1) Preparar los datos: una fila por fecha, de antigua a reciente (izquierda = pasado).
+  //    `mediciones` es la salida de combinarPesos; no se modifica.
+  const datos = filasDePeso(mediciones)
+    // Objetivo de calorías que regía ese día (null si no había plan)
+    .map((d) => ({ ...d, objetivo: kcalObjetivoEnFecha(planes, d.fecha) }))
 
   const hayPeso = datos.some((d) => d.peso !== null)
   const hayKcal = datos.some((d) => d.kcal !== null)
@@ -55,7 +49,7 @@ export default function GraficoEvolucion({ mediciones, planes = [] }) {
   return (
     <div className="rounded-2xl border border-borde bg-superficie p-4">
       <h4 className="text-base font-bold">Evolución</h4>
-      <p className="mb-3 text-sm text-suave">Peso (línea) y calorías (barras) por fecha de medición.{hayObjetivo && ' La línea punteada es el objetivo de calorías.'}</p>
+      <p className="mb-3 text-sm text-suave">Peso (línea) y calorías (barras) por fecha.{hayObjetivo && ' La línea punteada es el objetivo de calorías.'}</p>
 
       {/* ResponsiveContainer ocupa el ANCHO del padre y se adapta al celular.
           Necesita una altura fija. */}
@@ -86,6 +80,7 @@ export default function GraficoEvolucion({ mediciones, planes = [] }) {
               cursor={CURSOR}
               labelStyle={{ color: COLOR.titulo }}
               labelFormatter={formatearFecha}
+              formatter={(v, nombre, item) => [v, item.dataKey === 'peso' ? `Peso (kg) · ${autorDePeso(item.payload.origen)}` : nombre]}
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
 
@@ -97,8 +92,11 @@ export default function GraficoEvolucion({ mediciones, planes = [] }) {
               // la línea del peso une los puntos vecinos en vez de cortarse.
               <Line
                 yAxisId="peso" dataKey="peso" name="Peso (kg)" type="monotone"
-                stroke={COLOR.peso} strokeWidth={2} dot={{ r: 3 }} connectNulls
+                stroke={COLOR.peso} strokeWidth={2} dot={<PuntoPeso />} connectNulls
               />
+            )}
+            {hayPeso && (
+              <Line yAxisId="peso" dataKey="pesoAtleta" name="Peso (kg) · Atleta" stroke={COLOR.peso} strokeWidth={0} dot={<PuntoAtleta />} legendType="none" />
             )}
             {hayObjetivo && (
               // stepAfter: el objetivo cambia de golpe en la fecha en que el entrenador define un plan nuevo.
@@ -110,6 +108,7 @@ export default function GraficoEvolucion({ mediciones, planes = [] }) {
           </ComposedChart>
         </ResponsiveContainer>
       </CajaGrafico>
+      {hayPeso && <LeyendaAutor />}
     </div>
   )
 }

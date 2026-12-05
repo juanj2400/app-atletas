@@ -7,8 +7,8 @@
 // puede crear, editar ni borrar mediciones oficiales; el dato declarado sigue siendo suyo y
 // aparte, y aquí solo se suma a la vista (tendencia, oscilación y "peso actual").
 //
-// Regla: por cada día, si hay medición oficial CON peso, manda esa y el check-in de ese día
-// no se usa. Fechas: "YYYY-MM-DD" locales, se comparan como texto.
+// Regla: por cada día, si hay medición oficial CON peso, manda esa en los cálculos; el peso del
+// check-in de ese día va aparte en `peso_atleta_kg`, solo para dibujarlo. Fechas: "YYYY-MM-DD" locales, se comparan como texto.
 // =====================================================================
 
 // mediciones: filas de metrics (cualquier orden). checkIns: filas { fecha, peso_corporal_kg }.
@@ -16,7 +16,12 @@
 // `origen`: 'oficial' (metrics) o 'checkin' (declarado). Las filas de metrics sin peso se
 // conservan (cintura y calorías las siguen usando); las de check-in solo traen peso.
 export function combinarPesos(mediciones, checkIns) {
-  const oficiales = (mediciones ?? []).map((m) => ({ ...m, origen: 'oficial' }))
+  const delAtleta = new Map((checkIns ?? []).map((c) => [c.fecha, c.peso_corporal_kg]))
+  const oficiales = (mediciones ?? []).map((m) => {
+    const fila = { ...m, origen: 'oficial' }
+    if (m.peso_corporal_kg != null && delAtleta.get(m.fecha) != null) fila.peso_atleta_kg = delAtleta.get(m.fecha)
+    return fila
+  })
   const diasConPesoOficial = new Set(
     oficiales.filter((m) => m.peso_corporal_kg !== null && m.peso_corporal_kg !== undefined).map((m) => m.fecha)
   )
@@ -36,3 +41,23 @@ export function combinarPesos(mediciones, checkIns) {
   // Orden estable: fecha descendente; en empate, primero la oficial.
   return [...oficiales, ...declarados].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
 }
+
+// Una sola fila por fecha para dibujar: { fecha, peso, origen, pesoAtleta, kcal }, de antigua a reciente.
+// `lista` es la salida de combinarPesos (puede traer dos filas del mismo día: una oficial solo
+// con calorías y el check-in con el peso).
+export function filasDePeso(lista) {
+  const dias = new Map()
+  for (const m of lista ?? []) {
+    const dia = dias.get(m.fecha) ?? { fecha: m.fecha, peso: null, origen: null, pesoAtleta: null, kcal: null }
+    if (m.peso_corporal_kg != null) {
+      dia.peso = Number(m.peso_corporal_kg)
+      dia.origen = m.origen ?? 'oficial'
+    }
+    if (m.peso_atleta_kg != null) dia.pesoAtleta = Number(m.peso_atleta_kg)
+    if (m.calorias_consumidas != null) dia.kcal = m.calorias_consumidas
+    dias.set(m.fecha, dia)
+  }
+  return [...dias.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
+export const autorDePeso = (origen) => (origen === 'checkin' ? 'Atleta' : 'Entrenador')

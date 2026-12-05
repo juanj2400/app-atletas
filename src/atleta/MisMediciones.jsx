@@ -74,7 +74,7 @@ export default function MisMediciones() {
   if (cargando) return <p className="text-suave">Cargando tus datos...</p>
   if (error) return <p role="alert" className="text-alerta">{error}</p>
 
-  // Oficial + declarado (si el mismo día hay medición oficial con peso, manda esa)
+  // Oficial + declarado (si el mismo día hay los dos, los cálculos usan el oficial y se dibujan ambos)
   const pesos = combinarPesos(mediciones, checkIns)
 
   return (
@@ -89,7 +89,7 @@ export default function MisMediciones() {
           <GraficoTendenciaPeso mediciones={pesos} />
           <GraficoOscilacionPeso mediciones={pesos} />
           <p className="text-sm text-suave lg:col-span-2">
-            Tu entrenador registra las mediciones oficiales. El peso que anotas en tu check-in diario también cuenta para tu tendencia y tu peso actual; si el mismo día hay medición oficial, manda esa.
+            Tu entrenador registra las mediciones oficiales. El peso que anotas en tu check-in diario también cuenta para tu tendencia y tu peso actual. En las gráficas, el punto relleno es del entrenador y el hueco es tuyo; si un día hay los dos, se ven ambos y los cálculos usan el del entrenador.
           </p>
           <div className="lg:col-span-2">
             <ResumenMediciones
@@ -97,7 +97,7 @@ export default function MisMediciones() {
               objetivoKcal={planes.find((p) => p.vigente_hasta === null)?.calorias_objetivo ?? null}
             />
           </div>
-          {mediciones.length > 0 && <div className="lg:col-span-2"><GraficoEvolucion mediciones={mediciones} planes={planes} /></div>}
+          <div className="lg:col-span-2"><GraficoEvolucion mediciones={pesos} planes={planes} /></div>
 
           {mediciones.length > 0 && <section className="lg:col-span-2">
             <h3 className="mb-2 text-lg font-bold">Historial</h3>

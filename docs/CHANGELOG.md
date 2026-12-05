@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Gráficas de peso con ambos orígenes y su autor
+- **feat:** atleta y entrenador ven Tendencia (nueva para el entrenador), Oscilación y Evolución con los pesos de mediciones y de check-ins; punto relleno = entrenador, hueco = atleta, con leyenda y autor al tocar. Si un día hay dos, se dibujan ambos y se calcula con el del entrenador. Sin migración.
+- **Verificado:** lógica pura con tsx (fechas repetidas, dos pesos el mismo día, cálculos sin cambios, sin mutar datos); ESLint en los archivos tocados. **Sin verificar:** `npm run build`, las gráficas en pantalla, Supabase real.
+- **Riesgos/deuda:** el entrenador ve las últimas 30 mediciones y los últimos 60 check-ins con peso, así que los rangos de fechas pueden no coincidir; el "peso actual" del resumen del entrenador sigue siendo solo el oficial.
+
+---
+
 ## 2026-12-05 · Rotación de accesorios al empezar un bloque
 - **feat:** panel «Rotar accesorios» en «Cargas y progresión»: propone reemplazos para aislados (A y B), primero los no hechos en 12 semanas; cada cambio se confirma. Sin migración.
 - **Verificado:** `proponerRotacion` con la biblioteca de las migraciones (341 ejercicios; los 128 aislados no básicos tienen propuesta) y casos de equipo, articulaciones, lista negra y filas que no rotan; en PostgreSQL 16 local, reemplazo de una fila B: la serie y el récord del ejercicio anterior se conservan; ESLint en los archivos tocados. **Sin verificar:** `npm run build`, el panel en pantalla, Supabase real.

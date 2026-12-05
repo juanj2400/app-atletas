@@ -18,7 +18,10 @@ export function calcularOscilacionPeso(mediciones) {
   // [...] copia antes de ordenar: nunca se muta lo que llega por props.
   const base = [...mediciones]
     .filter((m) => m.peso_corporal_kg !== null && m.peso_corporal_kg !== undefined)
-    .map((m) => ({ fecha: m.fecha, peso: Number(m.peso_corporal_kg) }))
+    .map((m) => ({
+      fecha: m.fecha, peso: Number(m.peso_corporal_kg), origen: m.origen ?? 'oficial',
+      pesoAtleta: m.peso_atleta_kg == null ? null : Number(m.peso_atleta_kg), // solo se dibuja
+    }))
     .filter((p) => Number.isFinite(p.peso))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
 

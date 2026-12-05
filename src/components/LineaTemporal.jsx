@@ -15,6 +15,8 @@
 //   referencia  (opcional) valor de una línea punteada horizontal (promedio, récord)
 //   margenY     holgura del eje vertical; el eje NO empieza en 0 para que se vean los cambios pequeños
 //   extra       (opcional) función punto => texto para una segunda línea en el tooltip
+//   punto       (opcional) elemento para dibujar los puntos de la serie principal
+//   puntosAparte (opcional) { clave, punto }: segunda serie solo de puntos, sin línea
 // =====================================================================
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts'
 import { COLOR } from '../lib/coloresGrafico'
@@ -40,6 +42,7 @@ function Caja({ active, payload, clave, nombre, unidad, extra }) {
 export default function LineaTemporal({
   datos, clave, nombre, unidad = '', color = COLOR.linea, altura = 200,
   referencia = null, etiquetaReferencia = '', margenY = 1, entero = false, extra = null,
+  punto = { r: 3 }, puntosAparte = null,
 }) {
   return (
     <CajaGrafico etiqueta={`Gráfico de ${nombre.toLowerCase()} por fecha`} altura={altura}>
@@ -59,7 +62,10 @@ export default function LineaTemporal({
               label={etiquetaReferencia ? { value: etiquetaReferencia, fill: COLOR.alerta, fontSize: 11, position: 'insideTopRight' } : undefined}
             />
           )}
-          <Line dataKey={clave} type="linear" stroke={color} strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+          <Line dataKey={clave} type="linear" stroke={color} strokeWidth={2} dot={punto} activeDot={{ r: 5 }} isAnimationActive={false} />
+          {puntosAparte && (
+            <Line dataKey={puntosAparte.clave} stroke={color} strokeWidth={0} dot={puntosAparte.punto} isAnimationActive={false} />
+          )}
         </LineChart>
       </ResponsiveContainer>
     </CajaGrafico>

@@ -18,39 +18,33 @@ import { formatearFecha, formatearFechaCorta } from '../lib/fechas'
 import { COLOR } from '../lib/coloresGrafico'
 import { TICK, REJILLA, CAJA_RECHARTS, CURSOR } from '../lib/estiloGrafico'
 import CajaGrafico from './CajaGrafico'
+import { LeyendaAutor, PuntoAtleta, PuntoPeso } from './PuntoPeso'
+import { autorDePeso } from '../lib/pesoCombinado'
 import { calcularTendenciaPeso, textoTendencia, isoDesdeDia } from '../lib/tendenciaPeso'
-
-// Punto del peso real: relleno = medición oficial del entrenador; hueco = peso de tu check-in.
-// (Recharts no dibuja puntos en las filas sin peso, como la del final de la proyección.)
-function PuntoPeso({ cx, cy, payload }) {
-  if (cx == null || cy == null || payload?.peso == null) return null
-  return (
-    <circle
-      cx={cx} cy={cy} r={3.5} stroke={COLOR.peso} strokeWidth={1.5}
-      fill={payload.origen === 'checkin' ? COLOR.fondo : COLOR.peso}
-    />
-  )
-}
 
 const kg = (v) => `${Number(v).toLocaleString('es-CO', { maximumFractionDigits: 1 })} kg`
 
-export default function GraficoTendenciaPeso({ mediciones }) {
+// paraEntrenador: mismos datos, con los textos en tercera persona.
+export default function GraficoTendenciaPeso({ mediciones, paraEntrenador = false }) {
   const t = calcularTendenciaPeso(mediciones)
+
+  const hablar = (texto) => (paraEntrenador ? texto.replace('Tu peso', 'Su peso').replace('tu tendencia', 'la tendencia') : texto)
+  const titulo = paraEntrenador ? 'Tendencia del peso' : 'Tendencia de tu peso'
 
   if (!t.suficiente) {
     return (
       <div className="rounded-2xl border border-borde bg-superficie p-4">
-        <h4 className="text-base font-bold">Tendencia de tu peso</h4>
-        <p className="mt-1 text-sm text-suave" role="status">{textoTendencia(t)}</p>
+        <h4 className="text-base font-bold">{titulo}</h4>
+        <p className="mt-1 text-sm text-suave" role="status">{hablar(textoTendencia(t))}</p>
       </div>
     )
   }
 
-  const resumen = `${textoTendencia(t)} Si sigues así, en ${t.diasProyeccion} días estarías cerca de ${kg(t.pesoProyectado)}.`
+  const resumen = `${hablar(textoTendencia(t))} ${paraEntrenador ? 'Si sigue así' : 'Si sigues así'}, en ${t.diasProyeccion} días ${paraEntrenador ? 'estaría' : 'estarías'} cerca de ${kg(t.pesoProyectado)}.`
 
   return (
     <div className="rounded-2xl border border-borde bg-superficie p-4">
-      <h4 className="text-base font-bold">Tendencia de tu peso</h4>
+      <h4 className="text-base font-bold">{titulo}</h4>
       <p className="mb-3 text-sm text-suave">{resumen}</p>
 
       <CajaGrafico etiqueta={`Gráfico de tendencia del peso. ${resumen}`} altura={240}>
@@ -73,7 +67,7 @@ export default function GraficoTendenciaPeso({ mediciones }) {
               cursor={CURSOR}
               labelStyle={{ color: COLOR.titulo }}
               labelFormatter={(d) => formatearFecha(isoDesdeDia(d))}
-              formatter={(v, nombre) => [kg(v), nombre]}
+              formatter={(v, nombre, item) => [kg(v), item.dataKey === 'peso' ? `Peso · ${autorDePeso(item.payload.origen)}` : nombre]}
             />
 
             {/* Pesos reales: línea fina y puntos */}
@@ -81,6 +75,8 @@ export default function GraficoTendenciaPeso({ mediciones }) {
               dataKey="peso" name="Peso real" type="linear" connectNulls
               stroke={COLOR.peso} strokeOpacity={0.55} strokeWidth={1.5} dot={<PuntoPeso />} isAnimationActive={false}
             />
+            {/* Check-in del atleta en un día con medición del entrenador: solo el punto */}
+            <Line dataKey="pesoAtleta" name="Peso · Atleta" stroke={COLOR.peso} strokeWidth={0} dot={<PuntoAtleta />} isAnimationActive={false} />
             {/* Tendencia: la recta de mejor ajuste sobre los días medidos */}
             <Line
               dataKey="tendencia" name="Tendencia" type="linear" connectNulls
@@ -96,22 +92,16 @@ export default function GraficoTendenciaPeso({ mediciones }) {
       </CajaGrafico>
 
       {/* Leyenda propia en HTML: en celular la de Recharts se ve apretada y esta es más legible */}
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-suave">
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: COLOR.peso }} />Medición del entrenador
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ border: `1.5px solid ${COLOR.peso}` }} />Peso de tu check-in
-        </li>
+      <LeyendaAutor>
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-1 w-4 rounded" style={{ background: COLOR.linea }} />Tendencia
         </li>
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-1 w-4 rounded" style={{ background: COLOR.alerta }} />Proyección ({t.diasProyeccion} días)
         </li>
-      </ul>
+      </LeyendaAutor>
       <p className="mt-2 text-xs text-suave">
-        Es una estimación con tus últimos {t.puntos} pesos (mediciones y check-ins); no es una promesa.
+        Es una estimación con {paraEntrenador ? 'sus' : 'tus'} últimos {t.puntos} pesos; no es una promesa. Si un día hay dos, calcula con el del entrenador.
       </p>
     </div>
   )

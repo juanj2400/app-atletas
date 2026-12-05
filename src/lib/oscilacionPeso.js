@@ -21,6 +21,7 @@ export function calcularOscilacionPeso(mediciones) {
     .map((m) => ({
       fecha: m.fecha, peso: Number(m.peso_corporal_kg), origen: m.origen ?? 'oficial',
       pesoAtleta: m.peso_atleta_kg == null ? null : Number(m.peso_atleta_kg), // solo se dibuja
+      corregido: Boolean(m.corregido), atletaCorregido: Boolean(m.atleta_corregido),
     }))
     .filter((p) => Number.isFinite(p.peso))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))

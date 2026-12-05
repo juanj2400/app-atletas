@@ -62,7 +62,7 @@ export default function MisMediciones() {
     let cancelado = false
     supabase
       .from('daily_check_ins')
-      .select('fecha, peso_corporal_kg')
+      .select('fecha, peso_corporal_kg, peso_corregido_en')
       .eq('user_id', perfil.id)
       .not('peso_corporal_kg', 'is', null)
       .order('fecha', { ascending: false })

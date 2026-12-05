@@ -21,6 +21,7 @@ import GraficoEvolucion from '../components/GraficoEvolucionLazy'
 import GraficoOscilacionPeso from '../components/GraficoOscilacionPesoLazy'
 import GraficoTendenciaPeso from '../components/GraficoTendenciaPesoLazy'
 import { combinarPesos } from '../lib/pesoCombinado'
+import PesosCheckIn from './PesosCheckIn'
 
 const CAMPO = 'min-h-11 w-full rounded-xl border border-borde-campo bg-fondo px-3'
 
@@ -82,19 +83,21 @@ export default function Mediciones({ atletaId, versionPlan = 0 }) {
   }, [atletaId, versionPlan])
 
   // Pesos que el atleta anota en su check-in: se suman a las GRÁFICAS, nunca a metrics.
+  const [versionPesos, setVersionPesos] = useState(0) // sube al corregir un peso
   const [checkIns, setCheckIns] = useState({ atletaId: null, filas: [], error: false })
   useEffect(() => {
     let cancelado = false
     supabase
       .from('daily_check_ins')
-      .select('fecha, peso_corporal_kg')
+      .select('id, fecha, peso_corporal_kg, peso_corregido_en, peso_original_kg')
       .eq('user_id', atletaId)
-      .not('peso_corporal_kg', 'is', null)
+      // También los que se dejaron sin peso, para poder volver a corregirlos
+      .or('peso_corporal_kg.not.is.null,peso_corregido_en.not.is.null')
       .order('fecha', { ascending: false })
       .limit(60)
       .then(({ data, error }) => { if (!cancelado) setCheckIns({ atletaId, filas: data ?? [], error: Boolean(error) }) })
     return () => { cancelado = true }
-  }, [atletaId])
+  }, [atletaId, versionPesos])
   const delAtleta = checkIns.atletaId === atletaId ? checkIns : { filas: [], error: false }
   const pesos = combinarPesos(mediciones, delAtleta.filas)
 
@@ -199,6 +202,7 @@ export default function Mediciones({ atletaId, versionPlan = 0 }) {
       <GraficoTendenciaPeso mediciones={pesos} paraEntrenador />
       <GraficoOscilacionPeso mediciones={pesos} paraEntrenador />
       <GraficoEvolucion mediciones={pesos} planes={planes} />
+      <PesosCheckIn key={atletaId} checkIns={delAtleta.filas} onGuardado={() => setVersionPesos((v) => v + 1)} />
 
       <form
         ref={formRef}

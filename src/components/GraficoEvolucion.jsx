@@ -18,7 +18,7 @@ import { COLOR } from '../lib/coloresGrafico'
 import { kcalObjetivoEnFecha } from '../lib/nutricion'
 import { TICK, REJILLA, CAJA_RECHARTS, CURSOR } from '../lib/estiloGrafico'
 import CajaGrafico from './CajaGrafico'
-import { LeyendaAutor, PuntoAtleta, PuntoPeso } from './PuntoPeso'
+import { LeyendaAutor, PuntoAtleta, PuntoPeso, tieneCorregidos } from './PuntoPeso'
 import { autorDePeso, filasDePeso } from '../lib/pesoCombinado'
 
 
@@ -80,7 +80,12 @@ export default function GraficoEvolucion({ mediciones, planes = [] }) {
               cursor={CURSOR}
               labelStyle={{ color: COLOR.titulo }}
               labelFormatter={formatearFecha}
-              formatter={(v, nombre, item) => [v, item.dataKey === 'peso' ? `Peso (kg) · ${autorDePeso(item.payload.origen)}` : nombre]}
+              formatter={(v, nombre, item) => {
+                const d = item.payload
+                if (item.dataKey === 'peso') return [v, `Peso (kg) · ${autorDePeso(d.origen, d.corregido)}`]
+                if (item.dataKey === 'pesoAtleta') return [v, `Peso (kg) · ${autorDePeso('checkin', d.atletaCorregido)}`]
+                return [v, nombre]
+              }}
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
 
@@ -108,7 +113,7 @@ export default function GraficoEvolucion({ mediciones, planes = [] }) {
           </ComposedChart>
         </ResponsiveContainer>
       </CajaGrafico>
-      {hayPeso && <LeyendaAutor />}
+      {hayPeso && <LeyendaAutor hayCorregidos={tieneCorregidos(datos)} />}
     </div>
   )
 }

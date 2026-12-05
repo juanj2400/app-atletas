@@ -14,7 +14,7 @@ import CajaGrafico from './CajaGrafico'
 import { formatearFecha, formatearFechaCorta } from '../lib/fechas'
 import { calcularOscilacionPeso, textoOscilacion } from '../lib/oscilacionPeso'
 import LineaTemporal from './LineaTemporal'
-import { LeyendaAutor, PuntoAtleta, PuntoPeso } from './PuntoPeso'
+import { LeyendaAutor, PuntoAtleta, PuntoPeso, tieneCorregidos } from './PuntoPeso'
 import { autorDePeso } from '../lib/pesoCombinado'
 
 const kg = (v) => Number(v).toLocaleString('es-CO', { maximumFractionDigits: 2 })
@@ -65,12 +65,12 @@ export default function GraficoOscilacionPeso({ mediciones, paraEntrenador = fal
         referencia={o.promedio} etiquetaReferencia={`Promedio ${kg(o.promedio)} kg`} margenY={0.5} altura={220}
         punto={<PuntoPeso />} puntosAparte={{ clave: 'pesoAtleta', punto: <PuntoAtleta /> }}
         extra={(p) => [
-          autorDePeso(p.origen),
+          autorDePeso(p.origen, p.corregido),
           p.cambio === null ? 'primera medición' : `${conSigno(p.cambio)} vs. anterior`,
-          p.pesoAtleta != null && `Atleta: ${kg(p.pesoAtleta)} kg`,
+          p.pesoAtleta != null && `${autorDePeso('checkin', p.atletaCorregido)}: ${kg(p.pesoAtleta)} kg`,
         ].filter(Boolean).join(' · ')}
       />
-      <LeyendaAutor />
+      <LeyendaAutor hayCorregidos={tieneCorregidos(o.puntos)} />
 
       <p className="mb-1 mt-4 text-sm font-semibold">Cambio entre mediciones</p>
       <CajaGrafico etiqueta="Gráfico de barras con lo que subió o bajó el peso entre mediciones" altura={150}>

@@ -81,6 +81,7 @@ React 19 + Vite 8 · Tailwind CSS 4 (`src/index.css` con `@theme`) · PWA (`vite
 37. **Historial de bloques (migración 55):** `routine_blocks` lo escribe SOLO el trigger de `routines` (sin políticas de escritura). Las sesiones omitidas se calculan (`lib/historialBloques.js`), no se guardan; semanas incompletas o en curso no cuentan omisiones y los motores nunca penalizan por ellas.
 38. **Patrones y variantes en el asistente:** el patrón de movimiento se deduce del nombre (`lib/patrones.js`, criterio propio) y solo puntúa o avisa, nunca bloquea. La selección automática excluye toda fila con `variante_de_id` (variante «con pausa»); solo entra si el entrenador la incluye. La consulta de la biblioteca del asistente debe traer `variante_de_id`.
 39. **Rotación de accesorios:** `lib/rotacion.js` solo propone (aislados no básicos; nunca básicos, isométricos, halterofilia ni fuerza). Ningún cambio es automático: cada uno lo confirma el entrenador y usa `reemplazar_ejercicio_rutina`.
+40. **Corrección de pesos de check-in (migración 58):** solo el admin cambia el peso; `peso_corregido_en` y `peso_original_kg` las escribe SOLO el trigger. No ampliar la edición a alimentos del check-in sin recalcular sus kcal (el trigger de la 28 es solo de `insert`).
 
 ## 8. Verificación y Git
 - Ejecutar `npm run build` sin errores. Probar lógica pura en `src/lib/` con ejemplos y entregar pasos cortos de prueba al dueño.

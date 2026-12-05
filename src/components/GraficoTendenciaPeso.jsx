@@ -18,7 +18,7 @@ import { formatearFecha, formatearFechaCorta } from '../lib/fechas'
 import { COLOR } from '../lib/coloresGrafico'
 import { TICK, REJILLA, CAJA_RECHARTS, CURSOR } from '../lib/estiloGrafico'
 import CajaGrafico from './CajaGrafico'
-import { LeyendaAutor, PuntoAtleta, PuntoPeso } from './PuntoPeso'
+import { LeyendaAutor, PuntoAtleta, PuntoPeso, tieneCorregidos } from './PuntoPeso'
 import { autorDePeso } from '../lib/pesoCombinado'
 import { calcularTendenciaPeso, textoTendencia, isoDesdeDia } from '../lib/tendenciaPeso'
 
@@ -67,7 +67,12 @@ export default function GraficoTendenciaPeso({ mediciones, paraEntrenador = fals
               cursor={CURSOR}
               labelStyle={{ color: COLOR.titulo }}
               labelFormatter={(d) => formatearFecha(isoDesdeDia(d))}
-              formatter={(v, nombre, item) => [kg(v), item.dataKey === 'peso' ? `Peso · ${autorDePeso(item.payload.origen)}` : nombre]}
+              formatter={(v, nombre, item) => {
+                const d = item.payload
+                if (item.dataKey === 'peso') return [kg(v), `Peso · ${autorDePeso(d.origen, d.corregido)}`]
+                if (item.dataKey === 'pesoAtleta') return [kg(v), `Peso · ${autorDePeso('checkin', d.atletaCorregido)}`]
+                return [kg(v), nombre]
+              }}
             />
 
             {/* Pesos reales: línea fina y puntos */}
@@ -92,7 +97,7 @@ export default function GraficoTendenciaPeso({ mediciones, paraEntrenador = fals
       </CajaGrafico>
 
       {/* Leyenda propia en HTML: en celular la de Recharts se ve apretada y esta es más legible */}
-      <LeyendaAutor>
+      <LeyendaAutor hayCorregidos={tieneCorregidos(t.filas)}>
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-1 w-4 rounded" style={{ background: COLOR.linea }} />Tendencia
         </li>

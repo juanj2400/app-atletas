@@ -46,7 +46,7 @@ export function calcularTendenciaPeso(mediciones, diasProyeccion = DIAS_PROYECCI
   // [...] copia antes de ordenar: nunca se muta lo que llega por props.
   const puntos = [...mediciones]
     .filter((m) => m.peso_corporal_kg !== null && m.peso_corporal_kg !== undefined)
-    .map((m) => ({ fecha: m.fecha, dia: diaDesdeISO(m.fecha), peso: Number(m.peso_corporal_kg), origen: m.origen ?? 'oficial', pesoAtleta: m.peso_atleta_kg == null ? null : Number(m.peso_atleta_kg) }))
+    .map((m) => ({ fecha: m.fecha, dia: diaDesdeISO(m.fecha), peso: Number(m.peso_corporal_kg), origen: m.origen ?? 'oficial', pesoAtleta: m.peso_atleta_kg == null ? null : Number(m.peso_atleta_kg), corregido: Boolean(m.corregido), atletaCorregido: Boolean(m.atleta_corregido) }))
     .filter((p) => Number.isFinite(p.peso))
     .sort((a, b) => a.dia - b.dia)
 
@@ -88,6 +88,8 @@ export function calcularTendenciaPeso(mediciones, diasProyeccion = DIAS_PROYECCI
     peso: p.peso,
     origen: p.origen, // 'oficial' o 'checkin' (el gráfico dibuja distinto el punto declarado)
     pesoAtleta: p.pesoAtleta, // check-in de un día con medición oficial: se dibuja, no se calcula
+    corregido: p.corregido,
+    atletaCorregido: p.atletaCorregido,
     tendencia: valorEn(p.dia),
     // La proyección arranca en la última medición para que la línea punteada
     // continúe a la continua sin hueco.

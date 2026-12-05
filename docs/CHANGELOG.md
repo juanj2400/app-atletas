@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Corregir el peso de un check-in
+- **db (migración 58, aplicar ANTES del código):** `daily_check_ins.peso_corregido_en` y `peso_original_kg`, llenadas por trigger. Aditiva.
+- **feat:** en las mediciones del atleta, el entrenador cambia o deja vacío el peso de un check-in con confirmación; las gráficas lo marcan como corregido.
+- **Verificado:** migración 58 dos veces en PostgreSQL 16 local con `auth` simulado (atleta no puede corregir ni fingir la marca; admin corrige; original conservado; rango); lógica con tsx; ESLint en los archivos tocados. **Sin verificar:** `npm run build`, pantallas, Supabase real.
+- **Riesgos/deuda:** la lista muestra los últimos 60 check-ins con peso o corregidos; no hay historial de correcciones intermedias; el resto del check-in no se edita.
+
+---
+
 ## 2026-12-05 · Gráficas de peso con ambos orígenes y su autor
 - **feat:** atleta y entrenador ven Tendencia (nueva para el entrenador), Oscilación y Evolución con los pesos de mediciones y de check-ins; punto relleno = entrenador, hueco = atleta, con leyenda y autor al tocar. Si un día hay dos, se dibujan ambos y se calcula con el del entrenador. Sin migración.
 - **Verificado:** lógica pura con tsx (fechas repetidas, dos pesos el mismo día, cálculos sin cambios, sin mutar datos); ESLint en los archivos tocados. **Sin verificar:** `npm run build`, las gráficas en pantalla, Supabase real.

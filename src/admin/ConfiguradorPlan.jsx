@@ -131,7 +131,7 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
   const calculo = calcularPlan(argumentos())
   const completo = !calculo.error
 
-  // Si la estatura del perfil cambia con el formulario abierto (se edita en la cabecera de la ficha),
+  // Si la estatura del perfil cambia con el formulario abierto (se edita en la pestaña «Ficha»),
   // se vuelve a precargar para no calcular con un dato viejo.
   const estaturaPerfil = perfil?.estatura_cm ?? null
   useEffect(() => {
@@ -300,7 +300,7 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
         <p className="text-sm">
           Edad:{' '}
           {edad === null
-            ? <span className="text-alerta">falta la fecha de nacimiento (agrégala en la cabecera de la ficha)</span>
+            ? <span className="text-alerta">falta la fecha de nacimiento (agrégala en la pestaña «Ficha»)</span>
             : <span className="font-bold">{edad} años</span>}
         </p>
         <div className="grid grid-cols-2 gap-2">

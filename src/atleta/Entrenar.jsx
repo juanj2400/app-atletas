@@ -114,7 +114,7 @@ export default function Entrenar({ atleta = null }) {
         <div className={TARJETA}>
           <h2 className="text-xl font-bold">Entrenar</h2>
           <p className="mt-1 text-suave">
-            {atleta ? `${nombreAtleta} no tiene una rutina activa. Actívala desde su ficha (pestaña Entrenamiento).` : 'Tu entrenador aún no te ha asignado una rutina.'}
+            {atleta ? `${nombreAtleta} no tiene una rutina activa. Actívala desde su ficha (pestaña Entreno).` : 'Tu entrenador aún no te ha asignado una rutina.'}
           </p>
         </div>
       </div>

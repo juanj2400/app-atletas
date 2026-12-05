@@ -130,7 +130,7 @@ function PeriodoCard({ version, anterior }) {
   )
 }
 
-export default function HistorialRutina({ atletaId }) {
+export default function HistorialRutina({ atletaId, sinTitulo = false }) {
   const [versiones, setVersiones] = useState([])
   const [actual, setActual] = useState(null) // { nombre, cambios, seriesDesde } de la rutina activa
   const [cargando, setCargando] = useState(true)
@@ -193,7 +193,7 @@ export default function HistorialRutina({ atletaId }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-lg font-bold">Periodos de la rutina</h3>
+      {!sinTitulo && <h3 className="text-lg font-bold">Periodos de la rutina</h3>}
       <p className="text-sm text-suave">
         Cada vez que ajustas una rutina en la que el atleta ya registró series, se guarda cómo estaba
         mientras la entrenó. Lo que hizo el atleta nunca se modifica.

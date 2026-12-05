@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Ficha del atleta en cinco pestañas por tarea
+- **refactor:** Resumen, Entreno, Progreso, Nutrición y Ficha. La cabecera deja nombre, correo y edad; nacimiento y estatura pasan a «Ficha». Descarga, ciclos, bloques y periodos nacen plegados. Check-ins: 4 a la vista. Sin migración ni dependencias.
+- **feat:** aviso de lesiones activas en el panel del Resumen.
+- **Verificado:** sintaxis e imports con esbuild; ficha en Chromium a 360 px con datos y rutas simulados (5 pestañas sin desborde, aviso de lesión, 4 check-ins, plegables que se abren desde panel y chips); avisos y novedades con ejemplos. **Sin verificar:** `npm run build`, Supabase real, gráficas, celular real.
+- **Riesgos/deuda:** las secciones plegadas siguen cargando sus datos al abrir la pestaña.
+
+---
+
 ## 2026-12-05 · Editor de rutinas: ordenar arrastrando y mover/copiar ejercicios a otro día
 - **db (migración 59, aplicar ANTES del código):** RPC `reordenar_ejercicios_dia` (reordena en una sola operación atómica; los ejercicios de la otra opción A/B o bloque conservan su posición) y `mover_ejercicios_a_dia` (mueve o copia a otro día de la MISMA rutina). Solo funciones nuevas, solo admin; sin cambios de tablas ni borrados. **Ojo con el número:** el remoto ya tenía una 58 (`peso_checkin_corregido`), por eso esta es la 59.
 - **feat:** botón «Ordenar arrastrando» en cada día con 2 o más ejercicios: cada tarjeta muestra un asa para arrastrarla (dedo o ratón; teclado ↑/↓ sobre el asa); las tarjetas se pliegan al entrar; se guarda al soltar y, si falla, la lista vuelve a como estaba. Las flechas ↑/↓ siguen en el modo normal.

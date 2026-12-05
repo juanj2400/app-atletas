@@ -1,16 +1,18 @@
 // =====================================================================
 // DetalleAtleta — pantalla del entrenador para UN atleta (/admin/atletas/:id).
 //
-// Como la ficha ya tiene muchas secciones, se ordena en TRES pestañas:
-//   - Resumen:          las NOVEDADES desde tu última visita (migración 42), el PANEL general (avisos + una tarjeta
-//                       por apartado) y los check-ins.
-//   - Entrenamiento:    rutinas, cargas, ciclos, volumen, lista negra, récords y series recientes.
-//   - Cuerpo y nutrición: plan nutricional y mediciones.
+// Como la ficha tiene muchas secciones, se ordena en CINCO pestañas según la tarea:
+//   - Resumen:    las NOVEDADES desde tu última visita (migración 42), el PANEL general y los check-ins.
+//   - Entreno:    planificar (rutinas, cargas, volumen, descarga, ciclos).
+//   - Progreso:   analizar (entrenamientos, récords, mediciones, bloques, periodos).
+//   - Nutrición:  plan nutricional, comidas del día y calorías.
+//   - Ficha:      lo que se cambia poco (datos personales, lesiones, equipo, lista negra).
+// Lo ocasional (descarga, ciclos, bloques, periodos) nace plegado y se abre solo si llegas desde un enlace.
 // Al abrir la ficha siempre se ve el panel. Cada tarjeta del panel (y cada "chip" del índice
 // de las otras pestañas) lleva directo a su sección: cambia de pestaña y baja hasta ella
 // (`irA`). La barra de pestañas queda fija arriba para volver al panel en cualquier momento.
-// La pestaña activa vive en la URL (`?pestana=entrenamiento|cuerpo`; sin parámetro = Resumen): al recargar o
-// al volver del editor de rutinas (o de otra pantalla) se queda donde estabas, y el enlace se puede compartir.
+// La pestaña activa vive en la URL (`?pestana=entrenamiento|progreso|nutricion|ficha`; sin parámetro = Resumen):
+// al recargar o al volver de otra pantalla se queda donde estabas. El antiguo `?pestana=cuerpo` abre Nutrición.
 // Si el editor de comidas tiene cambios sin guardar, `irA` pregunta antes de cambiar de
 // pestaña (al cambiar de pestaña esa sección se cierra y el borrador se perdería).
 // =====================================================================
@@ -19,7 +21,10 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
-import { BOTON, CONTENIDO_ADMIN } from '../lib/estilos'
+import Plegable from '../components/Plegable'
+import { BOTON, BOTON_SEC, CONTENIDO_ADMIN, TARJETA } from '../lib/estilos'
+import { useHoy } from '../lib/useHoy'
+import { edadEnFecha } from '../lib/cumpleanos'
 import Mediciones from './Mediciones'
 import PlanNutricional from './PlanNutricional'
 import PlanComidas from './PlanComidas'
@@ -47,31 +52,64 @@ import { textoKg } from '../lib/records'
 
 const PESTANAS = [
   { id: 'resumen', texto: 'Resumen' },
-  { id: 'entrenamiento', texto: 'Entrenamiento' },
-  { id: 'cuerpo', texto: 'Cuerpo y nutrición' },
+  { id: 'entrenamiento', texto: 'Entreno' },
+  { id: 'progreso', texto: 'Progreso' },
+  { id: 'nutricion', texto: 'Nutrición' },
+  { id: 'ficha', texto: 'Ficha' },
 ]
+
+// Direcciones guardadas de la ficha anterior (tres pestañas)
+const PESTANAS_ANTIGUAS = { cuerpo: 'nutricion' }
+
+// Cuántos check-ins se ven en el resumen antes de pulsar «Ver todos»
+const CHECKINS_VISIBLES = 4
 
 // Secciones de cada pestaña (el id es el del contenedor que las envuelve más abajo)
 const INDICE = {
   entrenamiento: [
     { id: 'seccion-rutinas', texto: 'Rutinas' },
-    { id: 'seccion-descarga', texto: 'Descarga' },
     { id: 'seccion-cargas', texto: 'Cargas' },
-    { id: 'seccion-bloques', texto: 'Bloques' },
-    { id: 'seccion-ciclos', texto: 'Ciclos' },
     { id: 'seccion-volumen', texto: 'Volumen' },
-    { id: 'seccion-equipo', texto: 'Equipo' },
-    { id: 'seccion-listanegra', texto: 'Lista negra' },
-    { id: 'seccion-records', texto: 'Récords' },
-    { id: 'seccion-periodos', texto: 'Periodos' },
-    { id: 'seccion-historial', texto: 'Historial' },
+    { id: 'seccion-descarga', texto: 'Descarga' },
+    { id: 'seccion-ciclos', texto: 'Ciclos' },
   ],
-  cuerpo: [
+  progreso: [
+    { id: 'seccion-historial', texto: 'Historial' },
+    { id: 'seccion-records', texto: 'Récords' },
+    { id: 'seccion-mediciones', texto: 'Mediciones' },
+    { id: 'seccion-bloques', texto: 'Bloques' },
+    { id: 'seccion-periodos', texto: 'Periodos' },
+  ],
+  nutricion: [
     { id: 'seccion-plan', texto: 'Plan nutricional' },
     { id: 'seccion-comidas', texto: 'Comidas' },
     { id: 'seccion-calorias', texto: 'Calorías' },
-    { id: 'seccion-mediciones', texto: 'Mediciones' },
   ],
+  ficha: [
+    { id: 'seccion-datos', texto: 'Datos' },
+    { id: 'seccion-lesiones', texto: 'Lesiones' },
+    { id: 'seccion-equipo', texto: 'Equipo' },
+    { id: 'seccion-listanegra', texto: 'Lista negra' },
+  ],
+}
+
+// Sección ocasional: nace plegada y se abre sola cuando se llega a ella desde un enlace.
+// El contenido no se desmonta al plegar, así que carga sus datos igual y puede avisar en el encabezado.
+function SeccionPlegable({ id, titulo, resumen, aviso, destino, children }) {
+  return (
+    <div id={id} className="scroll-mt-20">
+      <Plegable
+        titulo={titulo}
+        resumen={resumen}
+        aviso={aviso}
+        abrirSenal={destino?.seccion === id ? destino.n : 0}
+        etiquetaAbrir="Ver"
+        className="rounded-2xl border border-borde px-4 py-2"
+      >
+        {children}
+      </Plegable>
+    </div>
+  )
 }
 
 // Fila de "chips" para saltar entre las secciones de una pestaña (se desliza a los lados).
@@ -93,6 +131,7 @@ export default function DetalleAtleta() {
   const location = useLocation()
   // Novedades desde la última visita: se cargan aquí (no en la pestaña) para no perderlas al cambiar de pestaña.
   const novedades = useNovedadesAtleta(id)
+  const hoy = useHoy()
 
   const [atleta, setAtleta] = useState(null)
   const [checkIns, setCheckIns] = useState([])
@@ -100,11 +139,17 @@ export default function DetalleAtleta() {
   const [error, setError] = useState('')
   const [params, setParams] = useSearchParams()
   const pedida = params.get('pestana')
-  const pestana = PESTANAS.some((p) => p.id === pedida) ? pedida : 'resumen'
+  const buscada = PESTANAS_ANTIGUAS[pedida] ?? pedida
+  const pestana = PESTANAS.some((p) => p.id === buscada) ? buscada : 'resumen'
   // `replace`: cambiar de pestaña no llena el historial (el botón Atrás sale de la ficha, no recorre pestañas).
   const setPestana = useCallback((nueva) => setParams(nueva === 'resumen' ? {} : { pestana: nueva }, { replace: true }), [setParams])
   // Sección a la que hay que bajar tras cambiar de pestaña (objeto nuevo en cada salto)
   const [destino, setDestino] = useState(null)
+  const saltos = useRef(0) // numera los saltos: así una sección plegada se vuelve a abrir cada vez
+  const nuevoDestino = useCallback((seccion) => ({ seccion, n: (saltos.current += 1) }), [])
+  const [verTodosDe, setVerTodosDe] = useState(null) // id del atleta con todos sus check-ins a la vista
+  const [descarga, setDescarga] = useState(null) // { atletaId, texto } de la descarga en curso
+  const avisarDescarga = useCallback((texto) => setDescarga({ atletaId: id, texto }), [id])
   const [versionPlan, setVersionPlan] = useState(0) // sube cuando se cambia el plan, para refrescar el gráfico de Mediciones
   // ¿El editor de comidas tiene cambios sin guardar? Es una referencia (no un estado) porque
   // solo se consulta al cambiar de pestaña y no hace falta volver a dibujar la ficha.
@@ -157,17 +202,17 @@ export default function DetalleAtleta() {
       !window.confirm('Tienes cambios sin guardar en las comidas del día. Si cambias de pestaña se perderán. ¿Salir de todos modos?')
     ) return
     setPestana(nuevaPestana)
-    setDestino(seccion ? { seccion } : null)
+    setDestino(seccion ? nuevoDestino(seccion) : null)
   }
 
-  // Al llegar desde «Copiar este borrador a otro atleta» (PlanComidas) se abre directo «Cuerpo y nutrición» en
+  // Al llegar desde «Copiar este borrador a otro atleta» (PlanComidas) se abre directo «Nutrición» en
   // «Comidas», donde espera el borrador copiado. `location.key` cambia en cada navegación, así que también
   // funciona si ya se estaba viendo la ficha de otro atleta.
   useEffect(() => {
     if (location.state?.abrir !== 'comidas') return
-    setPestana('cuerpo')
-    setDestino({ seccion: 'seccion-comidas' })
-  }, [location.key, location.state, setPestana])
+    setPestana('nutricion')
+    setDestino(nuevoDestino('seccion-comidas'))
+  }, [location.key, location.state, setPestana, nuevoDestino])
 
   useEffect(() => {
     if (!destino) return
@@ -177,6 +222,9 @@ export default function DetalleAtleta() {
     }, 80)
     return () => clearTimeout(t)
   }, [destino])
+
+  const edad = atleta?.fecha_nacimiento ? edadEnFecha(atleta.fecha_nacimiento, hoy) : null
+  const checkInsVisibles = verTodosDe === id ? checkIns : checkIns.slice(0, CHECKINS_VISIBLES)
 
   return (
     <MarcoAdmin>
@@ -192,29 +240,18 @@ export default function DetalleAtleta() {
           <div className="flex flex-col gap-4">
             <div>
               <h2 className="text-2xl font-bold">{atleta.nombre_completo || 'Sin nombre'}</h2>
-              <p className="text-suave">{atleta.email}</p>
-              <FechaNacimientoAtleta
-                atletaId={atleta.id}
-                valor={atleta.fecha_nacimiento}
-                onGuardado={(fecha) => setAtleta((anterior) => ({ ...anterior, fecha_nacimiento: fecha }))}
-              />
-              <PerfilFisicoAtleta
-                atletaId={atleta.id}
-                fechaNacimiento={atleta.fecha_nacimiento}
-                estaturaCm={atleta.estatura_cm}
-                onGuardado={(cm) => setAtleta((anterior) => ({ ...anterior, estatura_cm: cm }))}
-              />
+              <p className="text-suave">{atleta.email}{edad === null ? '' : ` · ${edad} años`}</p>
             </div>
 
             {/* Selector de pestaña (botones tipo "segmentos") */}
-            <div role="group" aria-label="Secciones de la ficha" className="sticky top-0 z-10 flex gap-1 rounded-2xl border border-borde bg-superficie p-1">
+            <div role="group" aria-label="Secciones de la ficha" className="sticky top-0 z-10 flex gap-1 overflow-x-auto rounded-2xl border border-borde bg-superficie p-1">
               {PESTANAS.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   aria-pressed={pestana === p.id}
                   onClick={() => irA(p.id)}
-                  className={`flex min-h-11 flex-1 items-center justify-center rounded-xl px-1 text-center text-sm font-semibold leading-tight ${
+                  className={`flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl px-1 text-xs font-semibold sm:text-sm ${
                     pestana === p.id ? 'bg-primario text-white' : 'text-suave'
                   }`}
                 >
@@ -228,15 +265,13 @@ export default function DetalleAtleta() {
                 <NovedadesAtleta estado={novedades} onIr={irA} />
                 <PanelAtleta atletaId={atleta.id} checkIns={checkIns} onIr={irA} />
 
-                <div id="seccion-lesiones" className="scroll-mt-20"><LesionesAtleta atletaId={atleta.id} /></div>
-
                 <section id="seccion-checkins" className="scroll-mt-20">
                   <h3 className="mb-2 text-lg font-bold">Check-ins recientes</h3>
                   {checkIns.length === 0 ? (
                     <p className="text-suave">Este atleta aún no ha enviado check-ins.</p>
                   ) : (
                     <ul className="grid gap-3 md:grid-cols-2">
-                      {checkIns.map((c) => (
+                      {checkInsVisibles.map((c) => (
                         <li key={c.fecha} className="rounded-2xl border border-borde bg-superficie p-4">
                           <p className="font-semibold capitalize">{formatearFecha(c.fecha)}</p>
                           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -262,6 +297,11 @@ export default function DetalleAtleta() {
                       ))}
                     </ul>
                   )}
+                  {checkIns.length > CHECKINS_VISIBLES && (
+                    <button type="button" aria-expanded={verTodosDe === id} onClick={() => setVerTodosDe(verTodosDe === id ? null : id)} className={`${BOTON_SEC} mt-3 w-full`}>
+                      {verTodosDe === id ? 'Ver menos' : `Ver los ${checkIns.length} check-ins recientes`}
+                    </button>
+                  )}
                 </section>
               </>
             )}
@@ -274,27 +314,45 @@ export default function DetalleAtleta() {
                   Registrar entrenamiento por el atleta
                 </Link>
                 <div id="seccion-rutinas" className="scroll-mt-20"><RutinasAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-descarga" className="scroll-mt-20"><DescargaAtleta atletaId={atleta.id} /></div>
                 <div id="seccion-cargas" className="scroll-mt-20"><CargasAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-bloques" className="scroll-mt-20"><HistorialBloques atletaId={atleta.id} /></div>
-                <div id="seccion-ciclos" className="scroll-mt-20"><CiclosAtleta atletaId={atleta.id} /></div>
                 <div id="seccion-volumen" className="scroll-mt-20">
                   <VolumenMuscular atletaId={atleta.id} titulo="Volumen semanal (rutina activa)" />
                 </div>
-                <div id="seccion-equipo" className="scroll-mt-20"><InventarioAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-listanegra" className="scroll-mt-20"><ListaNegraAtleta atletaId={atleta.id} /></div>
+                <SeccionPlegable
+                  id="seccion-descarga" titulo="Semana de descarga" destino={destino}
+                  resumen="Activar o cancelar" aviso={descarga?.atletaId === atleta.id ? descarga.texto : null}
+                >
+                  <DescargaAtleta key={atleta.id} atletaId={atleta.id} sinTitulo onAviso={avisarDescarga} />
+                </SeccionPlegable>
+                <SeccionPlegable id="seccion-ciclos" titulo="Ciclos de entrenamiento" resumen="Macrociclos y mesociclos" destino={destino}>
+                  <CiclosAtleta atletaId={atleta.id} sinTitulo />
+                </SeccionPlegable>
+              </>
+            )}
+
+            {pestana === 'progreso' && (
+              <>
+                <IndiceSecciones items={INDICE.progreso} onIr={irA} pestana="progreso" />
+                <div id="seccion-historial" className="scroll-mt-20"><HistorialEntrenamiento atletaId={atleta.id} /></div>
                 <section id="seccion-records" className="flex scroll-mt-20 flex-col gap-3">
                   <h3 className="text-lg font-bold">Récords personales</h3>
                   <RecordsAtleta userId={atleta.id} />
                 </section>
-                <div id="seccion-periodos" className="scroll-mt-20"><HistorialRutina atletaId={atleta.id} /></div>
-                <div id="seccion-historial" className="scroll-mt-20"><HistorialEntrenamiento atletaId={atleta.id} /></div>
+                <div id="seccion-mediciones" className="scroll-mt-20">
+                  <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />
+                </div>
+                <SeccionPlegable id="seccion-bloques" titulo="Historial de bloques" resumen="Bloques de 4 semanas" destino={destino}>
+                  <HistorialBloques atletaId={atleta.id} sinTitulo />
+                </SeccionPlegable>
+                <SeccionPlegable id="seccion-periodos" titulo="Periodos de la rutina" resumen="Cambios en la prescripción" destino={destino}>
+                  <HistorialRutina atletaId={atleta.id} sinTitulo />
+                </SeccionPlegable>
               </>
             )}
 
-            {pestana === 'cuerpo' && (
+            {pestana === 'nutricion' && (
               <>
-                <IndiceSecciones items={INDICE.cuerpo} onIr={irA} pestana="cuerpo" />
+                <IndiceSecciones items={INDICE.nutricion} onIr={irA} pestana="nutricion" />
                 <div id="seccion-plan" className="scroll-mt-20">
                   <PlanNutricional atletaId={atleta.id} fechaNacimiento={atleta.fecha_nacimiento} estaturaCm={atleta.estatura_cm} onCambio={() => setVersionPlan((v) => v + 1)} />
                 </div>
@@ -305,9 +363,29 @@ export default function DetalleAtleta() {
                 <div id="seccion-calorias" className="scroll-mt-20">
                   <CaloriasSemana atletaId={atleta.id} />
                 </div>
-                <div id="seccion-mediciones" className="scroll-mt-20">
-                  <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />
-                </div>
+              </>
+            )}
+
+            {pestana === 'ficha' && (
+              <>
+                <IndiceSecciones items={INDICE.ficha} onIr={irA} pestana="ficha" />
+                <section id="seccion-datos" className={`${TARJETA} scroll-mt-20`}>
+                  <h3 className="text-lg font-bold">Datos personales</h3>
+                  <FechaNacimientoAtleta
+                    atletaId={atleta.id}
+                    valor={atleta.fecha_nacimiento}
+                    onGuardado={(fecha) => setAtleta((anterior) => ({ ...anterior, fecha_nacimiento: fecha }))}
+                  />
+                  <PerfilFisicoAtleta
+                    atletaId={atleta.id}
+                    fechaNacimiento={atleta.fecha_nacimiento}
+                    estaturaCm={atleta.estatura_cm}
+                    onGuardado={(cm) => setAtleta((anterior) => ({ ...anterior, estatura_cm: cm }))}
+                  />
+                </section>
+                <div id="seccion-lesiones" className="scroll-mt-20"><LesionesAtleta atletaId={atleta.id} /></div>
+                <div id="seccion-equipo" className="scroll-mt-20"><InventarioAtleta atletaId={atleta.id} /></div>
+                <div id="seccion-listanegra" className="scroll-mt-20"><ListaNegraAtleta atletaId={atleta.id} /></div>
               </>
             )}
           </div>

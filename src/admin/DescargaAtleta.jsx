@@ -1,6 +1,6 @@
 // =====================================================================
 // DescargaAtleta — el entrenador activa o cancela la semana de descarga de UN atleta.
-// Va en la pestaña Entrenamiento de la ficha, junto a las rutinas.
+// Va en la pestaña Entreno de la ficha, junto a las rutinas.
 //
 // Activar: empieza HOY (fecha local) y dura 7 días. Las reglas son fijas (lib/descarga.js).
 // Cancelar: el atleta vuelve de inmediato a su rutina y progresión normales.
@@ -15,7 +15,7 @@ import { REGLAS_DESCARGA, descargaVigente, estadoDescarga, textoVentanaDescarga 
 
 const TEXTO_ESTADO = { activa: 'En curso', programada: 'Programada', finalizada: 'Finalizada', cancelada: 'Cancelada' }
 
-export default function DescargaAtleta({ atletaId }) {
+export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso }) {
   const hoy = useHoy()
   const [lista, setLista] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -42,6 +42,10 @@ export default function DescargaAtleta({ atletaId }) {
 
   const vigente = descargaVigente(lista, hoy)
 
+  // La ficha muestra este aviso en el encabezado: una descarga en curso (o un error) no queda oculta al plegar.
+  const aviso = error || (vigente ? `En curso · ${textoVentanaDescarga(vigente, hoy)}` : null)
+  useEffect(() => { onAviso?.(aviso) }, [aviso, onAviso])
+
   async function activar() {
     if (!window.confirm('¿Activar una semana de descarga que empieza hoy y dura 7 días? El atleta verá menos series y menos carga en su rutina actual.')) return
     setTrabajando(true)
@@ -65,7 +69,7 @@ export default function DescargaAtleta({ atletaId }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-lg font-bold">Semana de descarga</h3>
+      {!sinTitulo && <h3 className="text-lg font-bold">Semana de descarga</h3>}
 
       <div className={`${TARJETA} flex flex-col gap-3`}>
         {cargando ? (

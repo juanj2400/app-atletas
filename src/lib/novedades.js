@@ -96,7 +96,7 @@ export function lineasNovedades(d) {
       partes.push(`${plural(d.series.total, 'serie', 'series')}${sesiones}`)
     }
     if (d.dias > 0) partes.push(`${plural(d.dias, 'día de rutina terminado', 'días de rutina terminados')}`)
-    lineas.push({ id: 'entreno', texto: `Entrenó: ${partes.join(' · ')}`, nivel: 'nuevo', pestana: 'entrenamiento', seccion: 'seccion-historial' })
+    lineas.push({ id: 'entreno', texto: `Entrenó: ${partes.join(' · ')}`, nivel: 'nuevo', pestana: 'progreso', seccion: 'seccion-historial' })
   }
 
   for (const c of d.cierres.filas) {
@@ -104,15 +104,15 @@ export function lineasNovedades(d) {
     lineas.push({
       id: `cierre-${c.cerrado_en}`,
       texto: `«${nombre}» cerrado con ${c.series_hechas} de ${c.series_objetivo} series: ${recorte(c.nota)}`,
-      nivel: 'atencion', pestana: 'entrenamiento', seccion: 'seccion-historial',
+      nivel: 'atencion', pestana: 'progreso', seccion: 'seccion-historial',
     })
   }
   if (d.cierres.total > d.cierres.filas.length) {
-    lineas.push({ id: 'cierres-mas', texto: `y ${d.cierres.total - d.cierres.filas.length} cierres más con nota`, nivel: 'atencion', pestana: 'entrenamiento', seccion: 'seccion-historial' })
+    lineas.push({ id: 'cierres-mas', texto: `y ${d.cierres.total - d.cierres.filas.length} cierres más con nota`, nivel: 'atencion', pestana: 'progreso', seccion: 'seccion-historial' })
   }
 
   if (d.records > 0) {
-    lineas.push({ id: 'records', texto: plural(d.records, 'récord nuevo', 'récords nuevos'), nivel: 'nuevo', pestana: 'entrenamiento', seccion: 'seccion-records' })
+    lineas.push({ id: 'records', texto: plural(d.records, 'récord nuevo', 'récords nuevos'), nivel: 'nuevo', pestana: 'progreso', seccion: 'seccion-records' })
   }
 
   if (d.reemplazos.total > 0) {
@@ -123,7 +123,7 @@ export function lineasNovedades(d) {
     lineas.push({
       id: 'reemplazos',
       texto: `Cambió alimentos: ${cambios.join('; ')}${resto > 0 ? ` y ${resto} más` : ''}`,
-      nivel: 'nuevo', pestana: 'cuerpo', seccion: 'seccion-comidas',
+      nivel: 'nuevo', pestana: 'nutricion', seccion: 'seccion-comidas',
     })
   }
   return lineas

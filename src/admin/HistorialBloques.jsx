@@ -12,7 +12,7 @@ import { historialDeBloques, textoSemana } from '../lib/historialBloques'
 const MAX_PERIODOS = 12
 const MAX_BLOQUES = 6
 
-export default function HistorialBloques({ atletaId }) {
+export default function HistorialBloques({ atletaId, sinTitulo = false }) {
   const hoy = useHoy()
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
@@ -46,7 +46,7 @@ export default function HistorialBloques({ atletaId }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-lg font-bold">Historial de bloques</h3>
+      {!sinTitulo && <h3 className="text-lg font-bold">Historial de bloques</h3>}
       {error && <p role="alert" className="text-alerta">{error}</p>}
       {!error && datos === null && <p className="text-suave">Cargando...</p>}
       {datos && bloques.length === 0 && <p className={`${TARJETA} text-suave`}>Todavía no hay bloques registrados.</p>}

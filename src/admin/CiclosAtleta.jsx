@@ -119,7 +119,7 @@ function FormCiclo({ nivel, ciclo, ciclos, userId, hoy, onGuardado, onCancelar }
 // ---------------------------------------------------------------------
 // Sección
 // ---------------------------------------------------------------------
-export default function CiclosAtleta({ atletaId }) {
+export default function CiclosAtleta({ atletaId, sinTitulo = false }) {
   const hoy = useHoy()
   const [ciclos, setCiclos] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -170,7 +170,7 @@ export default function CiclosAtleta({ atletaId }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-lg font-bold">Ciclos de entrenamiento</h3>
+      {!sinTitulo && <h3 className="text-lg font-bold">Ciclos de entrenamiento</h3>}
 
       {cargando && <p className="text-suave">Cargando ciclos...</p>}
       {errorCarga && <p role="alert" className="text-alerta">{errorCarga}</p>}

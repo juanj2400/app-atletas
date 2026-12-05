@@ -69,8 +69,11 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
         supabase.from('training_cycles').select(COLUMNAS_CICLO).eq('user_id', atletaId),
         supabase.from('athlete_exercise_blacklist').select('id', { count: 'exact', head: true }).eq('user_id', atletaId),
         supabase.from('v_athlete_prs').select('exercise_id, fecha_pr').eq('user_id', atletaId),
+        supabase.from('athlete_injuries').select('zona').eq('user_id', atletaId).is('fecha_fin', null).limit(10),
       ])
       if (cancelado) return
+      // Las lesiones (última consulta) no bloquean el panel: si fallan, sale un aviso.
+      const resLesiones = res.pop()
       if (res.some((r) => r.error)) { setError('No se pudo cargar el panel del atleta.'); setCargando(false); return }
       const [rutina, completados, ultima, medidas, plan, ciclos, negra, prs] = res
       setDatos({
@@ -82,6 +85,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
         ciclos: ciclos.data,
         enListaNegra: negra.count ?? 0,
         records: prs.data,
+        lesionesActivas: resLesiones.error ? null : resLesiones.data.map((l) => l.zona),
       })
       setError('')
       setCargando(false)
@@ -113,7 +117,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
     )
   }
 
-  const { rutina, completados, ultimaSerie, mediciones, plan, ciclos, enListaNegra, records } = datos
+  const { rutina, completados, ultimaSerie, mediciones, plan, ciclos, enListaNegra, records, lesionesActivas } = datos
   const semanaRut = diasRealizadosSemana(rutina, completados)
   const med = resumirMediciones(mediciones)
   const { macro, meso } = cicloVigente(ciclos, hoy)
@@ -124,6 +128,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
   const avisos = alertasAtleta({
     hoy, resumenChk: chk, rutinaActiva: rutina, ultimaSerie, plan,
     ultimaMedicionFecha: mediciones[0]?.fecha ?? null,
+    lesionesActivas,
   })
 
   const textoDelta = med.delta === null
@@ -145,7 +150,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
                   className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm"
                 >
                   <span>{a.texto}</span>
-                  <span className="text-enlace" aria-hidden="true">Revisar ›</span>
+                  <span className="shrink-0 whitespace-nowrap text-enlace" aria-hidden="true">Revisar ›</span>
                 </button>
               </li>
             ))}
@@ -175,14 +180,14 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           titulo="Último entrenamiento"
           valor={diasUltima === null ? 'Sin registros' : textoHace(diasUltima)}
           detalle={ultimaSerie ? 'Ver entrenamientos recientes' : 'Aún no registra series'}
-          destino={{ pestana: 'entrenamiento', seccion: 'seccion-historial' }}
+          destino={{ pestana: 'progreso', seccion: 'seccion-historial' }}
           onIr={onIr}
         />
         <Tarjeta
           titulo="Peso actual"
           valor={med.pesoActual ? `${textoKg(med.pesoActual.peso_corporal_kg)} kg` : '—'}
           detalle={textoDelta ?? (mediciones.length === 0 ? 'Sin mediciones' : 'Ver mediciones y gráficas')}
-          destino={{ pestana: 'cuerpo', seccion: 'seccion-mediciones' }}
+          destino={{ pestana: 'progreso', seccion: 'seccion-mediciones' }}
           onIr={onIr}
         />
         <Tarjeta
@@ -194,7 +199,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
                 plan.proteina_g !== null && `P ${plan.proteina_g} g`,
               ].filter(Boolean).join(' · ') || 'Ver plan'
             : 'Define las calorías y macros'}
-          destino={{ pestana: 'cuerpo', seccion: 'seccion-plan' }}
+          destino={{ pestana: 'nutricion', seccion: 'seccion-plan' }}
           onIr={onIr}
         />
         <Tarjeta
@@ -210,7 +215,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           titulo="Récords"
           valor={nuevos > 0 ? `${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : 'Sin récords nuevos'}
           detalle={`${records.length} ${records.length === 1 ? 'ejercicio con marca' : 'ejercicios con marca'} · últimos 14 días`}
-          destino={{ pestana: 'entrenamiento', seccion: 'seccion-records' }}
+          destino={{ pestana: 'progreso', seccion: 'seccion-records' }}
           onIr={onIr}
         />
         <Tarjeta
@@ -224,7 +229,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           titulo="Lista negra"
           valor={`${enListaNegra} ${enListaNegra === 1 ? 'ejercicio' : 'ejercicios'}`}
           detalle="Ejercicios que no debe hacer"
-          destino={{ pestana: 'entrenamiento', seccion: 'seccion-listanegra' }}
+          destino={{ pestana: 'ficha', seccion: 'seccion-listanegra' }}
           onIr={onIr}
         />
       </div>

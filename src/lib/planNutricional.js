@@ -113,7 +113,7 @@ export const factorActividad = (nivel) => NIVELES_ACTIVIDAD.find((n) => n.valor 
 
 // Revisa los datos del atleta. Devuelve '' si están completos y son razonables, o el motivo.
 export function validarDatosFisicos({ sexo, edad, pesoKg, estaturaCm, nivelActividad }) {
-  if (edad === null || edad === undefined) return 'Falta la fecha de nacimiento del atleta (se agrega en la cabecera de la ficha).'
+  if (edad === null || edad === undefined) return 'Falta la fecha de nacimiento del atleta (se agrega en la pestaña «Ficha»).'
   if (!Number.isFinite(edad) || edad < LIMITES.edadMin || edad > LIMITES.edadMax) {
     return `La edad debe estar entre ${LIMITES.edadMin} y ${LIMITES.edadMax} años. Revisa la fecha de nacimiento.`
   }

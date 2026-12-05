@@ -10,19 +10,23 @@
 //   - `acciones` se dibuja a la derecha del encabezado y siempre es visible (ej.: botones subir/bajar).
 //   - `cerrarSenal` (opcional): un número que el padre sube en 1 cuando quiere PLEGAR el bloque
 //     (por ejemplo, justo después de guardar). Si no se usa, no cambia nada.
+//   - `abrirSenal` (opcional): cada número nuevo distinto de 0 ABRE el bloque, también al montarlo
+//     (por ejemplo, al llegar desde un enlace a esa sección).
 // =====================================================================
 import { useId, useState } from 'react'
 
 export default function Plegable({
   titulo, resumen = null, aviso = null, acciones = null,
   abiertoInicial = false, etiquetaAbrir = 'Editar', etiquetaCerrar = 'Cerrar',
-  cerrarSenal = 0, className = '', children,
+  cerrarSenal = 0, abrirSenal = 0, className = '', children,
 }) {
   const [abierto, setAbierto] = useState(abiertoInicial)
   // Cada vez que cambia `cerrarSenal` se pliega (se ajusta durante el render, sin useEffect:
   // así no se dispara solo al montar, tampoco en modo desarrollo/StrictMode).
   const [senalVista, setSenalVista] = useState(cerrarSenal)
   if (cerrarSenal !== senalVista) { setSenalVista(cerrarSenal); setAbierto(false) }
+  const [abrirVista, setAbrirVista] = useState(0)
+  if (abrirSenal !== abrirVista) { setAbrirVista(abrirSenal); if (abrirSenal !== 0) setAbierto(true) }
   const idCuerpo = useId()
   return (
     <div className={className}>

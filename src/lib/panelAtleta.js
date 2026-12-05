@@ -52,9 +52,17 @@ export function diasRealizadosSemana(rutina, completados) {
 
 // Lista de cosas que el entrenador debería mirar, de más a menos importante.
 // Cada aviso dice a qué sección ir: { id, texto, pestana, seccion }.
-export function alertasAtleta({ hoy, resumenChk, rutinaActiva, ultimaSerie, plan, ultimaMedicionFecha }) {
+export function alertasAtleta({ hoy, resumenChk, rutinaActiva, ultimaSerie, plan, ultimaMedicionFecha, lesionesActivas = [] }) {
   const avisos = []
   const checkin = { pestana: 'resumen', seccion: 'seccion-checkins' }
+
+  // lesionesActivas = zonas sin fecha de recuperación; null = no se pudieron consultar
+  const lesiones = { pestana: 'ficha', seccion: 'seccion-lesiones' }
+  if (lesionesActivas === null) {
+    avisos.push({ id: 'lesiones', texto: 'No se pudieron revisar sus lesiones.', ...lesiones })
+  } else if (lesionesActivas.length > 0) {
+    avisos.push({ id: 'lesiones', texto: `${lesionesActivas.length === 1 ? 'Lesión activa' : 'Lesiones activas'}: ${lesionesActivas.join(', ')}.`, ...lesiones })
+  }
 
   if (resumenChk.diasSinCheckIn === null) {
     avisos.push({ id: 'checkin', texto: 'Aún no ha enviado ningún check-in.', ...checkin })
@@ -65,24 +73,24 @@ export function alertasAtleta({ hoy, resumenChk, rutinaActiva, ultimaSerie, plan
   if (!rutinaActiva) {
     avisos.push({ id: 'rutina', texto: 'No tiene una rutina activa.', pestana: 'entrenamiento', seccion: 'seccion-rutinas' })
   } else if (!ultimaSerie) {
-    avisos.push({ id: 'series', texto: 'Aún no ha registrado series de entrenamiento.', pestana: 'entrenamiento', seccion: 'seccion-historial' })
+    avisos.push({ id: 'series', texto: 'Aún no ha registrado series de entrenamiento.', pestana: 'progreso', seccion: 'seccion-historial' })
   } else {
     const dias = diasDesdeTimestamp(ultimaSerie, hoy)
     if (dias >= DIAS_SIN_ENTRENAR) {
-      avisos.push({ id: 'series', texto: `Lleva ${dias} días sin registrar series.`, pestana: 'entrenamiento', seccion: 'seccion-historial' })
+      avisos.push({ id: 'series', texto: `Lleva ${dias} días sin registrar series.`, pestana: 'progreso', seccion: 'seccion-historial' })
     }
   }
 
   if (!plan) {
-    avisos.push({ id: 'plan', texto: 'No tiene un plan nutricional vigente.', pestana: 'cuerpo', seccion: 'seccion-plan' })
+    avisos.push({ id: 'plan', texto: 'No tiene un plan nutricional vigente.', pestana: 'nutricion', seccion: 'seccion-plan' })
   }
 
   if (!ultimaMedicionFecha) {
-    avisos.push({ id: 'medicion', texto: 'Aún no tiene mediciones registradas.', pestana: 'cuerpo', seccion: 'seccion-mediciones' })
+    avisos.push({ id: 'medicion', texto: 'Aún no tiene mediciones registradas.', pestana: 'progreso', seccion: 'seccion-mediciones' })
   } else {
     const dias = diasEntre(ultimaMedicionFecha, hoy)
     if (dias >= DIAS_SIN_MEDICION) {
-      avisos.push({ id: 'medicion', texto: `Su última medición fue hace ${dias} días.`, pestana: 'cuerpo', seccion: 'seccion-mediciones' })
+      avisos.push({ id: 'medicion', texto: `Su última medición fue hace ${dias} días.`, pestana: 'progreso', seccion: 'seccion-mediciones' })
     }
   }
   return avisos

@@ -26,6 +26,7 @@ import { motorSugerido } from '../lib/motores/metaMotor'
 import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
+import ListaOrdenable from './ListaOrdenable'
 import { esVariantePausa, filaConPausa } from '../lib/variantes'
 import { MAX_LARGO_NOMBRE_OPCION, OPCIONES, conteoOpcion, etiquetaOpcion, filasDeOpcion, textoConteo, usaOpciones } from '../lib/opcionesRutina'
 import {
@@ -52,7 +53,9 @@ const claseToggle = (activo) =>
 // Todas las filas nacen plegadas (también la recién agregada): se abren con «Editar».
 // `seleccion` (opcional): modo «Seleccionar varios» del día { activa, marcado, alternar }. Con el modo activo, la casilla
 // reemplaza a las flechas ↑/↓ y la tarjeta se resalta si está marcada.
-function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, seleccion = null }) {
+// `ordenable` (opcional): modo «Ordenar arrastrando» del día { refLi, estilo, arrastrando, asa } (ver lib/useOrdenArrastrable.js):
+// dibuja el asa para arrastrar en lugar de las flechas. `plegarSenal`: el día lo sube en 1 para plegar la tarjeta.
+function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, seleccion = null, ordenable = null, plegarSenal = 0 }) {
   const [f, setF] = useState({
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
@@ -310,11 +313,12 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
 
   const mini = 'text-xs text-suave'
   return (
-    <li className={`rounded-xl border ${seleccion?.activa && seleccion.marcado ? 'border-primario' : 'border-borde'} bg-hundido p-3`}>
+    <li ref={ordenable?.refLi} style={ordenable?.estilo}
+      className={`relative rounded-xl border ${seleccion?.activa && seleccion.marcado ? 'border-primario' : 'border-borde'} bg-hundido p-3 ${ordenable?.arrastrando ? 'z-20 shadow-lg ring-2 ring-primario' : ''}`}>
       {/* Compacto por defecto: nombre + resumen de lo guardado. Al abrir se edita todo. */}
       <Plegable
         titulo={fila.exercises.nombre}
-        cerrarSenal={cierres}
+        cerrarSenal={cierres + plegarSenal}
         resumen={[
           fila.exercises.grupo_muscular || 'Sin grupo',
           hibrido && (bloqueDe(fila) === 'halterofilia' ? 'Halterofilia' : 'Musculación'),
@@ -325,6 +329,11 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
           <button type="button" role="checkbox" aria-checked={seleccion.marcado} aria-label={`Seleccionar ${fila.exercises.nombre}`}
             onClick={seleccion.alternar} className={`${claseToggle(seleccion.marcado)} min-w-11 px-0`}>
             {seleccion.marcado ? '✓' : ''}
+          </button>
+        ) : ordenable ? (
+          <button type="button" {...ordenable.asa} aria-label={`Arrastrar ${fila.exercises.nombre} para cambiar su orden. Con el teclado, usa las flechas arriba y abajo.`}
+            className={`${BOTON_SEC} min-w-11 px-0 ${ordenable.arrastrando ? 'cursor-grabbing' : 'cursor-grab'}`}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="mx-auto"><path d="M4 8h16M4 12h16M4 16h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" /></svg>
           </button>
         ) : mover && (
           <div className="flex shrink-0 gap-1">
@@ -666,6 +675,16 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
   const [modoSeleccion, setModoSeleccion] = useState(false)
   const [marcados, setMarcados] = useState(() => new Set())
   const [quitandoVarios, setQuitandoVarios] = useState(false)
+  // Mover o copiar lo marcado a otro día de la misma rutina (RPC `mover_ejercicios_a_dia`, migración 59).
+  const [accionDestino, setAccionDestino] = useState(null) // null | 'mover' | 'copiar'
+  const [diaDestino, setDiaDestino] = useState('')
+  const [enviandoADia, setEnviandoADia] = useState(false)
+  const [errorLote, setErrorLote] = useState('')
+  const otrosDias = (rutina.routine_days ?? []).filter((d) => d.id !== dia.id)
+  // Modo «Ordenar arrastrando» (RPC `reordenar_ejercicios_dia`, migración 59). Los dos modos no se mezclan.
+  const [modoOrden, setModoOrden] = useState(false)
+  const [errorOrden, setErrorOrden] = useState('')
+  const [plegarSenal, setPlegarSenal] = useState(0)
 
   // El orden crece sobre TODAS las filas del día (A y B): nunca se repite al agregar en una u otra opción.
   const siguienteOrden = dia.routine_exercises.reduce((max, e) => Math.max(max, e.orden), 0) + 1
@@ -731,6 +750,49 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
     setMoviendo(false)
   }
 
+  // Guarda el orden nuevo de una lista de ejercicios (la de la opción/bloque que se ve): UNA sola operación atómica en la
+  // base de datos. Los ejercicios de la otra opción A/B o del otro bloque conservan su sitio. Devuelve true/false para que
+  // la lista vuelva al orden anterior si falló.
+  async function guardarOrden(ids) {
+    setErrorOrden('')
+    const { error: errorBD } = await supabase.rpc('reordenar_ejercicios_dia', { p_day_id: dia.id, p_ids: ids })
+    if (errorBD) {
+      const redactado = errorBD.code === 'P0001' || errorBD.code === '42501'
+      setErrorOrden(redactado ? errorBD.message : 'No se pudo guardar el nuevo orden. Inténtalo de nuevo.')
+      return false
+    }
+    // Se reutiliza "aplicar" solo para recargar la rutina (sin aviso: el cambio ya se ve en la lista).
+    aplicar(Promise.resolve({ data: [{ id: ids[0] }], error: null }), null)
+    return true
+  }
+
+  // Mueve o copia los marcados al día elegido (misma rutina). Llegan al final de ese día, con su opción, bloque y prescripción.
+  async function enviarADia() {
+    if (!accionDestino || !diaDestino || marcadosAqui.length === 0 || enviandoADia) return
+    const copiar = accionDestino === 'copiar'
+    const ids = marcadosAqui.map((e) => e.id)
+    const nombreDestino = otrosDias.find((d) => d.id === diaDestino)?.nombre ?? 'el otro día'
+    setEnviandoADia(true)
+    setErrorLote('')
+    let ok = false
+    try {
+      const { data, error: errorBD } = await supabase.rpc('mover_ejercicios_a_dia', { p_ids: ids, p_day_destino: diaDestino, p_copiar: copiar })
+      if (errorBD) {
+        const redactado = errorBD.code === 'P0001' || errorBD.code === '42501'
+        setErrorLote(redactado ? errorBD.message : `No se pudo ${copiar ? 'copiar' : 'mover'} los ejercicios. Inténtalo de nuevo.`)
+      } else {
+        const n = data ?? ids.length
+        const verbo = copiar ? (n === 1 ? 'copiado' : 'copiados') : (n === 1 ? 'movido' : 'movidos')
+        // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina.
+        ok = await aplicar(Promise.resolve({ data: [{ id: ids[0] }], error: null }),
+          `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'} ${verbo} a «${nombreDestino}». Quedaron al final de ese día.`)
+      }
+    } finally {
+      setEnviandoADia(false)
+    }
+    if (ok) salirSeleccion()
+  }
+
   // Duplica lo que está GUARDADO del día (no los cambios sin guardar), por eso se bloquea mientras haya cambios.
   async function duplicarDia() {
     if (sinGuardar || duplicando) return
@@ -766,7 +828,9 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
 
   const marcadosAqui = ejerciciosOpcion.filter((e) => marcados.has(e.id)) // solo lo que se ve ahora
   const todosMarcados = ejerciciosOpcion.length > 0 && marcadosAqui.length === ejerciciosOpcion.length
-  const salirSeleccion = () => { setModoSeleccion(false); setMarcados(new Set()) }
+  const salirSeleccion = () => { setModoSeleccion(false); setMarcados(new Set()); setAccionDestino(null); setErrorLote('') }
+  const entrarSeleccion = () => { setModoOrden(false); setErrorOrden(''); setModoSeleccion(true) }
+  const entrarOrden = () => { salirSeleccion(); setErrorOrden(''); setPlegarSenal((n) => n + 1); setModoOrden(true) }
   const alternarMarca = (id) => setMarcados((actual) => {
     const nuevo = new Set(actual)
     if (nuevo.has(id)) nuevo.delete(id)
@@ -893,12 +957,25 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
           <p className="text-sm text-suave">En la sesión: {textoBloques(ejerciciosOpcion)}.</p>
         )}
 
-        {/* Seleccionar varios ejercicios para quitarlos juntos (con 2 o más; con uno basta «Quitar» en su tarjeta). */}
-        {cantidadOpcion >= 2 && !modoSeleccion && (
-          <button type="button" onClick={() => setModoSeleccion(true)} className={BOTON_SEC}>Seleccionar varios</button>
+        {/* Con 2 o más ejercicios: seleccionar varios (quitar, mover o copiar) u ordenarlos arrastrando. */}
+        {cantidadOpcion >= 2 && !modoSeleccion && !modoOrden && (
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={entrarSeleccion} className={BOTON_SEC}>Seleccionar varios</button>
+            <button type="button" onClick={entrarOrden} className={BOTON_SEC}>Ordenar arrastrando</button>
+          </div>
         )}
         {modoSeleccion && (
-          <p className="text-sm text-suave">Marca los ejercicios que quieres quitar y pulsa «Quitar seleccionados».</p>
+          <p className="text-sm text-suave">Marca los ejercicios y elige qué hacer con ellos: quitarlos, o moverlos o copiarlos a otro día.</p>
+        )}
+        {modoOrden && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-suave">
+              Arrastra el asa (las tres rayas) de cada ejercicio hacia arriba o hacia abajo; el orden se guarda al soltar.
+              Con el teclado: enfoca el asa y usa las flechas ↑/↓.
+            </p>
+            {errorOrden && <p role="alert" className="text-sm text-alerta">{errorOrden}</p>}
+            <button type="button" onClick={() => { setModoOrden(false); setErrorOrden('') }} className={BOTON}>Listo</button>
+          </div>
         )}
 
         {/* Rutina normal: una sola lista. Híbrida: un bloque de halterofilia y otro de musculación. */}
@@ -919,8 +996,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                 </p>
               )}
               {/* La clave incluye exercise_id: al reemplazar un ejercicio, la fila se vuelve a montar con sus datos nuevos. */}
-              <ul className="flex flex-col gap-3">
-                {filas.map((fila, i) => (
+              <ListaOrdenable
+                filas={filas}
+                activo={modoOrden}
+                alSoltar={guardarOrden}
+                renderFila={(fila, i, ordenable) => (
                   <FilaEjercicio
                     key={`${fila.id}:${fila.exercise_id}`}
                     fila={fila}
@@ -928,6 +1008,8 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                     aplicar={aplicar}
                     hibrido={hibrido}
                     seleccion={{ activa: modoSeleccion, marcado: marcados.has(fila.id), alternar: () => alternarMarca(fila.id) }}
+                    ordenable={ordenable}
+                    plegarSenal={plegarSenal}
                     mover={{
                       puedeSubir: i > 0,
                       puedeBajar: i < filas.length - 1,
@@ -936,8 +1018,8 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                       bajar: () => moverEjercicio(filas, i, 1),
                     }}
                   />
-                ))}
-              </ul>
+                )}
+              />
               {eligiendo === b.valor ? (
                 <>
                   {/* Atajo de básicos (fuerza, hipertrofia, resistencia): van al bloque de musculación. */}
@@ -962,10 +1044,41 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
             <button type="button" onClick={marcarTodos} disabled={quitandoVarios || ejerciciosOpcion.length === 0} className={BOTON_SEC}>
               {todosMarcados ? 'Ninguno' : 'Todos'}
             </button>
-            <button type="button" onClick={quitarSeleccionados} disabled={marcadosAqui.length === 0 || quitandoVarios} className={`${BOTON_SEC} text-alerta`}>
+            {otrosDias.length > 0 && (
+              <>
+                <button type="button" onClick={() => { setDiaDestino(otrosDias[0].id); setErrorLote(''); setAccionDestino('mover') }}
+                  disabled={marcadosAqui.length === 0 || quitandoVarios || enviandoADia} className={BOTON_SEC}>Mover a...</button>
+                <button type="button" onClick={() => { setDiaDestino(otrosDias[0].id); setErrorLote(''); setAccionDestino('copiar') }}
+                  disabled={marcadosAqui.length === 0 || quitandoVarios || enviandoADia} className={BOTON_SEC}>Copiar a...</button>
+              </>
+            )}
+            <button type="button" onClick={quitarSeleccionados} disabled={marcadosAqui.length === 0 || quitandoVarios || enviandoADia} className={`${BOTON_SEC} text-alerta`}>
               {quitandoVarios ? 'Quitando...' : 'Quitar seleccionados'}
             </button>
-            <button type="button" onClick={salirSeleccion} disabled={quitandoVarios} className={BOTON_SEC}>Cancelar</button>
+            <button type="button" onClick={salirSeleccion} disabled={quitandoVarios || enviandoADia} className={BOTON_SEC}>Cancelar</button>
+            {accionDestino && marcadosAqui.length > 0 && (
+              <div className="flex w-full flex-col gap-2 border-t border-borde pt-3">
+                <label htmlFor={`destino-${dia.id}`} className="text-sm text-suave">
+                  {accionDestino === 'mover' ? 'Mover' : 'Copiar'} {marcadosAqui.length} {marcadosAqui.length === 1 ? 'ejercicio' : 'ejercicios'} a:
+                </label>
+                <select id={`destino-${dia.id}`} value={diaDestino} onChange={(e) => setDiaDestino(e.target.value)} className={CAMPO}>
+                  {otrosDias.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+                </select>
+                <p className="text-xs text-suave">
+                  Llegan al final de ese día, con su opción, bloque, series y repeticiones.
+                  {accionDestino === 'mover'
+                    ? ' Las series que el atleta ya registró siguen ligadas a cada ejercicio.'
+                    : ' La copia empieza sin series registradas.'}
+                </p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={enviarADia} disabled={enviandoADia || !diaDestino} className={BOTON}>
+                    {enviandoADia ? 'Un momento...' : accionDestino === 'mover' ? 'Mover aquí' : 'Copiar aquí'}
+                  </button>
+                  <button type="button" onClick={() => setAccionDestino(null)} disabled={enviandoADia} className={BOTON_SEC}>Volver</button>
+                </div>
+              </div>
+            )}
+            {errorLote && <p role="alert" className="w-full text-sm text-alerta">{errorLote}</p>}
           </div>
         )}
 

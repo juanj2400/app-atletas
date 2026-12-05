@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-05 · Editor de rutinas: ordenar arrastrando y mover/copiar ejercicios a otro día
+- **db (migración 59, aplicar ANTES del código):** RPC `reordenar_ejercicios_dia` (reordena en una sola operación atómica; los ejercicios de la otra opción A/B o bloque conservan su posición) y `mover_ejercicios_a_dia` (mueve o copia a otro día de la MISMA rutina). Solo funciones nuevas, solo admin; sin cambios de tablas ni borrados. **Ojo con el número:** el remoto ya tenía una 58 (`peso_checkin_corregido`), por eso esta es la 59.
+- **feat:** botón «Ordenar arrastrando» en cada día con 2 o más ejercicios: cada tarjeta muestra un asa para arrastrarla (dedo o ratón; teclado ↑/↓ sobre el asa); las tarjetas se pliegan al entrar; se guarda al soltar y, si falla, la lista vuelve a como estaba. Las flechas ↑/↓ siguen en el modo normal.
+- **feat:** en «Seleccionar varios», nuevos «Mover a…» y «Copiar a…» con selector de día destino; llegan al final del otro día con su opción, bloque y prescripción.
+- **Sin dependencias nuevas** (el arrastre es código propio: `lib/ordenArrastre.js`, `lib/useOrdenArrastrable.js`, `admin/ListaOrdenable.jsx`).
+- **Verificado:** PostgreSQL 16 local (migraciones 02–59, la 59 aplicada dos veces): reordenar conserva en su sitio los ejercicios de la otra opción, resuelve órdenes repetidos y devuelve 0 si no hay cambios; mover deja las series ligadas y una sola foto de versión; copiar conserva la prescripción y NO copia `motor_desde` ni series; errores (otra rutina, mismo día, días mezclados, lista vacía, inexistentes), atleta (42501) y anon sin permiso. Cuentas del arrastre: 14 comprobaciones. Pantalla con jsdom y Supabase simulado (posiciones simuladas): arrastre de 150 px, guardado optimista, error que revierte, teclado, mover, copiar y error al mover; `npm run build`. **Sin verificar:** arrastrar con el dedo en un celular real (eventos táctiles, desplazamiento automático y foco tras mover con teclado: jsdom no permite comprobarlos) ni Supabase real.
+- **Riesgos/deuda:** el arrastre solo funciona dentro de una misma lista (no entre opción A y B ni entre bloques; para eso se usa «Mover a…» u otras acciones). Mover y copiar son solo a días de la misma rutina. Las flechas ↑/↓ siguen siendo no atómicas (podrían migrarse a la nueva RPC).
+
 ## 2026-12-05 · Documentación al día
 - **docs:** el dueño confirma que todas las migraciones del README de SQL están aplicadas y que el hosting es solo Cloudflare. Se quitan del backlog el modo offline para series (ya implementado) y el cronómetro de descanso (descartado).
 - **Verificado:** en el código, serie, cierre, día realizado, check-in y reemplazo de alimento usan `registrar()`. **Sin verificar:** Supabase real ni el modo sin conexión en un celular.

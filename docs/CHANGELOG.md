@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-04 · Armar comidas por cantidades (segunda forma)
+- **feat:** en «Comidas del día», «Armar con mi lista» pasa a «Armar comidas automáticamente» con dos pestañas: «Con mi lista» (igual que antes) y «Por cantidades». En la segunda das cuántas proteínas, carbohidratos, grasas, verduras y frutas quieres para el día (por defecto 3/2/1/2/1) y la app escoge los alimentos del catálogo; ves la lista (Fijar / Cambiar / Otra combinación) y «Generar propuesta» usa el mismo motor y el mismo borrador sin guardar.
+- **Archivos:** `src/lib/elegirAlimentos.js` (lógica pura nueva), `src/admin/ArmarPorCantidades.jsx` (nuevo), `src/admin/ArmarComidas.jsx` (pestañas y generación compartida), `src/lib/estilos.js` (`claseToggle`). **Sin SQL.**
+- **Verificado:** con el catálogo base de las migraciones (291 alimentos activos) y un plan de ejemplo, 800 elecciones con cantidades 3/2/1/2/1, 2/2/1/2/1 y 4/3/2/3/2: cantidades exactas, sin repetidos, las tres comidas siempre generadas; misma semilla da el mismo resultado; fijar, cambiar y avisos de cobertura; pantalla probada con jsdom y Supabase simulado; `npm run build`. **Sin verificar:** navegador real ni tu Supabase real (tu catálogo puede diferir).
+- **Riesgos/deuda:** la clasificación por comida es una heurística por nombre (puede escoger algo poco habitual para una comida): por eso hay vista previa con «Cambiar». Con 1 proteína y 1 base no se pueden cubrir las 3 comidas (la vista previa lo avisa). Si un grupo tiene más de 150 alimentos solo se usan los primeros 150 por nombre. `claseToggle` está duplicada en otros archivos (`ObjetivosVolumen`, `CargasAtleta`, `EditorRutina`): conviene migrarlos a `lib/estilos.js`.
+
 ## 2026-12-04 · Asistente: respuestas guardadas por atleta
 - **db (migración 57, aplicar ANTES del código):** tabla `athlete_assistant_prefs` con RLS solo administrador. Aditiva.
 - **feat:** el asistente precarga nivel, articulaciones (guardadas más lesiones activas) y cardio, y los guarda al crear la rutina.

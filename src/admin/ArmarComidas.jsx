@@ -1,6 +1,9 @@
 // =====================================================================
-// ArmarComidas — el entrenador elige una LISTA de alimentos del catálogo y la app propone desayuno,
-// almuerzo y cena (un plato por comida; lógica en lib/armarComidas.js).
+// ArmarComidas — dos formas de pedirle a la app que proponga desayuno, almuerzo y cena (un plato por comida;
+// lógica en lib/armarComidas.js):
+//   1. «Con mi lista»: el entrenador elige una LISTA de alimentos del catálogo.
+//   2. «Por cantidades»: dice cuántos alimentos de cada grupo quiere y la app los escoge (ArmarPorCantidades.jsx).
+// Las dos terminan en el mismo motor y en el mismo borrador.
 //
 // Lo propuesto NO se guarda: se carga como borrador en «Comidas del día» (el padre lo recibe por
 // `onAplicar`), donde el entrenador revisa, cambia alimentos, ajusta gramos y recién entonces pulsa
@@ -10,11 +13,13 @@ import { useState } from 'react'
 import { armarComidas, MAX_ALIMENTOS_LISTA } from '../lib/armarComidas'
 import { objetivoDePlan } from '../lib/dieta'
 import { textoEstado } from '../lib/alimentos'
-import { BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
+import { BOTON, BOTON_SEC, TARJETA, claseToggle } from '../lib/estilos'
 import BuscadorAlimentos from './BuscadorAlimentos'
+import ArmarPorCantidades from './ArmarPorCantidades'
 import Plegable from '../components/Plegable'
 
 export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onAplicar }) {
+  const [modo, setModo] = useState('lista') // 'lista' | 'cantidades'
   const [lista, setLista] = useState([]) // alimentos elegidos (filas de `foods`)
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState('')
@@ -36,9 +41,16 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
     setLista((actual) => actual.filter((a) => a.id !== id))
   }
 
-  function generar() {
+  function cambiarModo(nuevo) {
+    setModo(nuevo)
     setError('')
-    const r = armarComidas({ alimentos: lista, plan, paso })
+    setResultado(null)
+  }
+
+  // Las dos formas llaman aquí con SU lista de alimentos: mismo motor, mismo aviso de reemplazo y mismo borrador.
+  function generarCon(alimentos) {
+    setError('')
+    const r = armarComidas({ alimentos, plan, paso })
     if (r.error) {
       setResultado(null)
       return setError(r.error)
@@ -52,8 +64,23 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
   }
 
   return (
-    <Plegable titulo="Armar con mi lista de alimentos" resumen={lista.length > 0 ? `${lista.length} alimentos en tu lista` : 'Propone desayuno, almuerzo y cena'}>
+    <Plegable titulo="Armar comidas automáticamente" resumen={modo === 'lista' && lista.length > 0 ? `${lista.length} alimentos en tu lista` : 'Propone desayuno, almuerzo y cena'}>
       <div className="flex flex-col gap-3">
+        <div role="group" aria-label="Forma de armar las comidas" className="grid grid-cols-2 gap-2">
+          <button type="button" aria-pressed={modo === 'lista'} onClick={() => cambiarModo('lista')} className={claseToggle(modo === 'lista')}>Con mi lista</button>
+          <button type="button" aria-pressed={modo === 'cantidades'} onClick={() => cambiarModo('cantidades')} className={claseToggle(modo === 'cantidades')}>Por cantidades</button>
+        </div>
+
+        {sinPlan && (
+          <p role="status" className="text-sm text-alerta">
+            Este atleta aún no tiene un Plan nutricional con calorías y macros. Guárdalo primero (arriba): de ahí salen los
+            objetivos del día.
+          </p>
+        )}
+
+        {modo === 'cantidades' && <ArmarPorCantidades cargandoPlan={cargandoPlan} sinPlan={sinPlan} onGenerar={generarCon} />}
+
+        {modo === 'lista' && (<>
         <p className="text-sm text-suave">
           Elige los alimentos que quieres usar y la app arma el desayuno, el almuerzo y la cena. Cuida que cada alimento vaya en la comida que le corresponde (la avena en el desayuno,
           las lentejas en el almuerzo...) y no mezcla combinaciones raras. Usa las calorías y los macros del Plan
@@ -97,16 +124,10 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
           </p>
         )}
 
-        {sinPlan && (
-          <p role="status" className="text-sm text-alerta">
-            Este atleta aún no tiene un Plan nutricional con calorías y macros. Guárdalo primero (arriba): de ahí salen los
-            objetivos del día.
-          </p>
-        )}
-
-        <button type="button" onClick={generar} disabled={lista.length === 0 || cargandoPlan || sinPlan} className={BOTON}>
+        <button type="button" onClick={() => generarCon(lista)} disabled={lista.length === 0 || cargandoPlan || sinPlan} className={BOTON}>
           Generar propuesta
         </button>
+        </>)}
         {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
 
         {resultado && (

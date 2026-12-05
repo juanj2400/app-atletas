@@ -11,3 +11,7 @@ export const ETIQUETA_MUSCULACION = 'bg-musculacion/15 text-musculacion'
 // Anchos del contenido en escritorio (el celular sigue a todo el ancho de su columna).
 export const CONTENIDO_ATLETA = 'mx-auto w-full max-w-md p-4 md:max-w-3xl md:p-6 lg:max-w-5xl lg:p-8'
 export const CONTENIDO_ADMIN = 'mx-auto w-full max-w-3xl p-4 md:max-w-5xl md:p-6 lg:p-8'
+
+// Botón de dos estados (tipo pestaña o interruptor): `activo` lo pinta de color primario. Úsalo con aria-pressed.
+export const claseToggle = (activo) =>
+  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`

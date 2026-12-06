@@ -12,6 +12,12 @@
 // el día). El alimento original se identifica por el NOMBRE de la comida y el NOMBRE del alimento
 // en el menú (`set_meal_plan` recrea las filas en cada guardado, así que no hay un id estable).
 // «Volver al original» = fila con `food_id` null.
+//
+// AGREGAR Y QUITAR (migración 60): la misma tabla y la misma regla (vale la fila más reciente que cubre el día) sirven
+// para que el atleta, además de cambiar, AGREGUE un alimento extra a una comida (`accion = 'agregar'`, lo identifica su
+// propio `id`) o QUITE uno (`accion = 'quitar'`: un alimento del menú, por nombre, o un extra suyo, con `ajuste_id`).
+// Lo quitado sale de `alimentos` (así los totales ya no lo cuentan) y va a `quitados`, para poder «volver a ponerlo».
+// Las filas anteriores a la migración no traen `accion`: son 'reemplazar'.
 // =====================================================================
 import { macroAsignado } from './dieta'
 
@@ -106,19 +112,38 @@ export function unirReemplazosPendientes(filas, cola) {
 // ¿La fila cubre el día `fecha` (YYYY-MM-DD)? Las fechas ISO se comparan como texto.
 const cubre = (fila, fecha) => fila.fecha_desde <= fecha && (fila.fecha_hasta == null || fila.fecha_hasta >= fecha)
 
-// Reemplazo vigente de cada alimento del menú en `fecha`: Map(clave -> fila). Gana el más reciente
-// (`creado_en`; a igual hora, el último de la lista). Si el más reciente es «volver al original»
-// (`food_id` null), el alimento queda sin reemplazo. No muta lo que recibe.
-export function reemplazosVigentes(filas, fecha) {
+// Acción de una fila de `meal_swaps` (las anteriores a la migración 60 no la traen: son reemplazos).
+export const accionDe = (fila) => fila.accion ?? 'reemplazar'
+
+// A qué «objeto» se refiere la fila: un alimento del menú (por comida + nombre) o un extra agregado (por su `id`).
+function claveDeFila(f) {
+  const accion = accionDe(f)
+  if (accion === 'agregar') return `x:${f.id}`
+  if (accion === 'quitar' && f.ajuste_id) return `x:${f.ajuste_id}`
+  return `m:${claveAlimentoMenu(f.comida, f.alimento_original)}`
+}
+
+// Por cada objeto, la fila que gana en `fecha`: la más reciente que cubre el día (`creado_en`; a igual hora, la
+// última de la lista). Map(clave -> fila). No muta lo que recibe.
+function ganadoresDelDia(filas, fecha) {
   const ganadores = new Map()
   for (const f of filas) {
     if (!cubre(f, fecha)) continue
-    const clave = claveAlimentoMenu(f.comida, f.alimento_original)
+    const clave = claveDeFila(f)
     const actual = ganadores.get(clave)
     if (!actual || ms(f.creado_en) >= ms(actual.creado_en)) ganadores.set(clave, f)
   }
-  for (const [clave, f] of ganadores) if (f.food_id == null) ganadores.delete(clave)
   return ganadores
+}
+
+// Reemplazo vigente de cada alimento del menú en `fecha`: Map(clave del menú -> fila). Si la más reciente es
+// «volver al original» (`food_id` null) o «quitar», el alimento queda sin reemplazo.
+export function reemplazosVigentes(filas, fecha) {
+  const salida = new Map()
+  for (const [clave, f] of ganadoresDelDia(filas, fecha)) {
+    if (clave.startsWith('m:') && accionDe(f) === 'reemplazar' && f.food_id != null) salida.set(clave.slice(2), f)
+  }
+  return salida
 }
 
 function baseDesdeAsignado(r) {
@@ -127,41 +152,77 @@ function baseDesdeAsignado(r) {
   return { calorias: a(r.calorias), proteina_g: a(r.proteina_g), carbohidratos_g: a(r.carbohidratos_g), grasas_g: a(r.grasas_g) }
 }
 
-// Devuelve las comidas con los reemplazos vigentes aplicados. Cada alimento trae `clave` (identifica el
-// alimento del menú) y `origen` (el alimento del menú tal como lo armó el entrenador); si está
-// reemplazado, además `reemplazo` = { id, alcance, pendiente, original, estadoOriginal }. Los totales
-// de la pantalla salen de `asignado`, así que ya reflejan el cambio. No muta lo que recibe.
+const alcanceDe = (f) => (f.fecha_hasta == null ? 'adelante' : 'dia')
+
+// Un extra agregado por el atleta, con la misma forma que un alimento del menú (para dibujarlo y sumarlo igual).
+function alimentoExtra(f) {
+  return {
+    id: f.id,
+    alimento: f.alimento,
+    estado: f.estado ?? '',
+    foodId: f.food_id,
+    cantidad: Number(f.cantidad_g),
+    unidad: 'g',
+    asignado: { calorias: Number(f.calorias), proteina: Number(f.proteina_g), carbohidratos: Number(f.carbohidratos_g), grasas: Number(f.grasas_g) },
+    base: baseDesdeAsignado(f),
+    clave: `extra:${f.id}`,
+    extra: { id: f.id, alcance: alcanceDe(f), pendiente: Boolean(f.pendiente) },
+  }
+}
+
+// Devuelve las comidas con los cambios vigentes aplicados. `alimentos` queda con lo que el atleta come HOY: los del menú
+// (con su reemplazo, si lo hay) más los extras que agregó; cada uno trae `clave` (identifica el alimento del menú) y
+// `origen` (el alimento del menú tal como lo armó el entrenador; los extras no lo tienen). Si está reemplazado,
+// además `reemplazo` = { id, alcance, pendiente, original, estadoOriginal }; los extras traen `extra`. Lo que el atleta
+// QUITÓ sale de `alimentos` y va en `quitados` (con `quitado` = { id, alcance, pendiente }). Los totales de la pantalla
+// salen de `asignado`, así que ya reflejan todo. No muta lo que recibe. Los extras se ligan a la comida por su nombre.
 export function aplicarReemplazos(comidas, filas, fecha) {
-  const vigentes = reemplazosVigentes(filas, fecha)
-  return comidas.map((c) => ({
-    ...c,
-    alimentos: c.alimentos.map((a) => {
+  const ganadores = ganadoresDelDia(filas, fecha)
+  const extrasPorComida = new Map()
+  for (const [clave, f] of ganadores) {
+    if (!clave.startsWith('x:') || accionDe(f) !== 'agregar') continue
+    const k = claveTexto(f.comida)
+    extrasPorComida.set(k, [...(extrasPorComida.get(k) ?? []), f])
+  }
+  return comidas.map((c) => {
+    const alimentos = []
+    const quitados = []
+    for (const a of c.alimentos) {
       const clave = claveAlimentoMenu(c.nombre, a.alimento)
-      const r = vigentes.get(clave)
-      if (!r) return { ...a, clave, origen: a }
-      return {
-        ...a,
-        clave,
-        origen: a,
-        alimento: r.alimento,
-        estado: r.estado ?? '',
-        foodId: r.food_id,
-        cantidad: Number(r.cantidad_g),
-        unidad: 'g',
-        asignado: {
-          calorias: Number(r.calorias), proteina: Number(r.proteina_g),
-          carbohidratos: Number(r.carbohidratos_g), grasas: Number(r.grasas_g),
-        },
-        // Macros por 100 g aproximados desde lo asignado (el reemplazo no guarda la base): solo sirven
-        // para ordenar las sugerencias si el atleta vuelve a cambiar este alimento.
-        base: baseDesdeAsignado(r),
-        reemplazo: {
-          id: r.id, pendiente: Boolean(r.pendiente), original: a.alimento, estadoOriginal: a.estado,
-          alcance: r.fecha_hasta == null ? 'adelante' : 'dia',
-        },
+      const r = ganadores.get(`m:${clave}`)
+      if (r && accionDe(r) === 'quitar') {
+        quitados.push({ ...a, clave, origen: a, quitado: { id: r.id, alcance: alcanceDe(r), pendiente: Boolean(r.pendiente) } })
+      } else if (!r || r.food_id == null) {
+        alimentos.push({ ...a, clave, origen: a })
+      } else {
+        alimentos.push({
+          ...a,
+          clave,
+          origen: a,
+          alimento: r.alimento,
+          estado: r.estado ?? '',
+          foodId: r.food_id,
+          cantidad: Number(r.cantidad_g),
+          unidad: 'g',
+          asignado: {
+            calorias: Number(r.calorias), proteina: Number(r.proteina_g),
+            carbohidratos: Number(r.carbohidratos_g), grasas: Number(r.grasas_g),
+          },
+          // Macros por 100 g aproximados desde lo asignado (el reemplazo no guarda la base): solo sirven
+          // para ordenar las sugerencias si el atleta vuelve a cambiar este alimento.
+          base: baseDesdeAsignado(r),
+          reemplazo: {
+            id: r.id, pendiente: Boolean(r.pendiente), original: a.alimento, estadoOriginal: a.estado,
+            alcance: alcanceDe(r),
+          },
+        })
       }
-    }),
-  }))
+    }
+    const extras = (extrasPorComida.get(claveTexto(c.nombre)) ?? [])
+      .sort((x, y) => ms(x.creado_en) - ms(y.creado_en))
+      .map(alimentoExtra)
+    return { ...c, alimentos: [...alimentos, ...extras], quitados }
+  })
 }
 
 function snapshotDe(nuevo, gramos) {
@@ -191,6 +252,65 @@ export function filaDeReemplazo({ userId, comida, alimento, nuevo, gramos, alcan
     creado_en: ahora.toISOString(),
   }
 }
+
+// Fila `agregar` de `meal_swaps`: un alimento EXTRA en la comida. La base recalcula nombre, estado y macros (igual
+// que en los reemplazos): aquí se incluyen solo para mostrarlo al instante y sin conexión (cola).
+//   comida   la comida (de `aplicarReemplazos`);  nuevo = fila de `foods` elegida;  gramos = cantidad.
+export function filaDeAgregar({ userId, comida, nuevo, gramos, alcance, hoy, ahora = new Date() }) {
+  return {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    accion: 'agregar',
+    comida: comida.nombre,
+    alimento_original: null,
+    food_original_id: null,
+    ajuste_id: null,
+    food_id: nuevo.id,
+    cantidad_g: gramos,
+    ...snapshotDe(nuevo, gramos),
+    fecha_desde: hoy,
+    fecha_hasta: alcance === 'dia' ? hoy : null,
+    creado_en: ahora.toISOString(),
+  }
+}
+
+// Fila `quitar`: oculta un alimento del menú (por nombre) o un extra del atleta (con `ajuste_id`). `alimento` es el
+// que se ve (de `aplicarReemplazos`: los del menú traen `origen`, los extras traen `extra`).
+export function filaDeQuitar({ userId, comida, alimento, alcance, hoy, ahora = new Date() }) {
+  const esExtra = Boolean(alimento.extra)
+  return {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    accion: 'quitar',
+    comida: comida.nombre,
+    alimento_original: esExtra ? null : alimento.origen.alimento,
+    food_original_id: esExtra ? null : (alimento.origen.foodId ?? null),
+    ajuste_id: esExtra ? alimento.extra.id : null,
+    food_id: null,
+    cantidad_g: null,
+    fecha_desde: hoy,
+    fecha_hasta: alcance === 'dia' ? hoy : null,
+    creado_en: ahora.toISOString(),
+  }
+}
+
+// «Volver a poner» un alimento del menú que el atleta quitó = fila de reemplazo con `food_id` null (vuelve al original),
+// de hoy en adelante. Devuelve la fila lista para guardar (usa `filaDeReemplazo`).
+export const filaDeRestaurar = ({ userId, comida, quitado, hoy, ahora }) =>
+  filaDeReemplazo({ userId, comida, alimento: quitado, nuevo: null, gramos: null, alcance: 'adelante', hoy, ahora })
+
+// Aporte de `gramos` de un alimento que el atleta va a AGREGAR (no hay original con qué igualar calorías). Devuelve
+// { gramos, aporte } o { error } (texto en español).
+export function calcularAgregado({ nuevo, gramos }) {
+  if (!Number.isFinite(gramos) || gramos <= 0) return { error: 'Escribe una cantidad mayor que 0.' }
+  if (gramos > MAX_GRAMOS) return { error: `La cantidad no puede pasar de ${MAX_GRAMOS} g.` }
+  const g = Math.round(gramos * 10) / 10
+  if (g <= 0) return { error: 'Escribe una cantidad mayor que 0.' }
+  return { gramos: g, aporte: aporteDe(nuevo, g) }
+}
+
+// Cantidad con la que empieza el formulario de agregar: la porción del catálogo si la tiene, si no 100 g.
+export const gramosIniciales = (f) => (Number(f?.porcion_g) > 0 ? Number(f.porcion_g) : 100)
 
 // ¿Se puede reemplazar este alimento? Solo los del catálogo con macros calculados (food_id y base/asignado).
 export const sePuedeReemplazar = (a) => Boolean(a.origen?.foodId) && Boolean(a.origen?.asignado) && a.unidad === 'g'

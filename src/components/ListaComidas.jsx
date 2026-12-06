@@ -13,7 +13,11 @@
 // CAMBIOS (migración 41): cada comida tiene UNA sola opción. Con `onReemplazar`, cada alimento del
 // catálogo tiene un botón «Cambiar» que abre `CambiarAlimento` (pasar a cocido, reemplazar por otro o
 // volver al original, solo hoy o de hoy en adelante). Un alimento reemplazado se marca con su origen.
-// Con `onReemplazar` vacío (vista de solo lectura) no hay botones.
+// AGREGAR Y QUITAR (migración 60): con `onQuitar` cada alimento tiene «Quitar» (`QuitarAlimento`); con `onAgregar`
+// cada comida tiene «Agregar alimento» (`AgregarAlimento`: cualquier alimento del catálogo, para completar calorías);
+// con `onRestaurar`, lo quitado del menú se lista en «Quitaste...» con «Volver a poner». Los extras del atleta se marcan
+// «Agregado por ti». `contexto` = { totalDia, objetivo } solo sirve para mostrar cómo quedaría el día al agregar.
+// Sin estas funciones (vista de solo lectura) no hay botones.
 // =====================================================================
 import { useState } from 'react'
 import { textoCantidad, totalesAsignados } from '../lib/comidas'
@@ -21,19 +25,32 @@ import { sePuedeReemplazar } from '../lib/reemplazos'
 import { textoEstado } from '../lib/alimentos'
 import { TARJETA, BOTON_SEC } from '../lib/estilos'
 import CambiarAlimento from './CambiarAlimento'
+import AgregarAlimento from './AgregarAlimento'
+import QuitarAlimento from './QuitarAlimento'
 
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 
-// Una comida con sus alimentos. Está aparte para recordar qué alimento tiene abierto el panel «Cambiar».
-function TarjetaComidaAtleta({ comida, conectado, onReemplazar }) {
+const textoAlcance = (alcance) => (alcance === 'dia' ? 'solo hoy' : 'de hoy en adelante')
+
+// Una comida con sus alimentos. Está aparte para recordar qué panel está abierto (Cambiar o Quitar de un alimento, o Agregar).
+function TarjetaComidaAtleta({ comida, conectado, onReemplazar, onAgregar, onQuitar, onRestaurar, contexto }) {
   const alimentos = comida.alimentos
+  const quitados = comida.quitados ?? []
   const totales = totalesAsignados(alimentos)
   const hayMacros = alimentos.some((a) => a.asignado)
-  const [cambiando, setCambiando] = useState(null) // `clave` del alimento con el panel abierto
+  const [panel, setPanel] = useState(null) // { tipo: 'cambiar' | 'quitar' | 'agregar', clave } con el panel abierto
 
   async function confirmar(a, cambio) {
-    setCambiando(null)
+    setPanel(null)
     await onReemplazar(comida, a, cambio)
+  }
+  async function confirmarQuitar(a, cambio) {
+    setPanel(null)
+    await onQuitar(comida, a, cambio)
+  }
+  async function confirmarAgregar(cambio) {
+    setPanel(null)
+    await onAgregar(comida, cambio)
   }
 
   return (
@@ -56,7 +73,9 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar }) {
         )}
 
         {alimentos.length === 0 ? (
-          <p className="mt-2 text-sm text-suave">Tu entrenador aún no agregó alimentos a esta comida.</p>
+          <p className="mt-2 text-sm text-suave">
+            {quitados.length > 0 ? 'Quitaste todos los alimentos de esta comida.' : 'Tu entrenador aún no agregó alimentos a esta comida.'}
+          </p>
         ) : (
           <ul className="mt-2 divide-y divide-borde">
             {alimentos.map((a) => (
@@ -72,6 +91,12 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar }) {
                         </span>
                       )}
                     </span>
+                    {a.extra && (
+                      <span className="block text-sm text-exito">
+                        Agregado por ti · {textoAlcance(a.extra.alcance)}
+                        {a.extra.pendiente && ' · se guardará al volver la conexión'}
+                      </span>
+                    )}
                     {a.reemplazo && (
                       <span className="block text-sm text-exito">
                         En lugar de {a.reemplazo.original}{a.reemplazo.estadoOriginal ? ` (${a.reemplazo.estadoOriginal})` : ''}
@@ -90,20 +115,68 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar }) {
                   <span className="shrink-0 whitespace-nowrap text-xl font-bold">{textoCantidad(a.cantidad, a.unidad)}</span>
                 </div>
 
-                {onReemplazar && sePuedeReemplazar(a) && (
-                  cambiando === a.clave ? (
-                    <CambiarAlimento alimento={a} comida={comida.nombre} conectado={conectado} onCerrar={() => setCambiando(null)}
-                      onConfirmar={(cambio) => confirmar(a, cambio)} />
+                {(onReemplazar || onQuitar) && (
+                  panel?.clave === a.clave ? (
+                    panel.tipo === 'cambiar' ? (
+                      <CambiarAlimento alimento={a} comida={comida.nombre} conectado={conectado} onCerrar={() => setPanel(null)}
+                        onConfirmar={(cambio) => confirmar(a, cambio)} />
+                    ) : (
+                      <QuitarAlimento alimento={a} onCerrar={() => setPanel(null)} onConfirmar={(cambio) => confirmarQuitar(a, cambio)} />
+                    )
                   ) : (
-                    <button type="button" onClick={() => setCambiando(a.clave)} className={`${BOTON_SEC} mt-2`}
-                      aria-label={`Cambiar ${a.alimento} en ${comida.nombre}`}>
-                      Cambiar
-                    </button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {onReemplazar && sePuedeReemplazar(a) && (
+                        <button type="button" onClick={() => setPanel({ tipo: 'cambiar', clave: a.clave })} className={BOTON_SEC}
+                          aria-label={`Cambiar ${a.alimento} en ${comida.nombre}`}>
+                          Cambiar
+                        </button>
+                      )}
+                      {onQuitar && (
+                        <button type="button" onClick={() => setPanel({ tipo: 'quitar', clave: a.clave })} className={BOTON_SEC}
+                          aria-label={`Quitar ${a.alimento} de ${comida.nombre}`}>
+                          Quitar
+                        </button>
+                      )}
+                    </div>
                   )
                 )}
               </li>
             ))}
           </ul>
+        )}
+
+        {quitados.length > 0 && (
+          <div className="mt-2 rounded-xl bg-hundido p-3">
+            <p className="text-sm font-semibold text-suave">Quitaste de esta comida</p>
+            <ul className="mt-1 flex flex-col gap-2">
+              {quitados.map((q) => (
+                <li key={q.id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 text-sm text-suave">
+                    <span className="line-through">{q.alimento}</span> · {textoAlcance(q.quitado.alcance)}
+                    {q.quitado.pendiente && ' · se guardará al volver la conexión'}
+                  </span>
+                  {onRestaurar && (
+                    <button type="button" onClick={() => onRestaurar(comida, q)} className={`${BOTON_SEC} shrink-0`}
+                      aria-label={`Volver a poner ${q.alimento} en ${comida.nombre}`}>
+                      Volver a poner
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {onAgregar && (
+          panel?.tipo === 'agregar' ? (
+            <AgregarAlimento comida={comida.nombre} conectado={conectado} totalDia={contexto?.totalDia ?? null} objetivo={contexto?.objetivo ?? null}
+              onCerrar={() => setPanel(null)} onConfirmar={confirmarAgregar} />
+          ) : (
+            <button type="button" onClick={() => setPanel({ tipo: 'agregar', clave: null })} className={`${BOTON_SEC} mt-3`}
+              aria-label={`Agregar un alimento a ${comida.nombre}`}>
+              Agregar alimento
+            </button>
+          )
         )}
 
         {hayMacros && (
@@ -118,11 +191,12 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar }) {
   )
 }
 
-export default function ListaComidas({ comidas, conectado = true, onReemplazar = null }) {
+export default function ListaComidas({ comidas, conectado = true, onReemplazar = null, onAgregar = null, onQuitar = null, onRestaurar = null, contexto = null }) {
   return (
     <ul className="flex flex-col gap-3">
       {comidas.map((comida) => (
-        <TarjetaComidaAtleta key={comida.id} comida={comida} conectado={conectado} onReemplazar={onReemplazar} />
+        <TarjetaComidaAtleta key={comida.id} comida={comida} conectado={conectado} onReemplazar={onReemplazar}
+          onAgregar={onAgregar} onQuitar={onQuitar} onRestaurar={onRestaurar} contexto={contexto} />
       ))}
     </ul>
   )

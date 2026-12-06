@@ -121,6 +121,20 @@ export function totalesAsignados(alimentos) {
   }
 }
 
+// Lo que falta (positivo) o sobra (negativo) para el objetivo del día: objetivo − lo que suman las comidas.
+// `totales` = { calorias, proteina, carbohidratos, grasas } y `objetivo` = { kcal, proteina, carbohidratos, grasas }
+// (de `objetivoDeFecha`). null si falta alguno de los dos.
+export function diferenciaConObjetivo(totales, objetivo) {
+  if (!totales || !objetivo) return null
+  const resta = (meta, suma) => Math.round((Number(meta) - Number(suma)) * 10) / 10
+  return {
+    calorias: resta(objetivo.kcal, totales.calorias),
+    proteina: resta(objetivo.proteina, totales.proteina),
+    carbohidratos: resta(objetivo.carbohidratos, totales.carbohidratos),
+    grasas: resta(objetivo.grasas, totales.grasas),
+  }
+}
+
 // ¿Esta lista de comidas tiene al menos un alimento con macros guardados?
 export const hayMacros = (comidas) => comidas.some((c) => c.alimentos.some((a) => a.asignado))
 

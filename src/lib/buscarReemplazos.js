@@ -24,3 +24,11 @@ export async function buscarAlimentosParaReemplazo(foodId, texto = '') {
   if (error) return { error: esErrorDeRed(error) ? SIN_CONEXION : 'No se pudo buscar en el catálogo de alimentos.' }
   return { alimentos: data ?? [] }
 }
+
+// Alimentos del catálogo para AGREGAR a una comida (migración 60): todo el catálogo activo, solo bases (la versión
+// cocida se pide con `buscarVarianteDeAlimento`), máx. 30 filas, filtrado por el texto. Mismas columnas que arriba.
+export async function buscarAlimentosParaAgregar(texto = '') {
+  const { data, error } = await supabase.rpc('buscar_alimentos_agregar', { p_texto: texto })
+  if (error) return { error: esErrorDeRed(error) ? 'Sin conexión: para agregar un alimento necesitas internet.' : 'No se pudo buscar en el catálogo de alimentos.' }
+  return { alimentos: data ?? [] }
+}

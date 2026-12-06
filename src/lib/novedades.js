@@ -116,9 +116,12 @@ export function lineasNovedades(d) {
   }
 
   if (d.reemplazos.total > 0) {
-    const cambios = d.reemplazos.filas.slice(0, 2).map((r) => (
-      r.food_id == null ? `volvió a «${r.alimento_original}»` : `${r.alimento_original} → ${r.alimento} (${r.comida})`
-    ))
+    // Desde la migración 60 un cambio puede ser agregar o quitar (las filas anteriores no traen `accion`: son reemplazos).
+    const cambios = d.reemplazos.filas.slice(0, 2).map((r) => {
+      if (r.accion === 'agregar') return `agregó ${r.alimento} (${r.comida})`
+      if (r.accion === 'quitar') return `quitó ${r.alimento_original ?? 'un alimento que había agregado'} (${r.comida})`
+      return r.food_id == null ? `volvió a «${r.alimento_original}»` : `${r.alimento_original} → ${r.alimento} (${r.comida})`
+    })
     const resto = d.reemplazos.total - cambios.length
     lineas.push({
       id: 'reemplazos',

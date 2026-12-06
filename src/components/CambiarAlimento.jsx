@@ -14,33 +14,16 @@
 // =====================================================================
 import { useEffect, useMemo, useState } from 'react'
 import { buscarAlimentosParaReemplazo, buscarVarianteDeAlimento } from '../lib/buscarReemplazos'
-import { ALCANCES, GRAMOS_RAZONABLES_MAX, calcularReemplazo, recalcularConGramos } from '../lib/reemplazos'
+import { GRAMOS_RAZONABLES_MAX, calcularReemplazo, recalcularConGramos } from '../lib/reemplazos'
 import { ordenarReemplazos } from '../lib/sugerenciasReemplazo'
-import { textoCategoria, textoEstado } from '../lib/alimentos'
+import { textoEstado } from '../lib/alimentos'
 import { aNumero } from '../lib/numeros'
 import { BOTON, BOTON_SEC, CAMPO } from '../lib/estilos'
+import FilaAlimentoCatalogo from './FilaAlimentoCatalogo'
+import SelectorAlcance from './SelectorAlcance'
 
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 const signo = (n) => `${n > 0 ? '+' : ''}${numero(n)}`
-
-// Una fila de la lista de reemplazos: nombre, estado, categoría (si no es sugerido) y marca «Sugerido».
-function FilaReemplazo({ f, onElegir }) {
-  return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-borde bg-superficie p-3">
-      <span className="min-w-0">
-        <span className="block text-base font-semibold">
-          {f.nombre}
-          {f.estado !== 'n/a' && <span className="ml-2 text-sm font-normal text-enlace">· {textoEstado(f.estado)}</span>}
-          {f.sugerido && <span className="ml-2 rounded-full bg-hundido px-2 py-0.5 align-middle text-xs font-semibold text-exito">Sugerido</span>}
-        </span>
-        <span className="block text-xs text-suave">
-          {!f.sugerido && `${textoCategoria(f.categoria)} · `}{numero(f.calorias)} kcal por 100 g
-        </span>
-      </span>
-      <button type="button" onClick={() => onElegir(f)} className={BOTON_SEC}>Elegir</button>
-    </li>
-  )
-}
 
 // `comida` = nombre de la comida donde está el alimento («Almuerzo»): sirve para sugerir lo que encaja.
 export default function CambiarAlimento({ alimento: a, comida, conectado, onConfirmar, onCerrar }) {
@@ -108,22 +91,8 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
       </div>
 
       {/* Alcance: vale para todo lo que se confirme abajo */}
-      <fieldset>
-        <legend className="mb-1 text-sm text-suave">¿Hasta cuándo aplica?</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {ALCANCES.map((o) => (
-            <label key={o.valor}
-              className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-base font-semibold ${alcance === o.valor ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
-              <input type="radio" name={`alcance-${a.clave}`} value={o.valor} checked={alcance === o.valor}
-                onChange={() => setAlcance(o.valor)} className="sr-only" />
-              {o.etiqueta}
-            </label>
-          ))}
-        </div>
-        <p className="mt-1 text-xs text-suave">
-          {alcance === 'dia' ? 'Mañana vuelve a tu menú normal.' : 'Se queda así cada día hasta que lo cambies de nuevo o tu entrenador modifique el menú.'}
-        </p>
-      </fieldset>
+      <SelectorAlcance valor={alcance} onCambio={setAlcance} nombre={`alcance-${a.clave}`}
+        ayuda={{ dia: 'Mañana vuelve a tu menú normal.', adelante: 'Se queda así cada día hasta que lo cambies de nuevo o tu entrenador modifique el menú.' }} />
 
       {!conectado && (
         <p role="status" className="text-sm text-alerta">
@@ -208,7 +177,7 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
                 <>
                   <h3 className="text-sm font-semibold text-exito">Sugeridos</h3>
                   <ul className="flex flex-col gap-2">
-                    {sugeridos.map((f) => <FilaReemplazo key={f.id} f={f} onElegir={elegir} />)}
+                    {sugeridos.map((f) => <FilaAlimentoCatalogo key={f.id} f={f} onElegir={elegir} />)}
                   </ul>
                 </>
               )}
@@ -216,7 +185,7 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
                 <>
                   {sugeridos.length > 0 && <h3 className="text-sm font-semibold text-suave">Otros alimentos</h3>}
                   <ul className="flex flex-col gap-2">
-                    {otros.map((f) => <FilaReemplazo key={f.id} f={f} onElegir={elegir} />)}
+                    {otros.map((f) => <FilaAlimentoCatalogo key={f.id} f={f} onElegir={elegir} />)}
                   </ul>
                 </>
               )}

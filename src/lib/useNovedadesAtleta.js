@@ -41,7 +41,7 @@ export function useNovedadesAtleta(atletaId) {
           .select('nota, series_hechas, series_objetivo, cerrado_en, exercises ( nombre )', { count: 'exact' })
           .eq('user_id', atletaId).gt('cerrado_en', desde).order('cerrado_en', { ascending: false }).limit(5),
         supabase.from('meal_swaps')
-          .select('comida, alimento_original, alimento, food_id, creado_en', { count: 'exact' })
+          .select('accion, comida, alimento_original, alimento, food_id, creado_en', { count: 'exact' })
           .eq('user_id', atletaId).gt('creado_en', desde).order('creado_en', { ascending: false }).limit(3),
         supabase.from('v_athlete_prs').select('exercise_id', { count: 'exact', head: true })
           .eq('user_id', atletaId).gt('fecha_pr', desde),

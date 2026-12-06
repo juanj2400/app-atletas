@@ -2,7 +2,8 @@
 // Nutricion — sección principal "Nutrición" del atleta (/atleta/nutricion).
 // Es una pestaña de la barra inferior (junto a Entrenar y Mis datos). Muestra, en este orden:
 //   1. Sus COMIDAS del día: qué comer en cada una y en qué cantidad (lo arma su entrenador). Puede cambiar
-//      un alimento (pasarlo a cocido o reemplazarlo) solo por hoy o de hoy en adelante (migración 41).
+//      un alimento (pasarlo a cocido o reemplazarlo), AGREGAR un alimento extra o QUITAR uno, solo por hoy o de
+//      hoy en adelante (migraciones 41 y 60), y ve cuánto le falta (o le sobra) para su objetivo del día.
 //   2. Su objetivo diario: calorías, macros y notas del plan nutricional.
 //   3. Cómo van sus calorías de los últimos 7 días frente a ese objetivo.
 // Como es hija de PantallaAtleta, pasa por el portero del check-in igual que el resto.
@@ -13,12 +14,12 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { resumirMediciones } from '../lib/mediciones'
 import { textoAdherencia } from '../lib/nutricion'
-import { tablaSemana } from '../lib/planNutricional'
-import { hayMacros, resumenComidas, totalesAsignados, ultimaActualizacion } from '../lib/comidas'
+import { objetivoDeFecha, tablaSemana } from '../lib/planNutricional'
+import { diferenciaConObjetivo, hayMacros, resumenComidas, totalesAsignados, ultimaActualizacion } from '../lib/comidas'
 import { cargarComidas } from '../lib/cargarComidas'
 import { cargarConCache } from '../lib/cacheOffline'
 import { leerCola, mensajeRechazo, registrar } from '../lib/colaOffline'
-import { aplicarReemplazos, filaDeReemplazo, unirReemplazosPendientes } from '../lib/reemplazos'
+import { aplicarReemplazos, filaDeAgregar, filaDeQuitar, filaDeReemplazo, filaDeRestaurar, unirReemplazosPendientes } from '../lib/reemplazos'
 import { useConexion } from '../lib/useConexion'
 import { useCola } from '../lib/useCola'
 import { fechaCortaDeTimestamp } from '../lib/records'
@@ -57,7 +58,7 @@ export default function Nutricion() {
         // Reemplazos que cubren HOY: los de solo ese día y los de «en adelante» ya iniciados (migración 41).
         // Si falla (p. ej. la tabla aún no existe) NO tumba la pantalla: simplemente no hay reemplazos.
         supabase.from('meal_swaps')
-          .select('id, comida, alimento_original, food_original_id, food_id, alimento, estado, cantidad_g, calorias, proteina_g, carbohidratos_g, grasas_g, fecha_desde, fecha_hasta, creado_en')
+          .select('id, accion, ajuste_id, comida, alimento_original, food_original_id, food_id, alimento, estado, cantidad_g, calorias, proteina_g, carbohidratos_g, grasas_g, fecha_desde, fecha_hasta, creado_en')
           .eq('user_id', perfil.id).lte('fecha_desde', hoy)
           .or(`fecha_hasta.is.null,fecha_hasta.gte.${hoy}`)
           .order('creado_en', { ascending: false }).limit(200),
@@ -84,11 +85,10 @@ export default function Nutricion() {
     return () => { cancelado = true }
   }, [perfil.id, conectado, hoy, subidos])
 
-  // El atleta cambia un alimento (reemplazo, pasar a cocido o volver al original): se muestra al instante y se
-  // guarda (o queda en la cola si no hay señal). `cambio` = { nuevo (fila de foods | null), gramos, alcance }.
-  async function guardarReemplazo(comida, alimento, { nuevo, gramos, alcance }) {
+  // Cada cambio del atleta es una fila de `meal_swaps`: se muestra al instante y se guarda (o queda en la cola si no hay señal).
+  // Si la base la rechaza o no hay dónde guardarla, se deshace y se avisa.
+  async function guardarFila(fila) {
     setErrorReemplazo('')
-    const fila = filaDeReemplazo({ userId: perfil.id, comida, alimento, nuevo, gramos, alcance, hoy })
     setFilasReemplazos((filas) => [...filas, { ...fila, pendiente: true }])
     const r = await registrar({ userId: perfil.id, tipo: 'reemplazo', fecha: hoy, payload: fila })
     if (r.estado === 'subido') {
@@ -98,6 +98,19 @@ export default function Nutricion() {
       setErrorReemplazo(r.estado === 'rechazado' ? mensajeRechazo({ tipo: 'reemplazo' }, r.error) : 'No se pudo guardar tu cambio en este dispositivo. Inténtalo de nuevo.')
     } // 'en_cola': sigue marcado como pendiente hasta que suba
   }
+
+  // El atleta cambia un alimento (reemplazo, pasar a cocido o volver al original). `cambio` = { nuevo (fila de foods | null), gramos, alcance }.
+  const guardarReemplazo = (comida, alimento, { nuevo, gramos, alcance }) =>
+    guardarFila(filaDeReemplazo({ userId: perfil.id, comida, alimento, nuevo, gramos, alcance, hoy }))
+  // Agrega un alimento extra a una comida. `cambio` = { nuevo (fila de foods), gramos, alcance }.
+  const agregarAlimento = (comida, { nuevo, gramos, alcance }) =>
+    guardarFila(filaDeAgregar({ userId: perfil.id, comida, nuevo, gramos, alcance, hoy }))
+  // Quita un alimento del menú o un extra suyo. `cambio` = { alcance }.
+  const quitarAlimento = (comida, alimento, { alcance }) =>
+    guardarFila(filaDeQuitar({ userId: perfil.id, comida, alimento, alcance, hoy }))
+  // «Volver a poner» un alimento del menú que había quitado.
+  const restaurarAlimento = (comida, quitado) =>
+    guardarFila(filaDeRestaurar({ userId: perfil.id, comida, quitado, hoy }))
 
   // Las comidas con los reemplazos de HOY ya aplicados (los totales salen de aquí).
   const comidasHoy = useMemo(() => aplicarReemplazos(comidas, filasReemplazos, hoy), [comidas, filasReemplazos, hoy])
@@ -129,6 +142,12 @@ export default function Nutricion() {
     ? totalesAsignados(comidasHoy.flatMap((c) => c.alimentos))
     : null
   const num = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
+  // Objetivo de HOY (según el tipo de día del plan) y lo que falta o sobra con las comidas de hoy.
+  const objetivoHoy = plan && Number.isFinite(Number(plan.calorias_objetivo)) ? objetivoDeFecha(plan, hoy) : null
+  const falta = diferenciaConObjetivo(totalComidas, objetivoHoy)
+  const macrosQueFaltan = falta
+    ? [['Proteína', falta.proteina], ['Carbohidratos', falta.carbohidratos], ['Grasas', falta.grasas]].filter(([, g]) => g >= 1)
+    : []
 
   return (
     <div className="flex flex-col gap-4">
@@ -150,7 +169,9 @@ export default function Nutricion() {
             <p className="text-sm text-suave">Tu entrenador aún no ha armado tus comidas del día.</p>
           </div>
         ) : (
-          <ListaComidas comidas={comidasHoy} conectado={conectado} onReemplazar={guardarReemplazo} />
+          <ListaComidas comidas={comidasHoy} conectado={conectado} onReemplazar={guardarReemplazo}
+            onAgregar={agregarAlimento} onQuitar={quitarAlimento} onRestaurar={restaurarAlimento}
+            contexto={{ totalDia: totalComidas, objetivo: objetivoHoy }} />
         )}
         {errorReemplazo && <p role="alert" className="text-sm text-alerta">{errorReemplazo}</p>}
         {totalComidas && (
@@ -162,6 +183,23 @@ export default function Nutricion() {
             <p className="text-sm text-suave">
               Proteína {num(totalComidas.proteina)} g · Carbohidratos {num(totalComidas.carbohidratos)} g · Grasas {num(totalComidas.grasas)} g
             </p>
+            {falta && (
+              <div role="status" className="mt-2 rounded-xl bg-hundido p-3 text-sm">
+                {Math.abs(falta.calorias) < 5 ? (
+                  <p className="font-semibold text-exito">Estás en tu objetivo de hoy ({num(objetivoHoy.kcal)} kcal).</p>
+                ) : falta.calorias > 0 ? (
+                  <>
+                    <p><span className="font-semibold">Te faltan {num(falta.calorias)} kcal</span> para tu objetivo de hoy ({num(objetivoHoy.kcal)} kcal).</p>
+                    {macrosQueFaltan.length > 0 && (
+                      <p className="text-suave">Te faltan: {macrosQueFaltan.map(([n, g]) => `${n} ${num(g)} g`).join(' · ')}.</p>
+                    )}
+                    <p className="text-suave">Si quieres llegar, usa «Agregar alimento» en cualquier comida.</p>
+                  </>
+                ) : (
+                  <p><span className="font-semibold text-alerta">Te pasas {num(-falta.calorias)} kcal</span> de tu objetivo de hoy ({num(objetivoHoy.kcal)} kcal). Puedes quitar o cambiar un alimento.</p>
+                )}
+              </div>
+            )}
             {totalComidas.sinMacros > 0 && (
               <p className="text-xs text-suave">No incluye {totalComidas.sinMacros} {totalComidas.sinMacros === 1 ? 'alimento' : 'alimentos'} sin macros calculados.</p>
             )}

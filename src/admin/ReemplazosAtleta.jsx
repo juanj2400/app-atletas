@@ -1,10 +1,10 @@
 // =====================================================================
 // ReemplazosAtleta — los cambios de alimentos que hizo el atleta en sus comidas (solo lectura).
 //
-// Desde su pestaña Nutrición, el atleta puede pasar un alimento a cocido o reemplazarlo por otro, solo
-// por un día o de hoy en adelante (tabla `meal_swaps`, migración 41). Aquí se ven los más recientes para
-// que el entrenador sepa qué está comiendo realmente. Es informativo: no modifica nada. Si la tabla aún
-// no existe (falta aplicar la migración 41) o la consulta falla, se avisa sin romper el resto.
+// Desde su pestaña Nutrición, el atleta puede pasar un alimento a cocido, reemplazarlo por otro, AGREGAR un alimento
+// extra o QUITAR uno, solo por un día o de hoy en adelante (tabla `meal_swaps`, migraciones 41 y 60). Aquí se ven los
+// más recientes para que el entrenador sepa qué está comiendo realmente. Es informativo: no modifica nada. Si la tabla
+// aún no existe o la consulta falla, se avisa sin romper el resto.
 // =====================================================================
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -29,7 +29,7 @@ export default function ReemplazosAtleta({ atletaId, version = 0 }) {
   useEffect(() => {
     let cancelado = false
     supabase.from('meal_swaps')
-      .select('id, comida, alimento_original, food_id, alimento, estado, cantidad_g, calorias, fecha_desde, fecha_hasta, creado_en')
+      .select('id, accion, ajuste_id, comida, alimento_original, food_id, alimento, estado, cantidad_g, calorias, fecha_desde, fecha_hasta, creado_en')
       .eq('user_id', atletaId)
       .order('creado_en', { ascending: false })
       .limit(MAX_FILAS)
@@ -46,7 +46,7 @@ export default function ReemplazosAtleta({ atletaId, version = 0 }) {
     <section aria-labelledby={`reemplazos-${atletaId}`} className={`${TARJETA} flex flex-col gap-2`}>
       <h4 id={`reemplazos-${atletaId}`} className="font-semibold">Cambios de alimentos del atleta</h4>
       <p className="text-xs text-suave">
-        Lo que cambió desde su vista (pasar a cocido o reemplazar). No modifica tu menú: si quieres que sea permanente, edítalo arriba.
+        Lo que cambió desde su vista (pasar a cocido, reemplazar, agregar o quitar alimentos). No modifica tu menú: si quieres que sea permanente, edítalo arriba.
       </p>
       {cargando && <p role="status" className="text-sm text-suave">Cargando cambios...</p>}
       {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
@@ -58,7 +58,18 @@ export default function ReemplazosAtleta({ atletaId, version = 0 }) {
           {filas.map((f) => (
             <li key={f.id} className="rounded-xl bg-hundido p-3 text-sm">
               <span className="font-semibold">{f.comida}: </span>
-              {f.food_id == null ? (
+              {f.accion === 'agregar' ? (
+                <span>
+                  agregó «{f.alimento}»{f.estado === 'crudo' || f.estado === 'cocido' ? ` (${textoEstado(f.estado).toLowerCase()})` : ''}
+                  {' '}{Number(f.cantidad_g).toLocaleString('es-CO', { maximumFractionDigits: 1 })} g
+                  {f.calorias != null && ` · ${Number(f.calorias).toLocaleString('es-CO', { maximumFractionDigits: 1 })} kcal`}
+                </span>
+              ) : f.accion === 'quitar' ? (
+                <span>
+                  quitó «{f.alimento_original ?? `${filas.find((x) => x.id === f.ajuste_id)?.alimento ?? 'un alimento'}`}»
+                  {f.alimento_original == null && ' (un extra que había agregado)'}
+                </span>
+              ) : f.food_id == null ? (
                 <span>volvió a «{f.alimento_original}»</span>
               ) : (
                 <span>

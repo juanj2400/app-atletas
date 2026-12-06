@@ -9,13 +9,18 @@
 //      quedaría el total.
 // Es de PRESENTACIÓN: no guarda nada; al confirmar llama a `onConfirmar({ nuevo, gramos, alcance })`
 // (`nuevo` = fila de `foods`). Guardar sí funciona sin señal (cola offline); buscar no.
-//   comida    nombre de la comida («Almuerzo»)
+//   comida    la comida (de `aplicarReemplazos`: nombre, alimentos y presupuesto)
+//   topeDe    topeDe(alcance) = { presupuesto, tope }: kcal que aún caben en la comida (`topeKcalDeComida`). El atleta NO puede
+//             subir las calorías de la comida: la cantidad empieza en lo que cabe y no se puede pasar. Si no cabe nada, se le
+//             dice cuánto de qué alimento de la comida puede bajar para hacer espacio.
 //   totalDia  { calorias, proteina, carbohidratos, grasas } de lo que suma el día ahora (o null)
 //   objetivo  { kcal, ... } objetivo del día (o null)
 // =====================================================================
 import { useEffect, useState } from 'react'
 import { buscarAlimentosParaAgregar, buscarVarianteDeAlimento } from '../lib/buscarReemplazos'
-import { GRAMOS_RAZONABLES_MAX, calcularAgregado, gramosIniciales } from '../lib/reemplazos'
+import {
+  GRAMOS_RAZONABLES_MAX, cabeEnTope, calcularAgregado, gramosIniciales, gramosMaximosParaTope, gramosQueCaben, sugerenciasDeBajada,
+} from '../lib/reemplazos'
 import { textoEstado } from '../lib/alimentos'
 import { aNumero } from '../lib/numeros'
 import { BOTON, BOTON_SEC, CAMPO } from '../lib/estilos'
@@ -25,7 +30,8 @@ import SelectorAlcance from './SelectorAlcance'
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 const MIN_LETRAS = 2
 
-export default function AgregarAlimento({ comida, conectado, totalDia = null, objetivo = null, onConfirmar, onCerrar }) {
+export default function AgregarAlimento({ comida: tarjeta, conectado, topeDe, totalDia = null, objetivo = null, onConfirmar, onCerrar }) {
+  const comida = tarjeta.nombre
   const [texto, setTexto] = useState('')
   const [lista, setLista] = useState({ cargando: false, alimentos: [], error: '' })
   const [elegido, setElegido] = useState(null) // fila de `foods`
@@ -57,12 +63,24 @@ export default function AgregarAlimento({ comida, conectado, totalDia = null, ob
     return () => { cancelado = true }
   }, [elegido, conectado])
 
+  // Kcal que aún caben en la comida según hasta cuándo aplica (lo de «en adelante» también debe caber mañana).
+  const { presupuesto, tope } = topeDe(alcance)
+  const hayEspacio = tope != null && tope > 0
+
   function elegir(f) {
     setElegido(f)
-    setGramosTexto(String(gramosIniciales(f)))
+    // Empieza en la porción del catálogo si cabe; si no, en lo que cabe en la comida (0 = no cabe nada: se muestra cómo hacer espacio).
+    const caben = gramosQueCaben({ nuevo: f, tope, preferidos: Number(f.porcion_g) > 0 ? Number(f.porcion_g) : null })
+    setGramosTexto(String(caben > 0 ? caben : gramosIniciales(f)))
   }
 
-  const vista = elegido ? calcularAgregado({ nuevo: elegido, gramos: aNumero(gramosTexto) }) : null
+  const vistaBase = elegido ? calcularAgregado({ nuevo: elegido, gramos: aNumero(gramosTexto) }) : null
+  const maxGramos = elegido ? gramosMaximosParaTope({ nuevo: elegido, tope }) : 0
+  const sobra = vistaBase && !vistaBase.error && presupuesto != null ? Math.round((vistaBase.aporte.calorias - Math.max(tope, 0)) * 10) / 10 : 0
+  const noCabe = Boolean(vistaBase) && !vistaBase.error && !cabeEnTope(vistaBase.aporte.calorias, tope)
+  const vista = noCabe ? { ...vistaBase, error: 'Con esa cantidad tu comida pasaría de las calorías que armó tu entrenador.' } : vistaBase
+  // Si quiere esa cantidad, ¿cuánto de qué alimento de la comida tendría que bajar?
+  const bajadas = noCabe ? sugerenciasDeBajada({ comida: tarjeta, kcalALiberar: sobra }) : []
   const totalNuevo = vista && !vista.error && totalDia ? totalDia.calorias + vista.aporte.calorias : null
   const otroEstado = variante.alimento?.estado
 
@@ -79,6 +97,13 @@ export default function AgregarAlimento({ comida, conectado, totalDia = null, ob
       {!conectado && (
         <p role="status" className="text-sm text-alerta">Sin conexión: para buscar un alimento nuevo necesitas internet.</p>
       )}
+
+      {/* Regla: la comida no puede pasar de las kcal que armó el entrenador; lo demás se ajusta en el check-in. */}
+      <p role="status" className={`text-sm ${hayEspacio ? 'text-suave' : 'text-alerta'}`}>
+        {hayEspacio
+          ? <>A esta comida le caben <span className="font-semibold text-texto">{numero(tope)} kcal</span> más (de sus {numero(presupuesto)} kcal).</>
+          : 'Esta comida ya está completa: no puedes subir sus calorías. Para agregar algo, baja la cantidad de otro alimento (Cambiar › Ajustar cantidad) o quítalo.'}
+      </p>
 
       {elegido ? (
         <div className="flex flex-col gap-2">
@@ -103,9 +128,20 @@ export default function AgregarAlimento({ comida, conectado, totalDia = null, ob
               <p className="text-xs text-suave">1 {elegido.porcion_nombre || 'porción'} ≈ {numero(elegido.porcion_g)} g</p>
             )}
           </div>
-          {vista.error ? (
-            <p role="alert" className="text-sm text-alerta">{vista.error}</p>
-          ) : (
+          {vista.error && <p role="alert" className="text-sm text-alerta">{vista.error}</p>}
+          {noCabe && maxGramos > 0 && (
+            <p className="text-sm text-suave">Lo máximo que cabe ahora son <span className="font-semibold text-texto">{numero(maxGramos)} g</span> (te pasas {numero(sobra)} kcal).</p>
+          )}
+          {noCabe && bajadas.length > 0 && (
+            <div className="rounded-xl bg-fondo p-2 text-sm text-suave">
+              <p>Si quieres esa cantidad, baja {numero(sobra)} kcal de esta comida, por ejemplo:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {bajadas.map((b) => <li key={b.clave}>{numero(b.bajarG)} g de {b.alimento} (te quedarían {numero(b.quedaG)} g)</li>)}
+              </ul>
+              <p className="mt-1">Hazlo en «Cambiar › Ajustar cantidad» y vuelve aquí.</p>
+            </div>
+          )}
+          {!vista.error && (
             <>
               <p className="text-sm text-suave">
                 Aporta {numero(vista.aporte.calorias)} kcal · P {numero(vista.aporte.proteina)} · C {numero(vista.aporte.carbohidratos)} · G {numero(vista.aporte.grasas)} g

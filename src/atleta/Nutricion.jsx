@@ -19,7 +19,7 @@ import { diferenciaConObjetivo, hayMacros, resumenComidas, totalesAsignados, ult
 import { cargarComidas } from '../lib/cargarComidas'
 import { cargarConCache } from '../lib/cacheOffline'
 import { leerCola, mensajeRechazo, registrar } from '../lib/colaOffline'
-import { aplicarReemplazos, filaDeAgregar, filaDeQuitar, filaDeReemplazo, filaDeRestaurar, unirReemplazosPendientes } from '../lib/reemplazos'
+import { aplicarReemplazos, filasPermanentes, filaDeAgregar, filaDeQuitar, filaDeReemplazo, filaDeRestaurar, unirReemplazosPendientes } from '../lib/reemplazos'
 import { useConexion } from '../lib/useConexion'
 import { useCola } from '../lib/useCola'
 import { fechaCortaDeTimestamp } from '../lib/records'
@@ -114,6 +114,8 @@ export default function Nutricion() {
 
   // Las comidas con los reemplazos de HOY ya aplicados (los totales salen de aquí).
   const comidasHoy = useMemo(() => aplicarReemplazos(comidas, filasReemplazos, hoy), [comidas, filasReemplazos, hoy])
+  // Cómo quedan las comidas mañana (solo lo de «de hoy en adelante»): un cambio permanente también debe caber ahí.
+  const comidasPerm = useMemo(() => aplicarReemplazos(comidas, filasPermanentes(filasReemplazos), hoy), [comidas, filasReemplazos, hoy])
 
   if (cargando) return <p className="text-suave">Cargando...</p>
   if (error) return <p role="alert" className="text-alerta">{error}</p>
@@ -169,7 +171,7 @@ export default function Nutricion() {
             <p className="text-sm text-suave">Tu entrenador aún no ha armado tus comidas del día.</p>
           </div>
         ) : (
-          <ListaComidas comidas={comidasHoy} conectado={conectado} onReemplazar={guardarReemplazo}
+          <ListaComidas comidas={comidasHoy} comidasPerm={comidasPerm} conectado={conectado} onReemplazar={guardarReemplazo}
             onAgregar={agregarAlimento} onQuitar={quitarAlimento} onRestaurar={restaurarAlimento}
             contexto={{ totalDia: totalComidas, objetivo: objetivoHoy }} />
         )}
@@ -193,10 +195,10 @@ export default function Nutricion() {
                     {macrosQueFaltan.length > 0 && (
                       <p className="text-suave">Te faltan: {macrosQueFaltan.map(([n, g]) => `${n} ${num(g)} g`).join(' · ')}.</p>
                     )}
-                    <p className="text-suave">Si quieres llegar, usa «Agregar alimento» en cualquier comida.</p>
+                    <p className="text-suave">Puedes volver a poner lo que quitaste o agregar algo, pero cada comida no puede pasar de las calorías que armó tu entrenador. Si comes más, anótalo en el check-in de mañana.</p>
                   </>
                 ) : (
-                  <p><span className="font-semibold text-alerta">Te pasas {num(-falta.calorias)} kcal</span> de tu objetivo de hoy ({num(objetivoHoy.kcal)} kcal). Puedes quitar o cambiar un alimento.</p>
+                  <p><span className="font-semibold text-alerta">Te pasas {num(-falta.calorias)} kcal</span> de tu objetivo de hoy ({num(objetivoHoy.kcal)} kcal). Baja la cantidad de un alimento o quítalo.</p>
                 )}
               </div>
             )}

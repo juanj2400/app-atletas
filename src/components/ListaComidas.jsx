@@ -21,7 +21,7 @@
 // =====================================================================
 import { useState } from 'react'
 import { textoCantidad, totalesAsignados } from '../lib/comidas'
-import { sePuedeReemplazar } from '../lib/reemplazos'
+import { cabeEnTope, sePuedeReemplazar, topeKcalDeComida } from '../lib/reemplazos'
 import { textoEstado } from '../lib/alimentos'
 import { TARJETA, BOTON_SEC } from '../lib/estilos'
 import CambiarAlimento from './CambiarAlimento'
@@ -33,12 +33,15 @@ const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits:
 const textoAlcance = (alcance) => (alcance === 'dia' ? 'solo hoy' : 'de hoy en adelante')
 
 // Una comida con sus alimentos. Está aparte para recordar qué panel está abierto (Cambiar o Quitar de un alimento, o Agregar).
-function TarjetaComidaAtleta({ comida, conectado, onReemplazar, onAgregar, onQuitar, onRestaurar, contexto }) {
+function TarjetaComidaAtleta({ comida, comidaPerm, conectado, onReemplazar, onAgregar, onQuitar, onRestaurar, contexto }) {
   const alimentos = comida.alimentos
   const quitados = comida.quitados ?? []
   const totales = totalesAsignados(alimentos)
   const hayMacros = alimentos.some((a) => a.asignado)
   const [panel, setPanel] = useState(null) // { tipo: 'cambiar' | 'quitar' | 'agregar', clave } con el panel abierto
+  // Tope de calorías de la comida: el atleta no puede subirlas (ver `topeKcalDeComida`). Sin presupuesto no se cambia nada.
+  const sinPresupuesto = comida.presupuestoKcal == null
+  const topeDe = (clave) => (alcance) => topeKcalDeComida({ comidaHoy: comida, comidaPerm, clave, alcance })
 
   async function confirmar(a, cambio) {
     setPanel(null)
@@ -118,14 +121,14 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar, onAgregar, onQui
                 {(onReemplazar || onQuitar) && (
                   panel?.clave === a.clave ? (
                     panel.tipo === 'cambiar' ? (
-                      <CambiarAlimento alimento={a} comida={comida.nombre} conectado={conectado} onCerrar={() => setPanel(null)}
+                      <CambiarAlimento alimento={a} comida={comida.nombre} conectado={conectado} topeDe={topeDe(a.clave)} onCerrar={() => setPanel(null)}
                         onConfirmar={(cambio) => confirmar(a, cambio)} />
                     ) : (
                       <QuitarAlimento alimento={a} onCerrar={() => setPanel(null)} onConfirmar={(cambio) => confirmarQuitar(a, cambio)} />
                     )
                   ) : (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {onReemplazar && sePuedeReemplazar(a) && (
+                      {onReemplazar && !sinPresupuesto && sePuedeReemplazar(a) && (
                         <button type="button" onClick={() => setPanel({ tipo: 'cambiar', clave: a.clave })} className={BOTON_SEC}
                           aria-label={`Cambiar ${a.alimento} en ${comida.nombre}`}>
                           Cambiar
@@ -156,7 +159,8 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar, onAgregar, onQui
                     {q.quitado.pendiente && ' · se guardará al volver la conexión'}
                   </span>
                   {onRestaurar && (
-                    <button type="button" onClick={() => onRestaurar(comida, q)} className={`${BOTON_SEC} shrink-0`}
+                    <button type="button" onClick={() => onRestaurar(comida, q)} disabled={sinPresupuesto || !cabeEnTope(Number(q.asignado?.calorias ?? 0), topeDe(null)('adelante').tope)}
+                      title="Solo se puede volver a poner si cabe en las calorías de la comida" className={`${BOTON_SEC} shrink-0`}
                       aria-label={`Volver a poner ${q.alimento} en ${comida.nombre}`}>
                       Volver a poner
                     </button>
@@ -167,9 +171,12 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar, onAgregar, onQui
           </div>
         )}
 
-        {onAgregar && (
+        {sinPresupuesto && (onReemplazar || onAgregar) && (
+          <p className="mt-2 text-sm text-suave">Esta comida tiene alimentos sin calorías calculadas: pídele a tu entrenador que la actualice para poder cambiarla o agregarle.</p>
+        )}
+        {onAgregar && !sinPresupuesto && (
           panel?.tipo === 'agregar' ? (
-            <AgregarAlimento comida={comida.nombre} conectado={conectado} totalDia={contexto?.totalDia ?? null} objetivo={contexto?.objetivo ?? null}
+            <AgregarAlimento comida={comida} topeDe={topeDe(null)} conectado={conectado} totalDia={contexto?.totalDia ?? null} objetivo={contexto?.objetivo ?? null}
               onCerrar={() => setPanel(null)} onConfirmar={confirmarAgregar} />
           ) : (
             <button type="button" onClick={() => setPanel({ tipo: 'agregar', clave: null })} className={`${BOTON_SEC} mt-3`}
@@ -191,11 +198,11 @@ function TarjetaComidaAtleta({ comida, conectado, onReemplazar, onAgregar, onQui
   )
 }
 
-export default function ListaComidas({ comidas, conectado = true, onReemplazar = null, onAgregar = null, onQuitar = null, onRestaurar = null, contexto = null }) {
+export default function ListaComidas({ comidas, comidasPerm = [], conectado = true, onReemplazar = null, onAgregar = null, onQuitar = null, onRestaurar = null, contexto = null }) {
   return (
     <ul className="flex flex-col gap-3">
       {comidas.map((comida) => (
-        <TarjetaComidaAtleta key={comida.id} comida={comida} conectado={conectado} onReemplazar={onReemplazar}
+        <TarjetaComidaAtleta key={comida.id} comida={comida} comidaPerm={comidasPerm.find((c) => c.id === comida.id) ?? null} conectado={conectado} onReemplazar={onReemplazar}
           onAgregar={onAgregar} onQuitar={onQuitar} onRestaurar={onRestaurar} contexto={contexto} />
       ))}
     </ul>

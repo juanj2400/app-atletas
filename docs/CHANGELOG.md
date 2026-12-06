@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-06 · Nutrición del atleta: tope de calorías por comida
+- **feat:** el atleta ya no puede subir las calorías del día. Cada comida tiene como tope las kcal que armó el entrenador: «Agregar» muestra cuántas kcal le caben, propone la cantidad que cabe y bloquea pasarse; si no cabe, dice cuántos gramos bajar de qué alimento. Nuevo «Ajustar cantidad» (mismo alimento, menos gramos) en «Cambiar». «Cambiar», «Volver a poner» y «Volver al original» también respetan el tope. Un cambio «de hoy en adelante» se valida contra hoy y contra mañana. Se quitó el texto que invitaba a agregar para llegar al objetivo.
+- **Sin migración ni dependencias.** Lógica en `lib/reemplazos.js` (`topeKcalDeComida`, `gramosQueCaben`, `sugerenciasDeBajada`...).
+- **Verificado:** `npm run build`; lógica pura con ejemplos (presupuesto, comida llena, quitar y agregar, «hoy» vs «en adelante», sugerencias de bajada). **Sin verificar:** pantallas en navegador/celular, Supabase real, cola offline.
+- **Riesgos/deuda:** la regla es solo de pantalla (la base no la impone; falta un trigger en `meal_swaps`). Menús con alimentos sin macros no permiten cambiar ni agregar. El tope es por comida (no se pueden mover kcal entre comidas) y el extra se liga por nombre de comida.
+
+---
+
 ## 2026-12-05 · Nutrición del atleta: agregar y quitar alimentos de sus comidas
 - **db (migración 60, aplicar ANTES del código):** `meal_swaps` gana `accion` (`reemplazar` por defecto, `quitar`, `agregar`) y `ajuste_id`; `alimento_original` admite null; check de coherencia; el trigger `calcular_reemplazo` valida el extra que se quita; RPC `buscar_alimentos_agregar(texto)`. No cambia ni borra datos y se puede repetir.
 - **feat (atleta):** en Nutrición, cada comida tiene «Agregar alimento» (cualquier alimento del catálogo, cantidad en gramos, vista previa de lo que aporta y de cómo queda el día, «solo hoy» o «de hoy en adelante») y cada alimento tiene «Quitar». Lo agregado se marca «Agregado por ti» y suma en los totales; lo quitado sale de los totales y queda en «Quitaste de esta comida» con «Volver a poner». El total del día ahora dice cuánto **falta (o sobra)** para el objetivo de hoy, con los macros que faltan.

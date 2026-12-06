@@ -14,7 +14,9 @@
 // =====================================================================
 import { useEffect, useMemo, useState } from 'react'
 import { buscarAlimentosParaReemplazo, buscarVarianteDeAlimento } from '../lib/buscarReemplazos'
-import { GRAMOS_RAZONABLES_MAX, calcularReemplazo, recalcularConGramos } from '../lib/reemplazos'
+import {
+  GRAMOS_RAZONABLES_MAX, alimentoComoCatalogo, cabeEnTope, calcularReemplazo, gramosMaximosParaTope, recalcularConGramos,
+} from '../lib/reemplazos'
 import { ordenarReemplazos } from '../lib/sugerenciasReemplazo'
 import { textoEstado } from '../lib/alimentos'
 import { aNumero } from '../lib/numeros'
@@ -26,7 +28,9 @@ const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits:
 const signo = (n) => `${n > 0 ? '+' : ''}${numero(n)}`
 
 // `comida` = nombre de la comida donde está el alimento («Almuerzo»): sirve para sugerir lo que encaja.
-export default function CambiarAlimento({ alimento: a, comida, conectado, onConfirmar, onCerrar }) {
+// `topeDe(alcance)` = { presupuesto, tope }: las kcal que este alimento puede aportar sin que la comida pase de lo que armó el
+// entrenador (`topeKcalDeComida`). El atleta puede bajar calorías pero no subirlas. Sin presupuesto (tope null) no se cambia nada.
+export default function CambiarAlimento({ alimento: a, comida, conectado, topeDe, onConfirmar, onCerrar }) {
   const [variante, setVariante] = useState({ cargando: true, alimento: null, error: '' })
   const [buscando, setBuscando] = useState(false)
   const [texto, setTexto] = useState('')
@@ -67,21 +71,44 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
   const sugeridos = alimentosOrdenados.filter((f) => f.sugerido)
   const otros = alimentosOrdenados.filter((f) => !f.sugerido)
 
+  // Tope de kcal de este alimento según hasta cuándo aplica el cambio (lo de «en adelante» también debe caber mañana).
+  const { presupuesto, tope } = topeDe(alcance)
+
   function elegir(nuevo) {
     setError('')
     const calculo = calcularReemplazo({ original: a, nuevo })
     if (calculo.error) { setError(calculo.error); return }
-    setGramosTexto(String(calculo.gramos))
-    setElegido({ nuevo, calculo })
+    // Si igualar las calorías del original no cabe en la comida (porque el atleta agregó otras cosas), empieza en lo que cabe.
+    const max = gramosMaximosParaTope({ nuevo, tope })
+    if (max < 1) { setError('Tu comida ya está completa: no queda espacio para este alimento. Quita o baja otro primero.'); return }
+    const gramos = Math.min(calculo.gramos, max)
+    setGramosTexto(String(gramos))
+    setElegido({ nuevo, calculo: { ...calculo, gramos } })
+  }
+
+  // «Ajustar cantidad»: el MISMO alimento con otra cantidad (para hacerle espacio a algo que agregas). Solo se puede bajar.
+  function ajustarCantidad() {
+    setError('')
+    const nuevo = alimentoComoCatalogo(a)
+    setGramosTexto(String(a.cantidad))
+    setElegido({ nuevo, calculo: { gramos: Number(a.cantidad) }, soloCantidad: true })
   }
 
   // Aporte con la cantidad que el atleta tenga escrita (empieza en la calculada). null = aún no se eligió nada.
-  const vista = elegido ? recalcularConGramos({ original: a, nuevo: elegido.nuevo, gramos: aNumero(gramosTexto) }) : null
+  const vistaBase = elegido ? recalcularConGramos({ original: a, nuevo: elegido.nuevo, gramos: aNumero(gramosTexto) }) : null
+  // Regla: la comida no puede pasar de las kcal que armó el entrenador (bajar sí se puede).
+  const maxGramos = elegido ? gramosMaximosParaTope({ nuevo: elegido.nuevo, tope }) : 0
+  const vista = vistaBase && !vistaBase.error && !cabeEnTope(vistaBase.aporte.calorias, tope)
+    ? { ...vistaBase, error: `Con esa cantidad tu comida pasaría de sus ${numero(presupuesto)} kcal. Máximo ${numero(maxGramos)} g${elegido.soloCantidad ? '' : ' de este alimento'}.` }
+    : vistaBase
+  // «Volver al original» tampoco puede pasarse (p. ej. si agregaste algo con el espacio que dejó el reemplazo).
+  const originalCabe = !a.reemplazo || cabeEnTope(Number(a.origen.asignado?.calorias ?? 0), tope)
 
   const confirmar = (nuevo, gramos) => onConfirmar({ nuevo, gramos, alcance })
   const cantidadCambiada = vista && !vista.error && vista.gramos !== elegido.calculo.gramos
   const otroEstado = variante.alimento?.estado
   const estaReemplazado = Boolean(a.reemplazo)
+  const sePuedeAjustar = Boolean(a.base) // solo los alimentos con macros por 100 g (los del catálogo)
 
   return (
     <div className="mt-2 flex flex-col gap-3 rounded-xl border border-borde bg-hundido p-3">
@@ -121,9 +148,9 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
                 {numero(vista.aporte.calorias)} kcal · P {numero(vista.aporte.proteina)} · C {numero(vista.aporte.carbohidratos)} · G {numero(vista.aporte.grasas)} g
               </p>
               <p className="text-sm text-suave">
-                {cantidadCambiada
-                  ? 'Cantidad ajustada por ti'
-                  : 'Cantidad calculada para igualar tus calorías'}
+                {elegido.soloCantidad
+                  ? 'Mismo alimento con otra cantidad'
+                  : cantidadCambiada ? 'Cantidad ajustada por ti' : 'Cantidad calculada para igualar tus calorías'}
                 {' '}({numero(a.asignado.calorias)} kcal antes).
                 {vista.diferencia.pctKcal !== null && vista.diferencia.pctKcal !== 0 && (
                   <span className="font-semibold text-alerta"> Las calorías cambian {signo(vista.diferencia.calorias)} kcal ({signo(vista.diferencia.pctKcal)} %).</span>
@@ -152,12 +179,18 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, onConf
             <button type="button" onClick={() => setBuscando((b) => !b)} disabled={!conectado} className={BOTON_SEC}>
               Reemplazar por otro alimento
             </button>
+            {sePuedeAjustar && (
+              <button type="button" onClick={ajustarCantidad} className={BOTON_SEC}>Ajustar cantidad</button>
+            )}
             {estaReemplazado && (
-              <button type="button" onClick={() => confirmar(null, null)} className={BOTON_SEC}>
+              <button type="button" onClick={() => confirmar(null, null)} disabled={!originalCabe} className={BOTON_SEC}>
                 {`Volver a ${a.reemplazo.original}`}
               </button>
             )}
           </div>
+          {estaReemplazado && !originalCabe && (
+            <p role="status" className="text-sm text-alerta">Para volver a {a.reemplazo.original} falta espacio en esta comida: quita o baja lo que agregaste.</p>
+          )}
           {variante.cargando && conectado && <p role="status" className="text-xs text-suave">Revisando si hay versión cruda o cocida...</p>}
           {variante.error && <p role="alert" className="text-sm text-alerta">{variante.error}</p>}
 

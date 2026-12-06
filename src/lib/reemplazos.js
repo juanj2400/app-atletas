@@ -221,8 +221,77 @@ export function aplicarReemplazos(comidas, filas, fecha) {
     const extras = (extrasPorComida.get(claveTexto(c.nombre)) ?? [])
       .sort((x, y) => ms(x.creado_en) - ms(y.creado_en))
       .map(alimentoExtra)
-    return { ...c, alimentos: [...alimentos, ...extras], quitados }
+    // Presupuesto de la comida = kcal que le armó el entrenador (null si algún alimento no trae macros).
+    const presupuestoKcal = c.alimentos.length > 0 && c.alimentos.every((a) => a.asignado)
+      ? Math.round(c.alimentos.reduce((t, a) => t + Number(a.asignado.calorias), 0) * 10) / 10
+      : null
+    return { ...c, alimentos: [...alimentos, ...extras], quitados, presupuestoKcal }
   })
+}
+
+// ---------------------------------------------------------------------
+// TOPE DE CALORÍAS POR COMIDA (el atleta no puede subir las kcal del día)
+//
+// Cada comida tiene un PRESUPUESTO: las kcal que le armó el entrenador (`presupuestoKcal`). El atleta puede cambiar,
+// quitar o agregar alimentos, pero la comida no puede pasar de ese presupuesto: lo que coma de más se anota en el
+// check-in del día siguiente, no aquí. Bajar sí se permite. Es una regla de la pantalla (la base de datos no la impone).
+// Para que un cambio «de hoy en adelante» no se pase mañana (cuando ya no valen los cambios «solo hoy»), se revisa
+// también contra el estado permanente (`aplicarReemplazos` solo con las filas sin `fecha_hasta`).
+// ---------------------------------------------------------------------
+// Redondeo: un gramo de un alimento denso pesa varias kcal; criterio propio de holgura.
+export const TOLERANCIA_KCAL = 5
+
+const kcalDe = (alimentos) => alimentos.reduce((t, a) => t + (a.asignado ? Number(a.asignado.calorias) : 0), 0)
+
+// Filas que siguen valiendo mañana: las de «de hoy en adelante».
+export const filasPermanentes = (filas) => filas.filter((f) => f.fecha_hasta == null)
+
+// Cuántas kcal puede aportar un alimento (o uno nuevo, con `clave` null) en `comida` sin pasar el presupuesto.
+// `comidaHoy` y `comidaPerm` son la MISMA comida (de `aplicarReemplazos`) con todas las filas y solo con las permanentes.
+// Devuelve { presupuesto, tope } o { presupuesto: null, tope: null } si la comida no tiene presupuesto calculable.
+export function topeKcalDeComida({ comidaHoy, comidaPerm, clave = null, alcance = 'dia' }) {
+  const presupuesto = comidaHoy?.presupuestoKcal ?? null
+  if (presupuesto == null) return { presupuesto: null, tope: null }
+  const tope = (comida) => {
+    if (!comida) return presupuesto
+    const otros = comida.alimentos.filter((a) => a.clave !== clave)
+    return presupuesto - kcalDe(otros)
+  }
+  const hoy = tope(comidaHoy)
+  const valor = alcance === 'adelante' ? Math.min(hoy, tope(comidaPerm)) : hoy
+  return { presupuesto, tope: Math.round(valor * 10) / 10 }
+}
+
+// ¿Cabe `kcal` dentro del tope (con la holgura de redondeo)?
+export const cabeEnTope = (kcal, tope) => tope != null && kcal <= tope + TOLERANCIA_KCAL
+
+// Gramos más grandes de `nuevo` (fila de `foods`) que caben en `tope` kcal. 0 si no cabe ni 1 g.
+export function gramosMaximosParaTope({ nuevo, tope }) {
+  const dens = por100(nuevo).calorias
+  if (!(tope > 0) || !(dens > 0)) return 0
+  return Math.max(0, Math.min(MAX_GRAMOS, Math.floor(((tope + TOLERANCIA_KCAL) / dens) * 100)))
+}
+
+// Cantidad con la que empieza el formulario: la porción habitual si cabe; si no, lo que cabe (redondeado).
+export function gramosQueCaben({ nuevo, tope, preferidos }) {
+  const max = gramosMaximosParaTope({ nuevo, tope })
+  if (max < 1) return 0
+  const exacto = Math.round((tope / por100(nuevo).calorias) * 100)
+  return Math.max(1, Math.min(preferidos && preferidos <= max ? preferidos : exacto, max))
+}
+
+// «Si quieres esa cantidad, baja esto»: por cada alimento del menú de la comida que se pueda ajustar (del catálogo, en
+// gramos, con más de lo que hay que bajar), los gramos que habría que quitarle para liberar `kcalALiberar`.
+export function sugerenciasDeBajada({ comida, kcalALiberar }) {
+  if (!(kcalALiberar > 0)) return []
+  return comida.alimentos
+    .filter((a) => a.origen && sePuedeReemplazar(a) && Number(a.cantidad) > 0 && Number(a.asignado?.calorias) > 0)
+    .map((a) => {
+      const porGramo = Number(a.asignado.calorias) / Number(a.cantidad)
+      const bajarG = Math.ceil(kcalALiberar / porGramo)
+      return { clave: a.clave, alimento: a.alimento, bajarG, quedaG: Math.round((Number(a.cantidad) - bajarG) * 10) / 10 }
+    })
+    .filter((x) => x.quedaG >= 1)
 }
 
 function snapshotDe(nuevo, gramos) {
@@ -314,3 +383,11 @@ export const gramosIniciales = (f) => (Number(f?.porcion_g) > 0 ? Number(f.porci
 
 // ¿Se puede reemplazar este alimento? Solo los del catálogo con macros calculados (food_id y base/asignado).
 export const sePuedeReemplazar = (a) => Boolean(a.origen?.foodId) && Boolean(a.origen?.asignado) && a.unidad === 'g'
+
+// El alimento que se ve ahora (del menú o ya reemplazado) con la forma de una fila de `foods` (macros por 100 g), para
+// «ajustar la cantidad» del MISMO alimento con el mismo flujo que un reemplazo (`filaDeReemplazo`, `aporteDe`).
+// Solo para alimentos con `sePuedeReemplazar`.
+export const alimentoComoCatalogo = (a) => ({
+  id: a.foodId, nombre: a.alimento, estado: a.estado,
+  calorias: a.base.calorias, proteina_g: a.base.proteina_g, carbohidratos_g: a.base.carbohidratos_g, grasas_g: a.base.grasas_g,
+})

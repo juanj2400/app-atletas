@@ -4,6 +4,15 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-06 · El entrenador administra los récords de un atleta
+- **db (migración 61, aplicar ANTES del código):** `routine_logs.excluir_de_records` (oculta una serie de récords sin borrarla; el atleta no puede tocarla), RPC `excluir_series_de_records`, tabla `athlete_manual_records` (marcas anotadas por el entrenador; el atleta las lee), vistas `v_athlete_prs`/`v_best_reps_by_weight` con las marcas manuales, las series excluidas y la columna `es_manual`, y `marcas_base_motor` que ignora las series excluidas. Sin `drop` ni `delete`; se puede repetir. **Sin borrar `routine_logs`** (invariante 33).
+- **feat (entrenador):** en Progreso › Récords, «Administrar récords»: anotar un récord (ejercicio, peso, repeticiones, fecha, nota), borrarlo, y quitar/restaurar series de los récords (las 30 más pesadas del ejercicio).
+- **feat (atleta):** ve esas marcas en Récords con «anotado por tu entrenador»; las gráficas de evolución las incluyen. Lo anotado por el entrenador no cuenta como novedad.
+- **Verificado:** PostgreSQL 16 local con esquema + migraciones 02–61 (la 61 aplicada dos veces): atleta no puede marcar series ni escribir marcas manuales ni llamar la RPC; admin excluye/restaura (idempotente), anota (nota recortada) y borra; el PR cambia al excluir y al anotar; otro atleta no ve ni borra; rechazo de nota corta, peso 0 e isométrico; `npm run build`; validación pura con ejemplos. **Sin verificar:** pantallas en navegador/celular, Supabase real, la marca base de los motores con datos (solo se añadió una condición).
+- **Riesgos/deuda:** una serie excluida sigue contando para «última vez», progresión y volumen (decisión); las marcas manuales no alimentan los motores; los isométricos no se anotan a mano; la lista de series muestra solo las 30 más pesadas; `user_exercise_state` no se recalcula al excluir (solo `cargar_records_en_estado()` a mano).
+
+---
+
 ## 2026-12-06 · Nutrición del atleta: tope de calorías por comida
 - **feat:** el atleta ya no puede subir las calorías del día. Cada comida tiene como tope las kcal que armó el entrenador: «Agregar» muestra cuántas kcal le caben, propone la cantidad que cabe y bloquea pasarse; si no cabe, dice cuántos gramos bajar de qué alimento. Nuevo «Ajustar cantidad» (mismo alimento, menos gramos) en «Cambiar». «Cambiar», «Volver a poner» y «Volver al original» también respetan el tope. Un cambio «de hoy en adelante» se valida contra hoy y contra mañana. Se quitó el texto que invitaba a agregar para llegar al objetivo.
 - **Sin migración ni dependencias.** Lógica en `lib/reemplazos.js` (`topeKcalDeComida`, `gramosQueCaben`, `sugerenciasDeBajada`...).

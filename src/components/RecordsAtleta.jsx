@@ -18,6 +18,8 @@
 //   - v_athlete_prs            1 fila por ejercicio (mejor serie; 1RM estimado solo si aplica_1rm).
 //   - v_best_reps_by_weight    1 fila por ejercicio y PESO (mejores repeticiones).
 //   - routine_logs             solo al elegir un ejercicio: hasta 500 series recientes del ejercicio ELEGIDO.
+//   - Migración 61: las vistas ya incluyen las marcas que anota el entrenador (`es_manual`, «Anotado por tu entrenador») y
+//     excluyen las series que él quitó de los récords (`routine_logs.excluir_de_records`). Aquí los detalles hacen lo mismo.
 //   - Isométricos (migración 46): la marca es el TIEMPO (mayor peso y, con él, mayor tiempo). Se calcula aquí
 //     desde routine_logs.tiempo_seg porque las vistas los resumen como «× 1 repetición».
 // =====================================================================
@@ -29,6 +31,7 @@ import {
   mejorMarcaTiempo, mejoresTiemposPorPeso, calcularEvolucionTiempo, textoMarcaTiempo,
 } from '../lib/records'
 import { textoTiempo } from '../lib/isometricos'
+import { comoSerieDeMarcaManual } from '../lib/recordsManuales'
 import { formatearFechaCorta } from '../lib/fechas'
 import { claveVariante, nombreConVariante } from '../lib/variantes'
 import { BOTON_SEC, CAMPO, TARJETA } from '../lib/estilos'
@@ -82,21 +85,30 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM, esIso }) {
     let cancelado = false
     Promise.all([
       supabase.from('v_best_reps_by_weight')
-        .select('peso_kg, reps_max, rpe, fecha_mejor, series_totales')
+        .select('peso_kg, reps_max, rpe, fecha_mejor, series_totales, es_manual')
         .eq('user_id', userId).eq('exercise_id', exerciseId).eq('con_pausa', conPausa) // solo esta variante
         .order('peso_kg', { ascending: false }),
       supabase.from('routine_logs')
         .select('exercise_id, numero_serie, repeticiones, tiempo_seg, peso_kg, rpe, realizado_en')
         .eq('user_id', userId).eq('exercise_id', exerciseId).eq('con_pausa', conPausa) // solo esta variante
+        .eq('excluir_de_records', false) // las series que el entrenador quitó de los récords no cuentan
         .order('realizado_en', { ascending: false })
         .limit(500), // tope de seguridad: Supabase entrega máximo 1.000 filas
-    ]).then(([m, l]) => {
+      // Marcas anotadas por el entrenador (no hay para isométricos ni para la variante con pausa).
+      esIso || conPausa
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from('athlete_manual_records')
+          .select('id, exercise_id, peso_kg, repeticiones, fecha')
+          .eq('user_id', userId).eq('exercise_id', exerciseId).order('fecha', { ascending: false }).limit(100),
+    ]).then(([m, l, man]) => {
       if (cancelado) return
-      if (m.error || l.error) setError('No se pudieron cargar los datos del ejercicio.')
+      if (m.error || l.error || man.error) setError('No se pudieron cargar los datos del ejercicio.')
       else {
+        // Para las gráficas, las marcas manuales cuentan como un punto más; «Última vez» solo usa series reales.
+        const conManuales = [...l.data, ...man.data.map(comoSerieDeMarcaManual)]
         setMarcas(esIso ? mejoresTiemposPorPeso(l.data) : m.data)
-        setProgreso(aplica1RM ? calcularProgreso1RM(l.data) : []) // los aislados no tienen 1RM
-        setEvolucion(esIso ? calcularEvolucionTiempo(l.data) : calcularEvolucionPesoReps(l.data))
+        setProgreso(aplica1RM ? calcularProgreso1RM(conManuales) : []) // los aislados no tienen 1RM
+        setEvolucion(esIso ? calcularEvolucionTiempo(l.data) : calcularEvolucionPesoReps(conManuales))
         setUltimaVez(calcularUltimaVez(l.data)[exerciseId] ?? null)
       }
       setCargando(false)
@@ -132,6 +144,7 @@ function DetalleEjercicio({ userId, exerciseId, conPausa, aplica1RM, esIso }) {
                   </p>
                   <p className="text-xs text-suave">
                     {fechaCortaDeTimestamp(m.fecha_mejor)} · {m.series_totales} {m.series_totales === 1 ? 'serie' : 'series'} con este peso
+                    {m.es_manual && ' · anotado por tu entrenador'}
                   </p>
                 </div>
                 {i === 0 && <span className="whitespace-nowrap text-xs text-enlace">Mayor peso</span>}
@@ -207,7 +220,7 @@ export default function RecordsAtleta({ userId }) {
       try {
         const prs = await supabase
           .from('v_athlete_prs')
-          .select('exercise_id, ejercicio, grupo_muscular, peso_kg, repeticiones, rpe, e1rm_kg, fecha_pr, aplica_1rm, con_pausa')
+          .select('exercise_id, ejercicio, grupo_muscular, peso_kg, repeticiones, rpe, e1rm_kg, fecha_pr, aplica_1rm, con_pausa, es_manual')
           .eq('user_id', userId)
           .order('ejercicio')
         if (prs.error) throw prs.error
@@ -221,7 +234,7 @@ export default function RecordsAtleta({ userId }) {
           if (isoIds.length > 0) {
             const lg = await supabase.from('routine_logs')
               .select('exercise_id, peso_kg, tiempo_seg, realizado_en')
-              .eq('user_id', userId).in('exercise_id', isoIds).not('tiempo_seg', 'is', null)
+              .eq('user_id', userId).in('exercise_id', isoIds).not('tiempo_seg', 'is', null).eq('excluir_de_records', false)
               .order('realizado_en', { ascending: false }).limit(1000)
             if (lg.error) throw lg.error
             for (const id of isoIds) marcas.set(id, mejorMarcaTiempo(lg.data.filter((l) => l.exercise_id === id)))
@@ -307,6 +320,10 @@ export default function RecordsAtleta({ userId }) {
                 Sin 1RM estimado (aislado o accesorio) · {fechaCortaDeTimestamp(r.fecha_pr)}
               </p>
             </>
+          )}
+
+          {r.es_manual && !r.esIso && (
+            <p className="mt-1 text-xs text-enlace">Esta marca la anotó tu entrenador.</p>
           )}
 
           {records.length > 1 && (

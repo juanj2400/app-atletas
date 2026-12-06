@@ -68,7 +68,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           .eq('user_id', atletaId).is('vigente_hasta', null).maybeSingle(),
         supabase.from('training_cycles').select(COLUMNAS_CICLO).eq('user_id', atletaId),
         supabase.from('athlete_exercise_blacklist').select('id', { count: 'exact', head: true }).eq('user_id', atletaId),
-        supabase.from('v_athlete_prs').select('exercise_id, fecha_pr').eq('user_id', atletaId),
+        supabase.from('v_athlete_prs').select('exercise_id, fecha_pr').eq('user_id', atletaId).eq('es_manual', false),
         supabase.from('athlete_injuries').select('zona').eq('user_id', atletaId).is('fecha_fin', null).limit(10),
       ])
       if (cancelado) return

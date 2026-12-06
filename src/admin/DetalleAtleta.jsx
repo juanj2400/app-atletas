@@ -43,6 +43,7 @@ import PerfilFisicoAtleta from './PerfilFisicoAtleta'
 import LesionesAtleta from './LesionesAtleta'
 import CaloriasSemana from '../components/CaloriasSemana'
 import RecordsAtleta from '../components/RecordsAtleta'
+import GestionRecordsAtleta from './GestionRecordsAtleta'
 import PanelAtleta from './PanelAtleta'
 import NovedadesAtleta from './NovedadesAtleta'
 import { useNovedadesAtleta } from '../lib/useNovedadesAtleta'
@@ -134,6 +135,7 @@ export default function DetalleAtleta() {
   const hoy = useHoy()
 
   const [atleta, setAtleta] = useState(null)
+  const [versionRecords, setVersionRecords] = useState(0) // sube al administrar récords: vuelve a cargar «Récords personales»
   const [checkIns, setCheckIns] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -336,7 +338,10 @@ export default function DetalleAtleta() {
                 <div id="seccion-historial" className="scroll-mt-20"><HistorialEntrenamiento atletaId={atleta.id} /></div>
                 <section id="seccion-records" className="flex scroll-mt-20 flex-col gap-3">
                   <h3 className="text-lg font-bold">Récords personales</h3>
-                  <RecordsAtleta userId={atleta.id} />
+                  <RecordsAtleta key={versionRecords} userId={atleta.id} />
+                  <SeccionPlegable id="seccion-gestion-records" titulo="Administrar récords" resumen="Anotar un récord o quitar una serie de los récords" destino={destino}>
+                    <GestionRecordsAtleta atletaId={atleta.id} onCambio={() => setVersionRecords((v) => v + 1)} />
+                  </SeccionPlegable>
                 </section>
                 <div id="seccion-mediciones" className="scroll-mt-20">
                   <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />

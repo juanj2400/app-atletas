@@ -44,7 +44,7 @@ export function useNovedadesAtleta(atletaId) {
           .select('accion, comida, alimento_original, alimento, food_id, creado_en', { count: 'exact' })
           .eq('user_id', atletaId).gt('creado_en', desde).order('creado_en', { ascending: false }).limit(3),
         supabase.from('v_athlete_prs').select('exercise_id', { count: 'exact', head: true })
-          .eq('user_id', atletaId).gt('fecha_pr', desde),
+          .eq('user_id', atletaId).eq('es_manual', false).gt('fecha_pr', desde), // lo que anota el entrenador no es novedad
       ])
       if (cancelado) return
 

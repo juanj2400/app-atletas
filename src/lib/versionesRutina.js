@@ -13,6 +13,7 @@ import { etiquetaModalidad, nombreCardio } from './cardio'
 import { fechaLocalISO, formatearFechaCorta, formatearFechaConAnio } from './fechas'
 import { opcionDe } from './opcionesRutina'
 import { textoTiempo } from './isometricos'
+import { textoEsquemaFuerza } from './motores/fuerza'
 
 // Todos los ejercicios de una foto en una sola lista, con el nombre de su día.
 export function ejerciciosDeFoto(foto) {
@@ -46,6 +47,8 @@ function descripcion(e) {
     ['Progresión', textoProgresion(e)],
     ['Peso inicial', kgONada(e.peso_inicial_kg, 'sin peso')],
     // Halterofilia (migración 29). Las fotos anteriores no traen estos datos: se leen como "sin porcentaje".
+    // Migración 62. Las fotos anteriores no lo traen: se leen como estándar y semana 1 (sin falsos cambios).
+    ['Esquema de fuerza', e.progresion_tipo === 'fuerza' ? textoEsquemaFuerza(e) : 'no aplica'],
     ['Porcentaje del RM', e.porcentaje_rm == null ? 'sin porcentaje' : `${formatearPorcentaje(e.porcentaje_rm)} %`],
     ['RM de referencia', kgONada(e.rm_referencia_kg, 'sin RM')],
     ['Bloque', e.bloque === 'halterofilia' ? 'halterofilia' : 'musculación'],

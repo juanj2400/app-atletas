@@ -7,6 +7,7 @@ import { fechaLocalISO } from './fechas'
 import { formatearKg } from './progresion'
 import { textoPorcentaje } from './porcentajeRm'
 import { esFilaIsometrica, textoTiempo } from './isometricos'
+import { textoEsquemaFuerza } from './motores/fuerza'
 
 // "5-6", "5" o "—"
 export function textoReps(fila) {
@@ -44,6 +45,10 @@ export function textoPrescripcion(fila, meta = null, { resumen = false } = {}) {
   if (meta?.sistema === 'motor') {
     return [`${meta.series} × ${meta.reps ?? textoReps(fila)} reps`, fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`]
       .filter(Boolean).join(' · ')
+  }
+  // Fuerza sin meta (resumen de la tarjeta del editor): el esquema manda; no hay rango de repeticiones que mostrar.
+  if (resumen && fila.progresion_tipo === 'fuerza') {
+    return [`Fuerza · ${textoEsquemaFuerza(fila)}`, fila.descanso_seg !== null && `descanso ${textoDescanso(fila.descanso_seg)}`].filter(Boolean).join(' · ')
   }
   const base = `${fila.series} × ${textoReps(fila)} reps`
   return [

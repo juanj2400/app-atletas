@@ -1,17 +1,59 @@
 // =====================================================================
 // src/lib/cargarMotores.js — trae lo que necesitan los motores V2 y lo deja en cada
 // fila (fila.motorDatos), para que viaje con la copia sin conexión.
+// Fuerza en varios días (migración 62): si el mismo ejercicio está en más de un día de la rutina, cada fila
+// recibe `fuerzaFrecuencia` (su papel: pesado, medio o ligero) y los datos del día que manda (`autoridad`).
 // =====================================================================
 import { supabase } from './supabase'
 import { topeEnCasa } from './equipo'
 import { baseDelMotor, esFilaConMotor } from './motores/metaMotor'
+import { frecuenciaFuerzaPorFila } from './motores/frecuenciaFuerza'
 
-// Devuelve el error de la base, o null. `antes` = ISO del inicio de hoy.
-export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null) {
+const COLUMNAS_HERMANA =
+  'id, day_id, exercise_id, orden, opcion, series, progresion_tipo, incremento_kg, peso_inicial_kg, motor_desde, pausa_estiramiento, fuerza_esquema, fuerza_semana_inicial, routine_days!inner ( orden, routine_id )'
+
+// Las demás filas de fuerza de la rutina (de todos los días). Si falla (p. ej. falta la migración 62), la fuerza
+// sigue funcionando como ejercicio de un solo día: devuelve [].
+async function cargarHermanasFuerza(rutinaId) {
+  const res = await supabase.from('routine_exercises').select(COLUMNAS_HERMANA)
+    .eq('routine_days.routine_id', rutinaId).eq('progresion_tipo', 'fuerza').limit(300)
+  if (res.error || !Array.isArray(res.data)) return []
+  return res.data.map(({ routine_days: dia, ...f }) => ({ ...f, diaOrden: dia?.orden ?? 0 }))
+}
+
+const SELECT_LOGS = 'id, routine_exercise_id, numero_serie, repeticiones, peso_kg, fallos, en_descarga, realizado_en'
+const pedirHistorial = (usuarioId, id, antes) => supabase.from('routine_logs').select(SELECT_LOGS)
+  .eq('user_id', usuarioId).eq('routine_exercise_id', id).lt('realizado_en', antes)
+  .order('realizado_en', { ascending: false }).limit(500)
+
+// Devuelve el error de la base, o null. `antes` = ISO del inicio de hoy. `rutinaId` (opcional) activa el reparto de
+// papeles cuando un ejercicio de fuerza está en varios días.
+export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null, rutinaId = null) {
   const conMotor = filas.filter(esFilaConMotor)
   if (conMotor.length === 0) return null
+  const hayFuerza = conMotor.some((f) => f.progresion_tipo === 'fuerza')
+
+  // Papel de cada fila de fuerza y fila que manda (el día pesado), que puede estar en otro día
+  const frecuencias = new Map()
+  const autoridades = new Map() // id de la autoridad -> su fila
+  if (hayFuerza && rutinaId) {
+    const hermanas = await cargarHermanasFuerza(rutinaId)
+    const porFila = frecuenciaFuerzaPorFila(hermanas)
+    for (const fila of conMotor.filter((f) => f.progresion_tipo === 'fuerza')) {
+      const f = porFila.get(fila.id)
+      if (!f || f.total < 2) continue
+      frecuencias.set(fila.id, f)
+      autoridades.set(f.autoridadId, f.hermanas[0])
+    }
+  }
+  const idsPropios = new Set(conMotor.map((f) => f.id))
+  const idsExtra = [...autoridades.keys()].filter((id) => !idsPropios.has(id))
+
   // Fuerza y halterofilia necesitan un 1RM de partida (migración 51, calculado desde las series)
-  const conRM = conMotor.filter((f) => f.progresion_tipo !== 'hipertrofia').map((f) => f.id)
+  const conRM = [...new Set([
+    ...conMotor.filter((f) => f.progresion_tipo !== 'hipertrofia').map((f) => f.id),
+    ...autoridades.keys(),
+  ])]
   // Filas de casa (opción B) con motor de hipertrofia: respetan el peso máximo del inventario
   const enCasa = conMotor.filter((f) => f.progresion_tipo === 'hipertrofia' && f.opcion === 'B')
   const vacio = { data: [], error: null }
@@ -23,20 +65,35 @@ export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio =
       .select('exercise_id, con_pausa, peso_trabajo_kg, estimado_1rm_kg, training_max_kg')
       .eq('user_id', usuarioId).in('exercise_id', conMotor.map((f) => f.exercise_id)),
     // Por fila, para que un ejercicio no le quite historial a otro (tope explícito)
-    ...conMotor.map((f) => supabase.from('routine_logs')
-      .select('id, routine_exercise_id, numero_serie, repeticiones, peso_kg, fallos, en_descarga, realizado_en')
-      .eq('user_id', usuarioId).eq('routine_exercise_id', f.id).lt('realizado_en', antes)
-      .order('realizado_en', { ascending: false }).limit(500)),
+    ...conMotor.map((f) => pedirHistorial(usuarioId, f.id, antes)),
+    ...idsExtra.map((id) => pedirHistorial(usuarioId, id, antes)),
   ])
   const error = marcas.error ?? equipo.error ?? implementos.error ?? estados.error ?? historiales.find((h) => h.error)?.error
   if (error) return error
-  conMotor.forEach((fila, i) => {
+
+  const historialDe = new Map([...conMotor.map((f) => f.id), ...idsExtra].map((id, i) => [id, historiales[i].data]))
+  const baseDe = (idFila, filaRef) => {
+    const estado = estados.data.find((e) => e.exercise_id === filaRef.exercise_id && e.con_pausa === (filaRef.pausa_estiramiento === true))
+    const marca = marcas.data.find((m) => m.routine_exercise_id === idFila)?.estimado_1rm_kg
+    return baseDelMotor(estado, marca)
+  }
+
+  conMotor.forEach((fila) => {
     fila.bloque_inicio = bloqueInicio
-    const base = estados.data.find((e) => e.exercise_id === fila.exercise_id && e.con_pausa === (fila.pausa_estiramiento === true))
-    const marca = marcas.data.find((m) => m.routine_exercise_id === fila.id)?.estimado_1rm_kg
     const implemento = implementos.data.find((e) => e.id === fila.exercise_id)?.implemento
     const pesoMaxKg = topeEnCasa(fila, implemento, equipo.data)
-    fila.motorDatos = { historial: historiales[i].data, base: baseDelMotor(base, marca), pesoMaxKg }
+    fila.motorDatos = { historial: historialDe.get(fila.id), base: baseDe(fila.id, fila), pesoMaxKg }
+    const f = frecuencias.get(fila.id)
+    if (f) {
+      const aut = autoridades.get(f.autoridadId)
+      fila.fuerzaFrecuencia = {
+        rol: f.rol, posicion: f.posicion, total: f.total,
+        // El día que manda: su configuración, sus series y su marca de partida (no se copia el resto de hermanas)
+        autoridad: { fila: aut, historial: historialDe.get(aut.id) ?? [], base: baseDe(aut.id, aut) },
+      }
+    } else {
+      delete fila.fuerzaFrecuencia
+    }
   })
   return null
 }

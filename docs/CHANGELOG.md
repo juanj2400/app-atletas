@@ -4,6 +4,15 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-06 · Motor de fuerza con esquema, semana inicial y varios días; el motor se elige primero
+- **db (migración 62, aplicar ANTES del código):** `routine_exercises.fuerza_esquema` (`estandar` | `cinco_x_cinco` | `pesado`; null = estándar) y `fuerza_semana_inicial` (1–4; null = 1); RPC `set_config_fuerza` (solo admin; aplica esquema y semana a TODAS las filas de fuerza del mismo ejercicio y opción A/B de la rutina; si cambian de verdad fija `motor_desde` = hoy; sube `series` al máximo del esquema; con ambos null solo limpia esa fila). Vuelve a definir `duplicate_routine`, `duplicate_routine_day`, `copiar_opcion_a_en_b`, `foto_rutina` y `mover_ejercicios_a_dia` con las dos columnas. `crear_rutina_guiada` no cambia. Sin `drop` ni `delete`.
+- **feat (motor):** el ciclo de 4 semanas acepta esquemas (estándar 75/80/85/60 %, 5×5 70/75/80/60 %, pesado 80/85/90/60 % con 5×3/5×2/5×1) y una semana de partida (desfase). Si el mismo ejercicio de fuerza está en varios días de la rutina, el sistema lo detecta y reparte papeles por orden de día (1 día: único; 2: pesado, ligero; 3: pesado, ligero, medio; 4: pesado, ligero, medio, ligero): medio −5 puntos de %, ligero −15 puntos y −1 serie (mín. 2); la descarga no se ajusta. Solo el día pesado cierra ciclos y sube el Training Max.
+- **feat (editor):** al agregar un ejercicio lo PRIMERO es el sistema de progresión (`ConfigurarEjercicioNuevo`); según el motor se rellenan y se piden solo series/rango, esquema y semana de fuerza, % del RM y reps fijas, o series y tiempo. En la tarjeta del ejercicio el selector de motor va arriba y los campos cambian con él; en fuerza ya no hay reps mín./máx. (las pone el esquema).
+- **Criterio propio a validar:** esquemas y porcentajes, ajustes por papel, descansos y series de partida por motor (`lib/motores/valoresPorMotor.js`).
+- **Verificado:** PostgreSQL 16 local con 02–62; lógica pura con esbuild+node (sin regresión con la config por defecto); pantallas en Chromium a 360 px con un mock del servidor (alta con motor primero, 2.º día hereda esquema, cambio de esquema y salida de fuerza). **Sin verificar:** `npm run build`, Supabase real, celular, isométrico y halterofilia en la pantalla nueva.
+
+---
+
 ## 2026-12-06 · El entrenador administra los récords de un atleta
 - **db (migración 61, aplicar ANTES del código):** `routine_logs.excluir_de_records` (oculta una serie de récords sin borrarla; el atleta no puede tocarla), RPC `excluir_series_de_records`, tabla `athlete_manual_records` (marcas anotadas por el entrenador; el atleta las lee), vistas `v_athlete_prs`/`v_best_reps_by_weight` con las marcas manuales, las series excluidas y la columna `es_manual`, y `marcas_base_motor` que ignora las series excluidas. Sin `drop` ni `delete`; se puede repetir. **Sin borrar `routine_logs`** (invariante 33).
 - **feat (entrenador):** en Progreso › Récords, «Administrar récords»: anotar un récord (ejercicio, peso, repeticiones, fecha, nota), borrarlo, y quitar/restaurar series de los récords (las 30 más pesadas del ejercicio).

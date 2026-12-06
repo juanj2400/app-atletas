@@ -176,7 +176,7 @@ export default function CargasAtleta({ atletaId }) {
             id, orden, nombre,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
-              progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
+              progresion_tipo, motor_desde, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
               exercises ( nombre, implemento, grupo_muscular, tipo_ejercicio, es_isometrico, basico_de, variante_de_id )
             )
           )
@@ -198,7 +198,7 @@ export default function CargasAtleta({ atletaId }) {
         if (r.error) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
         logs = r.data
       }
-      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO(), res.data.bloque_inicio)
+      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO(), res.data.bloque_inicio, res.data.id)
       if (cancelado) return
       if (errorMotores) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
       setRutina(res.data)

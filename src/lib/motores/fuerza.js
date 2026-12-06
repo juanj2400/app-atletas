@@ -1,31 +1,94 @@
 // =====================================================================
 // motores/fuerza.js — Training Max y ciclos de 3 semanas de carga + 1 de descarga.
-// Los porcentajes, series y repeticiones de SEMANAS son criterio propio de partida
+// Los porcentajes, series y repeticiones de los esquemas son criterio propio de partida
 // (la especificación no los fija): cámbialos aquí.
 // =====================================================================
 import { mejor1RM, redondearACarga, sesionValida, seriesValidas, trainingMax } from './comun.js'
 
-export const SEMANAS = [
-  { semana: 1, pct: 75, series: 4, reps: 5, descarga: false },
-  { semana: 2, pct: 80, series: 4, reps: 4, descarga: false },
-  { semana: 3, pct: 85, series: 4, reps: 3, descarga: false },
-  { semana: 4, pct: 60, series: 3, reps: 5, descarga: true },
-]
+// Esquemas de ciclo (migración 62: routine_exercises.fuerza_esquema; null = 'estandar'). Todos son de 4 semanas:
+// 3 de carga y 1 de descarga. El % es del Training Max. Los esquemas son CRITERIO PROPIO de partida: cámbialos aquí.
+// El tope de series de cada esquema (SERIES_MAX_ESQUEMA) debe coincidir con `set_config_fuerza` en SQL.
+export const ESQUEMAS_FUERZA = {
+  estandar: {
+    nombre: 'Estándar',
+    descripcion: '4 series, de 5 a 3 repeticiones',
+    semanas: [
+      { semana: 1, pct: 75, series: 4, reps: 5, descarga: false },
+      { semana: 2, pct: 80, series: 4, reps: 4, descarga: false },
+      { semana: 3, pct: 85, series: 4, reps: 3, descarga: false },
+      { semana: 4, pct: 60, series: 3, reps: 5, descarga: true },
+    ],
+  },
+  cinco_x_cinco: {
+    nombre: '5 × 5',
+    descripcion: '5 series de 5, subiendo el porcentaje',
+    semanas: [
+      { semana: 1, pct: 70, series: 5, reps: 5, descarga: false },
+      { semana: 2, pct: 75, series: 5, reps: 5, descarga: false },
+      { semana: 3, pct: 80, series: 5, reps: 5, descarga: false },
+      { semana: 4, pct: 60, series: 3, reps: 5, descarga: true },
+    ],
+  },
+  pesado: {
+    nombre: 'Pesado',
+    descripcion: 'Series cortas con más porcentaje',
+    semanas: [
+      { semana: 1, pct: 80, series: 5, reps: 3, descarga: false },
+      { semana: 2, pct: 85, series: 5, reps: 2, descarga: false },
+      { semana: 3, pct: 90, series: 5, reps: 1, descarga: false },
+      { semana: 4, pct: 60, series: 3, reps: 3, descarga: true },
+    ],
+  },
+}
+export const ESQUEMA_POR_DEFECTO = 'estandar'
+export const SEMANA_INICIAL_POR_DEFECTO = 1
+export const ORDEN_ESQUEMAS = ['estandar', 'cinco_x_cinco', 'pesado']
+
+// Compatibilidad: el esquema estándar es el ciclo de siempre.
+export const SEMANAS = ESQUEMAS_FUERZA.estandar.semanas
+
+// Plan del esquema indicado (null o desconocido -> estándar).
+export const semanasDeEsquema = (esquema) => (ESQUEMAS_FUERZA[esquema] ?? ESQUEMAS_FUERZA[ESQUEMA_POR_DEFECTO]).semanas
+
+// Series del esquema (el tope que debe tener la fila): 4 en estándar, 5 en los otros.
+export const seriesMaxEsquema = (esquema) => Math.max(...semanasDeEsquema(esquema).map((p) => p.series))
+
+// Configuración de una fila: esquema, desfase de semanas y planes. La semana inicial es 1–4 (null = 1).
+export function configFuerza(fila) {
+  const esquema = Object.hasOwn(ESQUEMAS_FUERZA, fila?.fuerza_esquema ?? '') ? fila.fuerza_esquema : ESQUEMA_POR_DEFECTO
+  const inicial = Number(fila?.fuerza_semana_inicial)
+  const semanaInicial = Number.isInteger(inicial) && inicial >= 1 && inicial <= 4 ? inicial : SEMANA_INICIAL_POR_DEFECTO
+  return { esquema, semanaInicial, desfase: semanaInicial - 1, planes: semanasDeEsquema(esquema) }
+}
+
+// «Estándar · 75–85 % del TM» (para listas y resúmenes)
+export function textoEsquemaFuerza(fila) {
+  const { esquema, semanaInicial, planes } = configFuerza(fila)
+  const cargas = planes.filter((p) => !p.descarga).map((p) => p.pct)
+  const rango = `${Math.min(...cargas)}–${Math.max(...cargas)} % del TM`
+  return `${ESQUEMAS_FUERZA[esquema].nombre} · ${rango}${semanaInicial > 1 ? ` · empieza en la semana ${semanaInicial}` : ''}`
+}
+
 export const SUBIDA_TM_KG = { superior: 2.5, inferior: 5 }
 export const CICLOS_ESTANCADOS = 2
 
-export function prescribirFuerza(estado, semana, incrementoKg) {
-  const plan = SEMANAS.find((s) => s.semana === semana)
-  if (!plan) throw new Error('La semana del ciclo debe estar entre 1 y 4.')
+// `planes`: semanas del esquema (por defecto el estándar). `ajuste` { pct, series }: lo que se resta en un día
+// «medio» o «ligero» cuando el ejercicio se entrena varios días (frecuenciaFuerza.js); la descarga no se ajusta.
+export function prescribirFuerza(estado, semana, incrementoKg, planes = SEMANAS, ajuste = null) {
+  const base = planes.find((s) => s.semana === semana)
+  if (!base) throw new Error('La semana del ciclo debe estar entre 1 y 4.')
+  const plan = ajuste && !base.descarga
+    ? { ...base, pct: base.pct + (ajuste.pct ?? 0), series: Math.max(2, base.series + (ajuste.series ?? 0)) }
+    : base
   const tm = estado.training_max_kg ?? trainingMax(estado.estimado_1rm_kg)
   return { ...plan, peso_kg: tm == null ? null : redondearACarga((Number(tm) * plan.pct) / 100, incrementoKg) }
 }
 
 // sesiones: [{ semana, estado, series, pesoPrescritoKg }] del ejercicio principal en el ciclo.
 // region: 'superior' | 'inferior'. La descarga no se evalúa.
-export function cerrarCicloFuerza(estado, sesiones, region) {
+export function cerrarCicloFuerza(estado, sesiones, region, planes = SEMANAS) {
   if (!(region in SUBIDA_TM_KG)) throw new Error('La región debe ser superior o inferior.')
-  const carga = SEMANAS.filter((s) => !s.descarga).map((plan) => ({
+  const carga = planes.filter((s) => !s.descarga).map((plan) => ({
     plan, sesion: (sesiones ?? []).find((x) => x.semana === plan.semana && sesionValida(x, plan.series)),
   }))
   // Falta una semana de carga (omitida o incompleta): no se avanza ni se penaliza.

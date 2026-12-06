@@ -12,6 +12,9 @@ import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
 import SelectorEjercicio from './SelectorEjercicio'
+import ConfigurarEjercicioNuevo from './ConfigurarEjercicioNuevo'
+import SelectorMotor from './SelectorMotor'
+import ConfigFuerza from './ConfigFuerza'
 import BasicosRapidos from './BasicosRapidos'
 import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
@@ -23,21 +26,23 @@ import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
 import { motorSugerido } from '../lib/motores/metaMotor'
+import { MOTORES, completarPorMotor, motoresDisponibles } from '../lib/motores/valoresPorMotor'
+import { configFuerza, seriesMaxEsquema } from '../lib/motores/fuerza'
+import { filasFuerzaDeRutina, frecuenciaFuerzaPorFila } from '../lib/motores/frecuenciaFuerza'
 import { saltoDeImplemento, textoSaltoSugerido } from '../lib/implementos'
 import { REPS_FIJAS_RAPIDAS, leerPorcentajeRm, resumenCargaPorcentaje } from '../lib/porcentajeRm'
 import { textoEstadoRutina } from '../lib/opciones'
 import ListaOrdenable from './ListaOrdenable'
 import { esVariantePausa, filaConPausa } from '../lib/variantes'
 import { MAX_LARGO_NOMBRE_OPCION, OPCIONES, conteoOpcion, etiquetaOpcion, filasDeOpcion, textoConteo, usaOpciones } from '../lib/opcionesRutina'
-import {
-  SISTEMAS_PROGRESION, SALTOS_PESO, formatearKg,
-} from '../lib/progresion'
+import { SALTOS_PESO, formatearKg } from '../lib/progresion'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { DESCANSOS_RAPIDOS, textoDescanso, textoPrescripcion } from '../lib/rutinas'
 import { SISTEMAS_PROGRESION_ISOMETRICO, TIEMPOS_RAPIDOS, textoTiempo, validarTiempo } from '../lib/isometricos'
 import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombreConNumero, nombreParaCopia, sugerirTituloDia } from '../lib/nombresDia'
 
 const porOrden = (a, b) => a.orden - b.orden
+const MOTORES_TEXTO = { ...Object.fromEntries(MOTORES.map((m) => [m.valor, m.titulo.toLowerCase()])), carga: 'por peso' }
 
 // ¿Falló una escritura? Hay error, o no se devolvió ninguna fila (RLS bloqueó el cambio en silencio).
 const fallo = (res) => res.error || !res.data || res.data.length === 0
@@ -55,7 +60,7 @@ const claseToggle = (activo) =>
 // reemplaza a las flechas ↑/↓ y la tarjeta se resalta si está marcada.
 // `ordenable` (opcional): modo «Ordenar arrastrando» del día { refLi, estilo, arrastrando, asa } (ver lib/useOrdenArrastrable.js):
 // dibuja el asa para arrastrar en lugar de las flechas. `plegarSenal`: el día lo sube en 1 para plegar la tarjeta.
-function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, seleccion = null, ordenable = null, plegarSenal = 0 }) {
+function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, mover = null, seleccion = null, ordenable = null, plegarSenal = 0 }) {
   const [f, setF] = useState({
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
@@ -73,6 +78,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
     // Halterofilia (migración 29): % del RM y RM de referencia del atleta en este ejercicio.
     porcentaje: String(fila.porcentaje_rm ?? ''),
     rmRef: String(fila.rm_referencia_kg ?? ''),
+    // Fuerza (migración 62): esquema del ciclo y semana en la que empieza (null en la base = estándar, semana 1).
+    fuerzaEsquema: configFuerza(fila).esquema,
+    fuerzaSemana: String(configFuerza(fila).semanaInicial),
   })
   const [error, setError] = useState('')
   // «Foto» de lo último guardado (al abrir la pantalla = lo que ya hay en la base de datos).
@@ -85,8 +93,6 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
   // Sube en 1 cada vez que el ejercicio se guarda bien: la tarjeta se pliega sola (ver `cerrarSenal` en Plegable).
   const [cierres, setCierres] = useState(0)
   const hayCambios = JSON.stringify(f) !== fotoGuardada
-  // En halterofilia la progresión automática (pensada para musculación) arranca oculta.
-  const [verProgresion, setVerProgresion] = useState(false)
   const cambiar = (campo, valor) => { setF((a) => ({ ...a, [campo]: valor })); setError('') }
 
   // Modo del ejercicio según lo que hay en pantalla (cambia al instante al elegir bloque o progresión).
@@ -100,8 +106,14 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
   const hayRangoAntiguo = (f.repsMin !== '' || f.repsMax !== '') && f.repsMin !== f.repsMax
   const fijarReps = (texto) => { setF((a) => ({ ...a, repsMin: texto, repsMax: texto })); setError('') }
   const resumenPorcentaje = esHalter ? resumenCargaPorcentaje(f.porcentaje, f.rmRef) : ''
-  const sugerido = motorSugerido(fila.exercises?.tipo_ejercicio, esHalter)
-  const mostrarProgresion = esIso || !esHalter || verProgresion || f.progresion !== 'ninguna'
+  const sugerido = esIso ? 'carga' : motorSugerido(fila.exercises?.tipo_ejercicio, esHalter)
+  const esFuerza = !esIso && f.progresion === 'fuerza'
+  const opcionesMotor = motoresDisponibles({ esIsometrico: esIso, esHalterofilia: esHalter })
+  // Lo primero es el motor: al elegirlo se rellena solo lo que está vacío (series, reps, descanso, esquema).
+  const elegirMotor = (motor) => {
+    setF((a) => ({ ...a, progresion: motor, ...completarPorMotor(motor, a) }))
+    setError('')
+  }
 
   const aviso = fila.exercises.restringido
     ? 'Ejercicio restringido'
@@ -110,9 +122,11 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
   // Valida y envía. Devuelve true solo si TODO quedó guardado (si no, muestra el error y devuelve undefined).
   async function enviar() {
     if (esIso) return enviarIsometrico()
-    const series = aNumero(f.series)
-    const repsMin = aNumero(f.repsMin)
-    const repsMax = aNumero(f.repsMax)
+    const esquemaFuerza = f.progresion === 'fuerza' ? f.fuerzaEsquema : null
+    // Fuerza: las series y repeticiones las pone el esquema (series = el máximo del esquema; sin rango de reps).
+    const series = esquemaFuerza ? seriesMaxEsquema(esquemaFuerza) : aNumero(f.series)
+    const repsMin = esquemaFuerza ? null : aNumero(f.repsMin)
+    const repsMax = esquemaFuerza ? null : aNumero(f.repsMax)
     const descanso = aNumero(f.descanso)
     const pesoInicial = aNumero(f.pesoInicial)
 
@@ -170,6 +184,24 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
       // Los mensajes de la función ya vienen redactados en español (código P0001 o 42501).
       const redactado = errorProg.code === 'P0001' || errorProg.code === '42501'
       return setError(redactado ? errorProg.message : 'No se pudo guardar la progresión. Inténtalo de nuevo.')
+    }
+
+    // 3) Fuerza (migración 62): esquema y semana inicial, compartidos por todos los días del ejercicio.
+    //    Solo se llama si cambiaron (o si acaba de pasar a fuerza); al dejar fuerza se limpia la configuración.
+    if (esquemaFuerza) {
+      const antes = configFuerza(fila)
+      const cambio = fila.progresion_tipo !== 'fuerza' || antes.esquema !== f.fuerzaEsquema || String(antes.semanaInicial) !== String(f.fuerzaSemana)
+      if (cambio) {
+        const { error: errorCfg } = await supabase.rpc('set_config_fuerza', {
+          p_routine_exercise_id: fila.id, p_esquema: f.fuerzaEsquema, p_semana_inicial: Number(f.fuerzaSemana),
+        })
+        if (errorCfg) {
+          const redactado = errorCfg.code === 'P0001' || errorCfg.code === '42501'
+          return setError(redactado ? errorCfg.message : 'Se guardó el ejercicio, pero no el esquema de fuerza. Inténtalo de nuevo.')
+        }
+      }
+    } else if (fila.fuerza_esquema != null || fila.fuerza_semana_inicial != null) {
+      await supabase.rpc('set_config_fuerza', { p_routine_exercise_id: fila.id, p_esquema: null, p_semana_inicial: null })
     }
 
     // Todo salió bien: se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina.
@@ -358,6 +390,11 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
         </div>
       )}
 
+      {/* Lo primero es el sistema de progresión: según el motor elegido se muestran (y se rellenan) los demás campos. */}
+      <div className="mt-3">
+        <SelectorMotor opciones={opcionesMotor} valor={f.progresion} onCambio={elegirMotor} sugerido={sugerido} />
+      </div>
+
       {esIso ? (
         /* Isométrico: series, tiempo por serie y peso opcional. Sin repeticiones ni pausa. */
         <div className="mt-3 flex flex-col gap-2 rounded-xl border border-primario p-3">
@@ -428,6 +465,14 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
             {resumenPorcentaje || 'Ej: 5 series × 2 reps al 75 %. Con el RM escrito, el atleta ve también los kilos. El RM es propio de cada atleta y no se copia con la rutina.'}
           </p>
         </div>
+      ) : esFuerza ? (
+        <div className="mt-3">
+          <ConfigFuerza
+            esquema={f.fuerzaEsquema} semana={f.fuerzaSemana} frecuencia={frecuencia}
+            onEsquema={(v) => cambiar('fuerzaEsquema', v)} onSemana={(v) => cambiar('fuerzaSemana', v)}
+          />
+          <p className="mt-1 text-xs text-suave">Pulsa Guardar para aplicar el esquema. Si cambia, el ciclo cuenta desde hoy y se aplica a todos los días de este ejercicio.</p>
+        </div>
       ) : (
         <div className="mt-3">
           <label className={mini} htmlFor={`rr-${fila.id}`}>Rango de repeticiones de referencia</label>
@@ -451,13 +496,13 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
       )}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
-        {!esIso && !esHalter && (
+        {!esIso && !esHalter && !esFuerza && (
           <div>
             <label className={mini} htmlFor={`s-${fila.id}`}>Series</label>
             <input id={`s-${fila.id}`} inputMode="numeric" value={f.series} onChange={(e) => cambiar('series', e.target.value)} className={CAMPO} />
           </div>
         )}
-        {!esIso && !esHalter && (
+        {!esIso && !esHalter && !esFuerza && (
           <>
             <div>
               <label className={mini} htmlFor={`rmin-${fila.id}`}>Reps mín.</label>
@@ -493,7 +538,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
           <input id={`d-${fila.id}`} inputMode="numeric" value={f.descanso} onChange={(e) => cambiar('descanso', e.target.value)} className={CAMPO} />
         </div>
       </div>
-      {!esIso && !esHalter && (
+      {!esIso && !esHalter && !esFuerza && (
         <p className="mt-1 text-xs text-suave">
           Si las repeticiones son fijas, repite el mismo número en mín. y máx.
         </p>
@@ -524,39 +569,15 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
       </div>
       )}
 
-      {/* Progresión automática: la meta de cada sesión se calcula con lo que el atleta anota. */}
-      {!mostrarProgresion && (
-        <button type="button" onClick={() => setVerProgresion(true)} className={`${BOTON_SEC} mt-3 w-full`}>
-          Usar progresión automática (opcional)
-        </button>
-      )}
-      {mostrarProgresion && (
+      {/* Ajustes del motor elegido arriba: peso de partida y salto de carga. */}
+      {f.progresion !== 'ninguna' && (
       <div className="mt-3 flex flex-col gap-2 rounded-xl border border-borde p-3">
-        <label className={mini} htmlFor={`pg-${fila.id}`}>Progresión de este ejercicio</label>
-        <select
-          id={`pg-${fila.id}`}
-          value={f.progresion}
-          onChange={(e) => cambiar('progresion', e.target.value)}
-          className={CAMPO}
-        >
-          {(esIso ? SISTEMAS_PROGRESION_ISOMETRICO : SISTEMAS_PROGRESION).map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)}
-        </select>
-
-        {!esIso && f.progresion !== sugerido && (
-          <button type="button" onClick={() => cambiar('progresion', sugerido)} className="min-h-11 text-left text-sm font-semibold text-enlace">
-            Sugerido para este ejercicio: motor {sugerido}. Usarlo
-          </button>
-        )}
         {f.progresion === 'hipertrofia' && (
-          <p className="text-xs text-suave">Usa el rango de reps. Sube peso al llegar al máximo en todas las series; baja un 10 % tras 2 sesiones bajo el mínimo o 3 sin avanzar.</p>
-        )}
-        {f.progresion === 'fuerza' && (
-          <p className="text-xs text-suave">Ciclo de 4 semanas (75, 80, 85 y 60 % del Training Max) según el récord del atleta. Las series y reps las pone el motor.</p>
+          <p className="text-xs text-suave">Sube peso al llegar al máximo del rango en todas las series; baja un 10 % tras 2 sesiones bajo el mínimo o 3 sin avanzar.</p>
         )}
         {f.progresion === 'halterofilia' && (
           <p className="text-xs text-suave">Usa el % del RM de arriba. El atleta anota los fallos; con 3 o más, la siguiente carga baja un 5 %.</p>
         )}
-
         {esIso && f.progresion === 'carga' && (
           <p className="text-xs text-suave">
             Series y tiempo se mantienen fijos. Cuando el atleta completa el tiempo en todas las series, la meta del día sube el peso;
@@ -564,29 +585,30 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, mover = null, selec
           </p>
         )}
 
-        {f.progresion === 'hipertrofia' && !esIso && (
+        {(f.progresion === 'hipertrofia' || esFuerza) && !esIso && (
           <div>
             <label className={mini} htmlFor={`pi-${fila.id}`}>Peso inicial de este atleta (kg, opcional)</label>
             <input id={`pi-${fila.id}`} inputMode="decimal" value={f.pesoInicial} onChange={(e) => cambiar('pesoInicial', e.target.value)} className={CAMPO} />
-            <p className="mt-1 text-xs text-suave">Se usa solo la primera vez. No se copia al copiar la rutina a otro atleta.</p>
+            <p className="mt-1 text-xs text-suave">
+              {esFuerza ? 'Solo se usa hasta que el atleta tenga un récord: de ahí en adelante el peso sale del Training Max. ' : 'Se usa solo la primera vez. '}
+              No se copia al copiar la rutina a otro atleta.
+            </p>
           </div>
         )}
 
-        {f.progresion !== 'ninguna' && (
-          <div>
-            <p className={mini}>{esIso ? 'Al completar el tiempo en todas las series, subir:' : 'Incremento de carga:'}</p>
-            {textoSaltoSugerido(fila.exercises?.implemento) && (
-              <p className="text-xs text-suave">{textoSaltoSugerido(fila.exercises.implemento)}. Puedes elegir otro.</p>
-            )}
-            <div className="mt-1 grid grid-cols-2 gap-2">
-              {SALTOS_PESO.map((kg) => (
-                <button key={kg} type="button" aria-pressed={f.salto === kg} onClick={() => cambiar('salto', kg)} className={claseToggle(f.salto === kg)}>
-                  {formatearKg(kg)} kg
-                </button>
-              ))}
-            </div>
+        <div>
+          <p className={mini}>{esIso ? 'Al completar el tiempo en todas las series, subir:' : 'Incremento de carga:'}</p>
+          {textoSaltoSugerido(fila.exercises?.implemento) && (
+            <p className="text-xs text-suave">{textoSaltoSugerido(fila.exercises.implemento)}. Puedes elegir otro.</p>
+          )}
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {SALTOS_PESO.map((kg) => (
+              <button key={kg} type="button" aria-pressed={f.salto === kg} onClick={() => cambiar('salto', kg)} className={claseToggle(f.salto === kg)}>
+                {formatearKg(kg)} kg
+              </button>
+            ))}
           </div>
-        )}
+        </div>
       </div>
       )}
 
@@ -661,6 +683,10 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
   const [notas, setNotas] = useState(dia.notas ?? '')
   // Bloque en el que se está eligiendo un ejercicio nuevo ('musculacion' o 'halterofilia'); null = cerrado
   const [eligiendo, setEligiendo] = useState(null)
+  // Ejercicio elegido que aún no se agrega: antes se pregunta su motor de progresión (ConfigurarEjercicioNuevo).
+  const [pendiente, setPendiente] = useState(null) // { ejercicio, bloque } | null
+  const [agregando, setAgregando] = useState(false)
+  const [errorAlta, setErrorAlta] = useState('')
 
   // Opciones A/B (migración 43): con opciones activas, el día se edita de una opción a la vez (pestañas A/B).
   // Sin opciones todo es la opción A y el día se ve como siempre. `opcion` es la que se muestra y se edita.
@@ -688,6 +714,9 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
 
   // El orden crece sobre TODAS las filas del día (A y B): nunca se repite al agregar en una u otra opción.
   const siguienteOrden = dia.routine_exercises.reduce((max, e) => Math.max(max, e.orden), 0) + 1
+  // Fuerza en varios días (migración 62): papel de cada fila (pesado, medio, ligero) según los días de la rutina donde está el ejercicio.
+  const filasFuerza = filasFuerzaDeRutina(rutina)
+  const frecuencias = frecuenciaFuerzaPorFila(filasFuerza)
 
   // Título sugerido según los ejercicios de la opción A del día (halterofilia / fuerza / hipertrofia).
   const textoSugerido = sugerirTituloDia(filasDeOpcion(dia.routine_exercises, 'A'), { hibrido })
@@ -806,23 +835,59 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
     aplicar(supabase.from('routine_days').delete().eq('id', dia.id).select('id'), 'Día eliminado.')
   }
 
-  async function agregarEjercicio(ejercicio, bloque) {
-    const ok = await aplicar(
-      supabase.from('routine_exercises')
-        .insert({
-          day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: 3, bloque, opcion, pide_rpe: false,
-          // Salto de carga sugerido según el implemento (polea/máquina 5 kg, el resto 2,5 kg); se puede cambiar a mano.
-          incremento_kg: saltoDeImplemento(ejercicio.implemento),
+  // Agrega el ejercicio ya configurado (el motor se eligió primero). Pasos: 1) crear la fila con lo que el motor necesita,
+  // 2) guardar la progresión con la RPC `set_progresion`, 3) en fuerza, el esquema con `set_config_fuerza`.
+  // Si falla un paso posterior, la fila ya existe: se recarga la rutina y se avisa para terminar de ajustarla en su tarjeta.
+  async function agregarEjercicio(ejercicio, bloque, config) {
+    if (agregando) return
+    setAgregando(true)
+    setErrorAlta('')
+    try {
+      const nueva = {
+        day_id: dia.id, exercise_id: ejercicio.id, orden: siguienteOrden, series: config.series, bloque, opcion, pide_rpe: false,
+        descanso_seg: config.descanso,
+        // Salto de carga sugerido según el implemento (polea/máquina 5 kg, el resto 2,5 kg); se puede cambiar a mano.
+        incremento_kg: saltoDeImplemento(config.implemento ?? ejercicio.implemento),
+      }
+      if (config.tiempo != null) nueva.tiempo_seg = config.tiempo
+      if (config.repsMin !== undefined) { nueva.reps_min = config.repsMin; nueva.reps_max = config.repsMax }
+      if (config.motor === 'halterofilia') { nueva.porcentaje_rm = config.porcentaje; nueva.rm_referencia_kg = config.rm }
+      const alta = await supabase.from('routine_exercises').insert(nueva).select('id')
+      if (fallo(alta)) return setErrorAlta('No se pudo agregar el ejercicio. Inténtalo de nuevo.')
+      const id = alta.data[0].id
+
+      let pendienteDeAjuste = ''
+      if (config.motor !== 'ninguna') {
+        const { error: errorProg } = await supabase.rpc('set_progresion', {
+          p_routine_exercise_id: id, p_tipo: config.motor, p_incremento_kg: nueva.incremento_kg, p_peso_inicial_kg: null,
         })
-        .select('id'),
-      `${ejercicio.nombre} agregado (3 series). Pulsa «Editar» en su tarjeta para ajustar series y repeticiones.`
-    )
-    if (ok) setEligiendo(null)
+        if (errorProg) pendienteDeAjuste = errorProg.code === 'P0001' || errorProg.code === '42501' ? errorProg.message : 'No se pudo guardar la progresión.'
+      }
+      if (!pendienteDeAjuste && config.motor === 'fuerza') {
+        const { error: errorCfg } = await supabase.rpc('set_config_fuerza', {
+          p_routine_exercise_id: id, p_esquema: config.fuerzaEsquema, p_semana_inicial: config.fuerzaSemana,
+        })
+        if (errorCfg) pendienteDeAjuste = errorCfg.code === 'P0001' || errorCfg.code === '42501' ? errorCfg.message : 'No se pudo guardar el esquema de fuerza.'
+      }
+      setPendiente(null)
+      setEligiendo(null)
+      await aplicar(
+        Promise.resolve({ data: [{ id }], error: null }),
+        pendienteDeAjuste
+          ? `${ejercicio.nombre} se agregó, pero falta ajustar su progresión: ${pendienteDeAjuste} Ábrelo y pulsa Guardar.`
+          : `${ejercicio.nombre} agregado con el motor ${MOTORES_TEXTO[config.motor] ?? config.motor}. Puedes ajustarlo en su tarjeta.`,
+      )
+    } catch {
+      setErrorAlta('No se pudo agregar el ejercicio. Inténtalo de nuevo.')
+    } finally {
+      setAgregando(false)
+    }
   }
 
   function cambiarOpcion(nueva) {
     setOpcionActiva(nueva)
     setEligiendo(null) // el selector de ejercicio abierto era de la otra opción
+    setPendiente(null)
     setMarcados(new Set()) // lo marcado era de la otra opción
   }
 
@@ -1002,11 +1067,12 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                 alSoltar={guardarOrden}
                 renderFila={(fila, i, ordenable) => (
                   <FilaEjercicio
-                    key={`${fila.id}:${fila.exercise_id}`}
+                    key={`${fila.id}:${fila.exercise_id}:${fila.fuerza_esquema ?? ''}:${fila.fuerza_semana_inicial ?? ''}`}
                     fila={fila}
                     listaNegra={listaNegra}
                     aplicar={aplicar}
                     hibrido={hibrido}
+                    frecuencia={frecuencias.get(fila.id) ?? null}
                     seleccion={{ activa: modoSeleccion, marcado: marcados.has(fila.id), alternar: () => alternarMarca(fila.id) }}
                     ordenable={ordenable}
                     plegarSenal={plegarSenal}
@@ -1020,11 +1086,26 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                   />
                 )}
               />
-              {eligiendo === b.valor ? (
+              {eligiendo === b.valor && pendiente?.bloque === b.valor ? (
+                <ConfigurarEjercicioNuevo
+                  key={pendiente.ejercicio.id}
+                  ejercicio={pendiente.ejercicio}
+                  bloque={b.valor}
+                  hibrido={hibrido}
+                  opcion={opcion}
+                  hermanasFuerza={filasFuerza.filter((x) => x.exercise_id === pendiente.ejercicio.id && (x.opcion ?? 'A') === opcion)}
+                  orden={siguienteOrden}
+                  diaOrden={dia.orden}
+                  enviando={agregando}
+                  error={errorAlta}
+                  onConfirmar={(config) => agregarEjercicio(pendiente.ejercicio, b.valor, config)}
+                  onCancelar={() => { setPendiente(null); setErrorAlta('') }}
+                />
+              ) : eligiendo === b.valor ? (
                 <>
                   {/* Atajo de básicos (fuerza, hipertrofia, resistencia): van al bloque de musculación. */}
-                  {b.valor === 'musculacion' && <BasicosRapidos listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} />}
-                  <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => agregarEjercicio(e, b.valor)} onCerrar={() => setEligiendo(null)} />
+                  {b.valor === 'musculacion' && <BasicosRapidos listaNegra={listaNegra} onElegir={(e) => { setErrorAlta(''); setPendiente({ ejercicio: e, bloque: b.valor }) }} />}
+                  <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => { setErrorAlta(''); setPendiente({ ejercicio: e, bloque: b.valor }) }} onCerrar={() => setEligiendo(null)} />
                 </>
               ) : (
                 <button type="button" onClick={() => setEligiendo(b.valor)} className={BOTON}>
@@ -1282,7 +1363,7 @@ export default function EditorRutina() {
             id, orden, nombre, notas,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
-              progresion_tipo, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
+              progresion_tipo, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               tiempo_seg, peso_sugerido_kg,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento, es_isometrico, variante_de_id )
             ),

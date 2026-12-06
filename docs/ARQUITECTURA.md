@@ -124,6 +124,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 **Ficha del atleta:** `DetalleAtleta` agrupa por tarea en 5 pestañas (`?pestana=entrenamiento|progreso|nutricion|ficha`; sin parámetro = Resumen; `cuerpo` es alias de `nutricion`). Los destinos `{ pestana, seccion }` viven en `PanelAtleta`, `lib/panelAtleta.js` y `lib/novedades.js`: si mueves una sección, actualízalos. Las secciones ocasionales usan `Plegable` con `abrirSenal` para abrirse al llegar desde un enlace.
 
+- **Fuerza por esquema y frecuencia (migración 62):** ver invariante 42 de `AGENTS.md`. `lib/motores/fuerza.js` (esquemas, semana inicial), `lib/motores/frecuenciaFuerza.js` (papeles por día), `lib/cargarMotores.js` (consulta las filas hermanas de la rutina; si falla, el ejercicio se trata como de un solo día) y `metaMotor.js` (`metaFuerza`). Editor: alta con motor primero (`admin/ConfigurarEjercicioNuevo.jsx`).
+
 ## 6. Despliegue y Configuración Manual
 - **Env vars frontend (Cloudflare, en *Build* variables, y `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`.
 - **Supabase Auth:** Desactivar registro libre; configurar Site URL y Redirect URLs (`https://<tu-worker>.workers.dev/restablecer`); SMTP propio (Brevo/Resend) para recuperación; contraseña mínima 8 chars.

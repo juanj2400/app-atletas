@@ -20,7 +20,7 @@ export async function traerTodo(construir) {
 
 export async function cargarAlertasProgresion(hoy = fechaLocalISO()) {
   const rutinas = await traerTodo(() => supabase.from('routines')
-    .select('id, user_id, bloque_inicio, routine_days ( routine_exercises ( id, opcion, exercise_id, series, reps_min, reps_max, progresion_tipo, motor_desde, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento, exercises ( nombre, grupo_muscular, implemento ) ) )')
+    .select('id, user_id, bloque_inicio, routine_days ( orden, routine_exercises ( id, orden, opcion, exercise_id, series, reps_min, reps_max, progresion_tipo, motor_desde, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento, exercises ( nombre, grupo_muscular, implemento ) ) )')
     .eq('estado', 'activa').order('id'))
   const ids = filasConMotor(rutinas).map((f) => f.id)
   const desde = new Date(Date.now() - DIAS_HISTORIAL_ALERTAS * 86_400_000).toISOString()

@@ -9,7 +9,8 @@ import { fechaLocalISO, inicioSemanaISO } from '../fechas.js'
 import { formatearKg, mejoraDeLaSemana } from '../progresion.js'
 import { redondearACarga, sesionValida, trainingMax } from './comun.js'
 import { REPS_MAX_REGISTRO, progresarHipertrofia } from './hipertrofia.js'
-import { SEMANAS, cerrarCicloFuerza, prescribirFuerza } from './fuerza.js'
+import { SEMANAS, cerrarCicloFuerza, configFuerza, prescribirFuerza } from './fuerza.js'
+import { ajusteDeRol, explicarRolFuerza } from './frecuenciaFuerza.js'
 import { cerrarBloqueHalterofilia, prescribirHalterofilia, progresarSesionHalterofilia } from './halterofilia.js'
 
 export const MOTOR_DE_TIPO = { hipertrofia: 'HYPERTROPHY', fuerza: 'STRENGTH', halterofilia: 'WEIGHTLIFTING' }
@@ -120,34 +121,55 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
   return meta(fila, { ...comun, peso_kg: estado.peso_trabajo_kg, reps: estado.reps_objetivo, nota: notas[decision] })
 }
 
-function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
-  const inicio = inicioDeCiclo(fila, sesiones, hoy)
-  const actual = Math.max(0, indiceSemana(inicio, hoy))
+// Estado del Training Max al día de hoy: repite los ciclos YA CERRADOS sobre las series del día que manda
+// (el único o el pesado). `desfase` mueve la posición en el ciclo (semana inicial, migración 62): un ciclo
+// al que le faltan semanas de carga no se evalúa, así empezar a mitad de ciclo no premia ni castiga.
+function estadoFuerza(aut, sesiones, base, inicio, actual, desfase, planes, incrementoKg) {
   let estado = {
     estimado_1rm_kg: numero(base?.estimado_1rm_kg),
     training_max_kg: numero(base?.training_max_kg) ?? trainingMax(numero(base?.estimado_1rm_kg)),
   }
-  const region = regionDe(fila.exercises?.grupo_muscular)
-  for (let ciclo = 0; ciclo < Math.floor(actual / SEMANAS.length); ciclo++) {
-    const delCiclo = SEMANAS.flatMap((plan, i) => {
-      const pesoPrescritoKg = prescribirFuerza(estado, plan.semana, incrementoKg).peso_kg
-      const s = sesiones.find((x) => indiceSemana(inicio, x.fecha) === ciclo * SEMANAS.length + i && sesionValida(x, plan.series))
+  const region = regionDe(aut.exercises?.grupo_muscular)
+  for (let ciclo = 0; ciclo < Math.floor(actual / planes.length); ciclo++) {
+    const delCiclo = planes.flatMap((plan, i) => {
+      const pesoPrescritoKg = prescribirFuerza(estado, plan.semana, incrementoKg, planes).peso_kg
+      const s = sesiones.find((x) => indiceSemana(inicio, x.fecha) + desfase === ciclo * planes.length + i && sesionValida(x, plan.series))
       return s ? [{ ...s, semana: plan.semana, pesoPrescritoKg }] : []
     })
     // Sin 1RM de partida no hay porcentaje que exigir: no se evalúa el ciclo.
-    if (estado.training_max_kg != null) estado = cerrarCicloFuerza(estado, delCiclo, region).estado
+    if (estado.training_max_kg != null) estado = cerrarCicloFuerza(estado, delCiclo, region, planes).estado
   }
-  const semana = (actual % SEMANAS.length) + 1
-  const p = prescribirFuerza(estado, semana, incrementoKg)
+  return estado
+}
+
+// fila.fuerzaFrecuencia (lo pone cargarMotores) = { rol, posicion, total, autoridad: { fila, historial, base } }.
+// Sin él, el ejercicio está en un solo día y la fila manda sobre sí misma.
+function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
+  const frec = fila.fuerzaFrecuencia ?? null
+  const rol = frec?.rol ?? 'unico'
+  const propia = !frec || frec.autoridad.fila.id === fila.id
+  // Configuración (esquema y semana inicial) y series que cuentan: las del día que manda
+  const aut = propia ? fila : { ...frec.autoridad.fila, bloque_inicio: fila.bloque_inicio, progresion_tipo: 'fuerza', exercises: frec.autoridad.fila.exercises ?? fila.exercises }
+  const { planes, desfase, esquema, semanaInicial } = configFuerza(aut)
+  const sesionesAut = propia ? sesiones : sesionesDe(aut, frec.autoridad.historial, undefined, hoy)
+  const baseAut = propia ? base : frec.autoridad.base
+
+  const inicio = inicioDeCiclo(aut, sesionesAut, hoy)
+  const actual = Math.max(0, indiceSemana(inicio, hoy)) + desfase
+  const estado = estadoFuerza(aut, sesionesAut, baseAut, inicio, actual, desfase, planes, incrementoKg)
+  const semana = (actual % planes.length) + 1
+  const p = prescribirFuerza(estado, semana, incrementoKg, planes, ajusteDeRol(rol))
+  const comun = { estado: { ...estado, exercise_id: fila.exercise_id }, esquema, semanaInicial, rol }
+  const explicacion = explicarRolFuerza(frec)
   // Sin marca todavía: si el entrenador puso un peso inicial, se parte de ahí.
-  const inicial = p.peso_kg == null ? numero(fila.peso_inicial_kg) : null
+  const inicial = p.peso_kg == null ? (numero(fila.peso_inicial_kg) ?? numero(aut.peso_inicial_kg)) : null
   if (inicial != null) {
-    return meta(fila, { series: p.series, reps: p.reps, peso_kg: inicial, nota: `Semana ${semana} de 4. Punto de partida: usa el peso inicial y anota tus series.`, estado: { ...estado, exercise_id: fila.exercise_id } })
+    return meta(fila, { ...comun, series: p.series, reps: p.reps, peso_kg: inicial, nota: `Semana ${semana} de 4. Punto de partida: usa el peso inicial y anota tus series.${explicacion ? ` ${explicacion}` : ''}` })
   }
   const nota = p.peso_kg == null
     ? `Semana ${semana} de 4. Aún no hay marca de este ejercicio: usa un peso que domines y anótalo; desde el siguiente día se calcula solo.`
-    : `Semana ${semana} de 4${p.descarga ? ' (descarga)' : ''}: ${p.pct} % de tu Training Max (${formatearKg(estado.training_max_kg)} kg).`
-  return meta(fila, { series: p.series, reps: p.reps, peso_kg: p.peso_kg, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
+    : `Semana ${semana} de 4${p.descarga ? ' (descarga)' : ''}: ${p.pct} % de tu Training Max (${formatearKg(estado.training_max_kg)} kg).${explicacion && !p.descarga ? ` ${explicacion}` : ''}`
+  return meta(fila, { ...comun, series: p.series, reps: p.reps, peso_kg: p.peso_kg, nota })
 }
 
 function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {

@@ -5,6 +5,7 @@
 // =====================================================================
 import { alertasEntrenador } from './motores/alertas.js'
 import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor.js'
+import { frecuenciaFuerzaPorFila } from './motores/frecuenciaFuerza.js'
 import { topeEnCasa } from './equipo.js'
 
 // Cuánto historial se lee para la lista (criterio propio: unas 17 semanas).
@@ -27,7 +28,12 @@ export function alertasPorAtleta(rutinas, logs, hoy, equipo = []) {
   for (const rutina of rutinas ?? []) {
     const alertas = []
     const suEquipo = equipo.filter((e) => e.user_id === rutina.user_id)
+    // Un ejercicio de fuerza en varios días: solo el día pesado cuenta para las alertas (los demás usan su TM).
+    const frecuencias = frecuenciaFuerzaPorFila((rutina.routine_days ?? []).flatMap((d) => (d.routine_exercises ?? [])
+      .filter((f) => f.progresion_tipo === 'fuerza').map((f) => ({ ...f, diaOrden: d.orden }))))
     for (const fila of filasConMotor([rutina])) {
+      const frec = frecuencias.get(fila.id)
+      if (frec && frec.total > 1 && frec.autoridadId !== fila.id) continue
       const historial = porFila.get(fila.id)
       if (!historial) continue
       const pesoMaxKg = topeEnCasa(fila, fila.exercises?.implemento, suEquipo)

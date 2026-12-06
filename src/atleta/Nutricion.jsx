@@ -195,7 +195,7 @@ export default function Nutricion() {
                     {macrosQueFaltan.length > 0 && (
                       <p className="text-suave">Te faltan: {macrosQueFaltan.map(([n, g]) => `${n} ${num(g)} g`).join(' · ')}.</p>
                     )}
-                    <p className="text-suave">Puedes volver a poner lo que quitaste o agregar algo, pero cada comida no puede pasar de las calorías que armó tu entrenador. Si comes más, anótalo en el check-in de mañana.</p>
+                    <p className="text-suave">Si quitas o agregas un alimento, los demás de esa comida se ajustan solos para mantener sus calorías. Si comes más, anótalo en el check-in de mañana.</p>
                   </>
                 ) : (
                   <p><span className="font-semibold text-alerta">Te pasas {num(-falta.calorias)} kcal</span> de tu objetivo de hoy ({num(objetivoHoy.kcal)} kcal). Baja la cantidad de un alimento o quítalo.</p>

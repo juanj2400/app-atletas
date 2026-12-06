@@ -166,6 +166,7 @@ function alimentoExtra(f) {
     asignado: { calorias: Number(f.calorias), proteina: Number(f.proteina_g), carbohidratos: Number(f.carbohidratos_g), grasas: Number(f.grasas_g) },
     base: baseDesdeAsignado(f),
     clave: `extra:${f.id}`,
+    fijo: true,
     extra: { id: f.id, alcance: alcanceDe(f), pendiente: Boolean(f.pendiente) },
   }
 }
@@ -193,12 +194,13 @@ export function aplicarReemplazos(comidas, filas, fecha) {
       if (r && accionDe(r) === 'quitar') {
         quitados.push({ ...a, clave, origen: a, quitado: { id: r.id, alcance: alcanceDe(r), pendiente: Boolean(r.pendiente) } })
       } else if (!r || r.food_id == null) {
-        alimentos.push({ ...a, clave, origen: a })
+        alimentos.push({ ...a, clave, origen: a, fijo: false })
       } else {
         alimentos.push({
           ...a,
           clave,
           origen: a,
+          fijo: true, // el atleta eligió su cantidad: el reajuste automático no la toca
           alimento: r.alimento,
           estado: r.estado ?? '',
           foodId: r.food_id,
@@ -225,7 +227,56 @@ export function aplicarReemplazos(comidas, filas, fecha) {
     const presupuestoKcal = c.alimentos.length > 0 && c.alimentos.every((a) => a.asignado)
       ? Math.round(c.alimentos.reduce((t, a) => t + Number(a.asignado.calorias), 0) * 10) / 10
       : null
-    return { ...c, alimentos: [...alimentos, ...extras], quitados, presupuestoKcal }
+    // Al quitar o agregar, los alimentos que el atleta no tocó se reajustan solos para que la comida mantenga sus kcal.
+    return { ...c, alimentos: ajustarAlPresupuesto([...alimentos, ...extras], presupuestoKcal), quitados, presupuestoKcal }
+  })
+}
+
+// ---------------------------------------------------------------------
+// REAJUSTE AUTOMÁTICO DE LA COMIDA
+//
+// La comida siempre apunta a su presupuesto. Los alimentos que el atleta NO tocó (los del menú sin reemplazo) son
+// «ajustables»: se multiplican todos por el mismo factor para que la comida sume el presupuesto. Los que el atleta eligió
+// (extras y reemplazos, con su cantidad) son «fijos». Si quita algo, los ajustables SUBEN; si agrega algo, BAJAN.
+// El factor se limita (criterio propio): si no alcanza, la comida queda por debajo (nunca por encima).
+// No se guarda nada: es un cálculo al mostrar, así que no hay filas nuevas y cambia solo si cambia el menú o los cambios.
+// ---------------------------------------------------------------------
+export const FACTOR_AJUSTE_MIN = 0.3 // los demás alimentos no bajan de 30 % de su cantidad (criterio propio)
+export const FACTOR_AJUSTE_MAX = 2   // ni suben a más del doble (criterio propio)
+
+const esAjustable = (a) => !a.fijo && Boolean(a.base) && a.unidad === 'g' && Boolean(a.asignado)
+const sinAjuste = (a) => (a.sinAjuste ? { ...a, cantidad: a.sinAjuste.cantidad, asignado: a.sinAjuste.asignado } : a)
+
+// Devuelve la lista con los ajustables ya multiplicados (`ajusteAuto` = { factor }, `sinAjuste` = lo de antes). Es idempotente:
+// se puede volver a llamar con la lista ya ajustada. Sin presupuesto no cambia nada. No muta lo que recibe.
+export function ajustarAlPresupuesto(alimentos, presupuesto) {
+  const limpios = alimentos.map((a) => {
+    const { ajusteAuto: _a, sinAjuste: _s, ...resto } = sinAjuste(a)
+    return resto
+  })
+  if (presupuesto == null) return limpios
+  const kcal = (a) => Number(a.asignado?.calorias ?? 0)
+  const ajustables = limpios.filter(esAjustable)
+  const kcalAjustables = ajustables.reduce((t, a) => t + kcal(a), 0)
+  if (ajustables.length === 0 || !(kcalAjustables > 0)) return limpios
+  const kcalFijos = limpios.filter((a) => !esAjustable(a)).reduce((t, a) => t + kcal(a), 0)
+  const disponible = presupuesto - kcalFijos
+  if (Math.abs(disponible - kcalAjustables) < 1) return limpios // ya está en el presupuesto
+  const factor = Math.min(FACTOR_AJUSTE_MAX, Math.max(FACTOR_AJUSTE_MIN, disponible / kcalAjustables))
+  return limpios.map((a) => {
+    if (!esAjustable(a)) return a
+    const gramos = Math.max(1, Math.round(Number(a.cantidad) * factor))
+    const b = a.base
+    return {
+      ...a,
+      cantidad: gramos,
+      asignado: {
+        calorias: macroAsignado(b.calorias, gramos), proteina: macroAsignado(b.proteina_g, gramos),
+        carbohidratos: macroAsignado(b.carbohidratos_g, gramos), grasas: macroAsignado(b.grasas_g, gramos),
+      },
+      sinAjuste: { cantidad: a.cantidad, asignado: a.asignado },
+      ajusteAuto: { factor: Math.round(factor * 100) / 100 },
+    }
   })
 }
 
@@ -241,12 +292,18 @@ export function aplicarReemplazos(comidas, filas, fecha) {
 // Redondeo: un gramo de un alimento denso pesa varias kcal; criterio propio de holgura.
 export const TOLERANCIA_KCAL = 5
 
-const kcalDe = (alimentos) => alimentos.reduce((t, a) => t + (a.asignado ? Number(a.asignado.calorias) : 0), 0)
+// Kcal que la comida NO puede ceder si se excluye `clave`: los fijos tal cual y los ajustables en su cantidad mínima.
+const kcalReservadas = (alimentos, clave) => alimentos.filter((a) => a.clave !== clave).reduce((t, a) => {
+  const base = sinAjuste(a)
+  const k = base.asignado ? Number(base.asignado.calorias) : 0
+  return t + (esAjustable(base) ? k * FACTOR_AJUSTE_MIN : k)
+}, 0)
 
 // Filas que siguen valiendo mañana: las de «de hoy en adelante».
 export const filasPermanentes = (filas) => filas.filter((f) => f.fecha_hasta == null)
 
-// Cuántas kcal puede aportar un alimento (o uno nuevo, con `clave` null) en `comida` sin pasar el presupuesto.
+// Cuántas kcal puede ocupar un alimento (o uno nuevo, con `clave` null) en `comida` sin que la comida pase de su presupuesto,
+// dejando a los demás alimentos ajustables en su cantidad mínima (`FACTOR_AJUSTE_MIN`).
 // `comidaHoy` y `comidaPerm` son la MISMA comida (de `aplicarReemplazos`) con todas las filas y solo con las permanentes.
 // Devuelve { presupuesto, tope } o { presupuesto: null, tope: null } si la comida no tiene presupuesto calculable.
 export function topeKcalDeComida({ comidaHoy, comidaPerm, clave = null, alcance = 'dia' }) {
@@ -254,8 +311,7 @@ export function topeKcalDeComida({ comidaHoy, comidaPerm, clave = null, alcance 
   if (presupuesto == null) return { presupuesto: null, tope: null }
   const tope = (comida) => {
     if (!comida) return presupuesto
-    const otros = comida.alimentos.filter((a) => a.clave !== clave)
-    return presupuesto - kcalDe(otros)
+    return presupuesto - kcalReservadas(comida.alimentos, clave)
   }
   const hoy = tope(comidaHoy)
   const valor = alcance === 'adelante' ? Math.min(hoy, tope(comidaPerm)) : hoy
@@ -278,20 +334,6 @@ export function gramosQueCaben({ nuevo, tope, preferidos }) {
   if (max < 1) return 0
   const exacto = Math.round((tope / por100(nuevo).calorias) * 100)
   return Math.max(1, Math.min(preferidos && preferidos <= max ? preferidos : exacto, max))
-}
-
-// «Si quieres esa cantidad, baja esto»: por cada alimento del menú de la comida que se pueda ajustar (del catálogo, en
-// gramos, con más de lo que hay que bajar), los gramos que habría que quitarle para liberar `kcalALiberar`.
-export function sugerenciasDeBajada({ comida, kcalALiberar }) {
-  if (!(kcalALiberar > 0)) return []
-  return comida.alimentos
-    .filter((a) => a.origen && sePuedeReemplazar(a) && Number(a.cantidad) > 0 && Number(a.asignado?.calorias) > 0)
-    .map((a) => {
-      const porGramo = Number(a.asignado.calorias) / Number(a.cantidad)
-      const bajarG = Math.ceil(kcalALiberar / porGramo)
-      return { clave: a.clave, alimento: a.alimento, bajarG, quedaG: Math.round((Number(a.cantidad) - bajarG) * 10) / 10 }
-    })
-    .filter((x) => x.quedaG >= 1)
 }
 
 function snapshotDe(nuevo, gramos) {

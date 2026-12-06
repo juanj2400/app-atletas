@@ -10,16 +10,16 @@
 // Es de PRESENTACIÓN: no guarda nada; al confirmar llama a `onConfirmar({ nuevo, gramos, alcance })`
 // (`nuevo` = fila de `foods`). Guardar sí funciona sin señal (cola offline); buscar no.
 //   comida    la comida (de `aplicarReemplazos`: nombre, alimentos y presupuesto)
-//   topeDe    topeDe(alcance) = { presupuesto, tope }: kcal que aún caben en la comida (`topeKcalDeComida`). El atleta NO puede
-//             subir las calorías de la comida: la cantidad empieza en lo que cabe y no se puede pasar. Si no cabe nada, se le
-//             dice cuánto de qué alimento de la comida puede bajar para hacer espacio.
+//   topeDe    topeDe(alcance) = { presupuesto, tope }: kcal que puede ocupar lo agregado (`topeKcalDeComida`). La comida SIEMPRE
+//             mantiene sus kcal: al agregar, los demás alimentos bajan solos (`ajustarAlPresupuesto`, hasta un mínimo). No se
+//             puede pasar de lo que cabe. Se muestra cómo quedan los demás antes de guardar.
 //   totalDia  { calorias, proteina, carbohidratos, grasas } de lo que suma el día ahora (o null)
 //   objetivo  { kcal, ... } objetivo del día (o null)
 // =====================================================================
 import { useEffect, useState } from 'react'
 import { buscarAlimentosParaAgregar, buscarVarianteDeAlimento } from '../lib/buscarReemplazos'
 import {
-  GRAMOS_RAZONABLES_MAX, cabeEnTope, calcularAgregado, gramosIniciales, gramosMaximosParaTope, gramosQueCaben, sugerenciasDeBajada,
+  GRAMOS_RAZONABLES_MAX, ajustarAlPresupuesto, cabeEnTope, calcularAgregado, gramosIniciales, gramosMaximosParaTope, gramosQueCaben,
 } from '../lib/reemplazos'
 import { textoEstado } from '../lib/alimentos'
 import { aNumero } from '../lib/numeros'
@@ -78,9 +78,12 @@ export default function AgregarAlimento({ comida: tarjeta, conectado, topeDe, to
   const maxGramos = elegido ? gramosMaximosParaTope({ nuevo: elegido, tope }) : 0
   const sobra = vistaBase && !vistaBase.error && presupuesto != null ? Math.round((vistaBase.aporte.calorias - Math.max(tope, 0)) * 10) / 10 : 0
   const noCabe = Boolean(vistaBase) && !vistaBase.error && !cabeEnTope(vistaBase.aporte.calorias, tope)
-  const vista = noCabe ? { ...vistaBase, error: 'Con esa cantidad tu comida pasaría de las calorías que armó tu entrenador.' } : vistaBase
-  // Si quiere esa cantidad, ¿cuánto de qué alimento de la comida tendría que bajar?
-  const bajadas = noCabe ? sugerenciasDeBajada({ comida: tarjeta, kcalALiberar: sobra }) : []
+  const vista = noCabe ? { ...vistaBase, error: 'Con esa cantidad los demás alimentos tendrían que bajar demasiado: la comida no puede pasar de las calorías que armó tu entrenador.' } : vistaBase
+  // Cómo quedarían los demás alimentos de la comida con lo que va a agregar (se reajustan solos).
+  const previa = vistaBase && !vistaBase.error && !noCabe
+    ? ajustarAlPresupuesto([...tarjeta.alimentos, { id: 'previa', clave: 'previa', cantidad: vistaBase.gramos, unidad: 'g', fijo: true, asignado: vistaBase.aporte }], presupuesto)
+        .filter((x) => x.ajusteAuto)
+    : []
   const totalNuevo = vista && !vista.error && totalDia ? totalDia.calorias + vista.aporte.calorias : null
   const otroEstado = variante.alimento?.estado
 
@@ -101,8 +104,8 @@ export default function AgregarAlimento({ comida: tarjeta, conectado, topeDe, to
       {/* Regla: la comida no puede pasar de las kcal que armó el entrenador; lo demás se ajusta en el check-in. */}
       <p role="status" className={`text-sm ${hayEspacio ? 'text-suave' : 'text-alerta'}`}>
         {hayEspacio
-          ? <>A esta comida le caben <span className="font-semibold text-texto">{numero(tope)} kcal</span> más (de sus {numero(presupuesto)} kcal).</>
-          : 'Esta comida ya está completa: no puedes subir sus calorías. Para agregar algo, baja la cantidad de otro alimento (Cambiar › Ajustar cantidad) o quítalo.'}
+          ? <>La comida mantiene sus {numero(presupuesto)} kcal: lo que agregues hace que los demás alimentos bajen solos. Lo máximo que puedes agregar son <span className="font-semibold text-texto">{numero(tope)} kcal</span>.</>
+          : 'Esta comida no tiene espacio para agregar más: ya no puede bajar más los demás alimentos. Quita alguno primero.'}
       </p>
 
       {elegido ? (
@@ -132,13 +135,12 @@ export default function AgregarAlimento({ comida: tarjeta, conectado, topeDe, to
           {noCabe && maxGramos > 0 && (
             <p className="text-sm text-suave">Lo máximo que cabe ahora son <span className="font-semibold text-texto">{numero(maxGramos)} g</span> (te pasas {numero(sobra)} kcal).</p>
           )}
-          {noCabe && bajadas.length > 0 && (
+          {previa.length > 0 && (
             <div className="rounded-xl bg-fondo p-2 text-sm text-suave">
-              <p>Si quieres esa cantidad, baja {numero(sobra)} kcal de esta comida, por ejemplo:</p>
+              <p>Para mantener las calorías de esta comida, los demás alimentos se ajustan:</p>
               <ul className="mt-1 list-disc pl-5">
-                {bajadas.map((b) => <li key={b.clave}>{numero(b.bajarG)} g de {b.alimento} (te quedarían {numero(b.quedaG)} g)</li>)}
+                {previa.map((x) => <li key={x.clave}>{x.alimento}: {numero(x.sinAjuste.cantidad)} → <span className="font-semibold text-texto">{numero(x.cantidad)} g</span></li>)}
               </ul>
-              <p className="mt-1">Hazlo en «Cambiar › Ajustar cantidad» y vuelve aquí.</p>
             </div>
           )}
           {!vista.error && (

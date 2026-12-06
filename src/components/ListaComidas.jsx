@@ -21,7 +21,7 @@
 // =====================================================================
 import { useState } from 'react'
 import { textoCantidad, totalesAsignados } from '../lib/comidas'
-import { cabeEnTope, sePuedeReemplazar, topeKcalDeComida } from '../lib/reemplazos'
+import { FACTOR_AJUSTE_MIN, TOLERANCIA_KCAL, cabeEnTope, sePuedeReemplazar, topeKcalDeComida } from '../lib/reemplazos'
 import { textoEstado } from '../lib/alimentos'
 import { TARJETA, BOTON_SEC } from '../lib/estilos'
 import CambiarAlimento from './CambiarAlimento'
@@ -107,6 +107,11 @@ function TarjetaComidaAtleta({ comida, comidaPerm, conectado, onReemplazar, onAg
                         {a.reemplazo.pendiente && ' · se guardará al volver la conexión'}
                       </span>
                     )}
+                    {a.ajusteAuto && (
+                      <span className="block text-sm text-enlace">
+                        Ajustado para mantener las calorías de la comida (antes {numero(a.sinAjuste.cantidad)} g)
+                      </span>
+                    )}
                     {a.nota && <span className="block text-sm text-suave">{a.nota}</span>}
                     {a.asignado && (
                       <span className="block text-sm text-suave">
@@ -159,7 +164,7 @@ function TarjetaComidaAtleta({ comida, comidaPerm, conectado, onReemplazar, onAg
                     {q.quitado.pendiente && ' · se guardará al volver la conexión'}
                   </span>
                   {onRestaurar && (
-                    <button type="button" onClick={() => onRestaurar(comida, q)} disabled={sinPresupuesto || !cabeEnTope(Number(q.asignado?.calorias ?? 0), topeDe(null)('adelante').tope)}
+                    <button type="button" onClick={() => onRestaurar(comida, q)} disabled={sinPresupuesto || !cabeEnTope(Number(q.asignado?.calorias ?? 0) * FACTOR_AJUSTE_MIN, topeDe(null)('adelante').tope)}
                       title="Solo se puede volver a poner si cabe en las calorías de la comida" className={`${BOTON_SEC} shrink-0`}
                       aria-label={`Volver a poner ${q.alimento} en ${comida.nombre}`}>
                       Volver a poner
@@ -186,6 +191,11 @@ function TarjetaComidaAtleta({ comida, comidaPerm, conectado, onReemplazar, onAg
           )
         )}
 
+        {hayMacros && comida.presupuestoKcal != null && comida.presupuestoKcal - totales.calorias > TOLERANCIA_KCAL && alimentos.length > 0 && (
+          <p role="status" className="mt-2 text-sm text-suave">
+            Esta comida quedó {numero(comida.presupuestoKcal - totales.calorias)} kcal por debajo de las {numero(comida.presupuestoKcal)} de tu menú: los demás alimentos ya subieron al máximo permitido.
+          </p>
+        )}
         {hayMacros && (
           <p className="mt-2 rounded-xl bg-hundido p-3 text-base">
             <span className="font-semibold">Total: </span>

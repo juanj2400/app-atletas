@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { buscarAlimentosParaReemplazo, buscarVarianteDeAlimento } from '../lib/buscarReemplazos'
 import {
-  GRAMOS_RAZONABLES_MAX, alimentoComoCatalogo, cabeEnTope, calcularReemplazo, gramosMaximosParaTope, recalcularConGramos,
+  GRAMOS_RAZONABLES_MAX, alimentoComoCatalogo, FACTOR_AJUSTE_MIN, cabeEnTope, calcularReemplazo, gramosMaximosParaTope, recalcularConGramos,
 } from '../lib/reemplazos'
 import { ordenarReemplazos } from '../lib/sugerenciasReemplazo'
 import { textoEstado } from '../lib/alimentos'
@@ -102,7 +102,7 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, topeDe
     ? { ...vistaBase, error: `Con esa cantidad tu comida pasaría de sus ${numero(presupuesto)} kcal. Máximo ${numero(maxGramos)} g${elegido.soloCantidad ? '' : ' de este alimento'}.` }
     : vistaBase
   // «Volver al original» tampoco puede pasarse (p. ej. si agregaste algo con el espacio que dejó el reemplazo).
-  const originalCabe = !a.reemplazo || cabeEnTope(Number(a.origen.asignado?.calorias ?? 0), tope)
+  const originalCabe = !a.reemplazo || cabeEnTope(Number(a.origen.asignado?.calorias ?? 0) * FACTOR_AJUSTE_MIN, tope)
 
   const confirmar = (nuevo, gramos) => onConfirmar({ nuevo, gramos, alcance })
   const cantidadCambiada = vista && !vista.error && vista.gramos !== elegido.calculo.gramos
@@ -149,7 +149,7 @@ export default function CambiarAlimento({ alimento: a, comida, conectado, topeDe
               </p>
               <p className="text-sm text-suave">
                 {elegido.soloCantidad
-                  ? 'Mismo alimento con otra cantidad'
+                  ? 'Mismo alimento con otra cantidad: los demás alimentos de la comida se ajustan solos'
                   : cantidadCambiada ? 'Cantidad ajustada por ti' : 'Cantidad calculada para igualar tus calorías'}
                 {' '}({numero(a.asignado.calorias)} kcal antes).
                 {vista.diferencia.pctKcal !== null && vista.diferencia.pctKcal !== 0 && (

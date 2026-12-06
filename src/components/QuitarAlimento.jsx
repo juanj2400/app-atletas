@@ -18,6 +18,7 @@ export default function QuitarAlimento({ alimento: a, onConfirmar, onCerrar }) {
   return (
     <div className="mt-2 flex flex-col gap-3 rounded-xl border border-borde bg-hundido p-3">
       <p className="text-base font-semibold">Quitar «{a.alimento}»</p>
+      <p className="text-sm text-suave">Los demás alimentos de esta comida se ajustan solos para mantener sus calorías.</p>
       <SelectorAlcance valor={alcance} onCambio={setAlcance} nombre={`alcance-quitar-${a.clave}`} ayuda={ayuda} />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onConfirmar({ alcance })} className={`${BOTON_SEC} text-alerta`}>Quitar</button>

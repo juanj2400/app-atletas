@@ -4,12 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
-## 2026-12-06 · Motor de fuerza con esquema, semana inicial y varios días; el motor se elige primero
-- **db (migración 62, aplicar ANTES del código):** `routine_exercises.fuerza_esquema` (`estandar` | `cinco_x_cinco` | `pesado`; null = estándar) y `fuerza_semana_inicial` (1–4; null = 1); RPC `set_config_fuerza` (solo admin; aplica esquema y semana a TODAS las filas de fuerza del mismo ejercicio y opción A/B de la rutina; si cambian de verdad fija `motor_desde` = hoy; sube `series` al máximo del esquema; con ambos null solo limpia esa fila). Vuelve a definir `duplicate_routine`, `duplicate_routine_day`, `copiar_opcion_a_en_b`, `foto_rutina` y `mover_ejercicios_a_dia` con las dos columnas. `crear_rutina_guiada` no cambia. Sin `drop` ni `delete`.
-- **feat (motor):** el ciclo de 4 semanas acepta esquemas (estándar 75/80/85/60 %, 5×5 70/75/80/60 %, pesado 80/85/90/60 % con 5×3/5×2/5×1) y una semana de partida (desfase). Si el mismo ejercicio de fuerza está en varios días de la rutina, el sistema lo detecta y reparte papeles por orden de día (1 día: único; 2: pesado, ligero; 3: pesado, ligero, medio; 4: pesado, ligero, medio, ligero): medio −5 puntos de %, ligero −15 puntos y −1 serie (mín. 2); la descarga no se ajusta. Solo el día pesado cierra ciclos y sube el Training Max.
-- **feat (editor):** al agregar un ejercicio lo PRIMERO es el sistema de progresión (`ConfigurarEjercicioNuevo`); según el motor se rellenan y se piden solo series/rango, esquema y semana de fuerza, % del RM y reps fijas, o series y tiempo. En la tarjeta del ejercicio el selector de motor va arriba y los campos cambian con él; en fuerza ya no hay reps mín./máx. (las pone el esquema).
-- **Criterio propio a validar:** esquemas y porcentajes, ajustes por papel, descansos y series de partida por motor (`lib/motores/valoresPorMotor.js`).
-- **Verificado:** PostgreSQL 16 local con 02–62; lógica pura con esbuild+node (sin regresión con la config por defecto); pantallas en Chromium a 360 px con un mock del servidor (alta con motor primero, 2.º día hereda esquema, cambio de esquema y salida de fuerza). **Sin verificar:** `npm run build`, Supabase real, celular, isométrico y halterofilia en la pantalla nueva.
+## 2026-12-06 · Nutrición del atleta: la comida se reajusta sola
+- **feat:** al quitar un alimento, los demás de esa comida suben para mantener sus kcal (tope ×2); al agregar o ajustar uno, los demás bajan (mínimo 30 %). La tarjeta muestra «Ajustado… (antes X g)» y, si no se llega, cuánto queda por debajo. «Agregar» muestra cómo quedan los demás antes de guardar. Se quitó la sugerencia manual de «cuánto bajar» (ya no hace falta).
+- **Sin migración.** Es un cálculo al mostrar (`ajustarAlPresupuesto` en `lib/reemplazos.js`); no se guardan filas nuevas. Reemplazos y extras quedan «fijos»; los del menú sin tocar son «ajustables». El tope de agregar considera a los ajustables en su mínimo.
+- **Verificado:** `npm run build`; lógica pura con ejemplos (quitar uno, quitar dos con tope ×2, agregar, idempotencia, tope). **Sin verificar:** pantallas en navegador/celular, Supabase real, cola offline.
+- **Riesgos/deuda:** el ajuste es proporcional (quitar el pollo sube el arroz, no reparte por macro); los factores 0,3 y 2 son criterio propio; el atleta no ve el cálculo guardado (el entrenador tampoco: solo ve sus cambios, no los ajustes automáticos).
 
 ---
 

@@ -81,7 +81,7 @@ export default function AgregarAlimento({ comida: tarjeta, conectado, topeDe, to
   const vista = noCabe ? { ...vistaBase, error: 'Con esa cantidad los demás alimentos tendrían que bajar demasiado: la comida no puede pasar de las calorías que armó tu entrenador.' } : vistaBase
   // Cómo quedarían los demás alimentos de la comida con lo que va a agregar (se reajustan solos).
   const previa = vistaBase && !vistaBase.error && !noCabe
-    ? ajustarAlPresupuesto([...tarjeta.alimentos, { id: 'previa', clave: 'previa', cantidad: vistaBase.gramos, unidad: 'g', fijo: true, asignado: vistaBase.aporte }], presupuesto)
+    ? ajustarAlPresupuesto([...tarjeta.alimentos, { id: 'previa', clave: 'previa', cantidad: vistaBase.gramos, unidad: 'g', bloqueado: true, asignado: vistaBase.aporte }], presupuesto)
         .filter((x) => x.ajusteAuto)
     : []
   const totalNuevo = vista && !vista.error && totalDia ? totalDia.calorias + vista.aporte.calorias : null

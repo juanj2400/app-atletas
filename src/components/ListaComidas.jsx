@@ -107,6 +107,11 @@ function TarjetaComidaAtleta({ comida, comidaPerm, conectado, onReemplazar, onAg
                         {a.reemplazo.pendiente && ' · se guardará al volver la conexión'}
                       </span>
                     )}
+                    {a.ajusteDia && !a.ajusteAuto && (
+                      <span className="block text-sm text-enlace">
+                        Ajustado a las calorías de hoy, día libre (antes {numero(a.ajusteDia.antes)} g)
+                      </span>
+                    )}
                     {a.ajusteAuto && (
                       <span className="block text-sm text-enlace">
                         Ajustado para mantener las calorías de la comida (antes {numero(a.sinAjuste.cantidad)} g)

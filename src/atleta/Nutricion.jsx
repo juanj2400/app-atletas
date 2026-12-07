@@ -15,6 +15,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { resumirMediciones } from '../lib/mediciones'
 import { textoAdherencia } from '../lib/nutricion'
 import { objetivoDeFecha, tablaSemana } from '../lib/planNutricional'
+import { menuDelDia, menuMasEstricto } from '../lib/menuDelDia'
 import { diferenciaConObjetivo, hayMacros, resumenComidas, totalesAsignados, ultimaActualizacion } from '../lib/comidas'
 import { cargarComidas } from '../lib/cargarComidas'
 import { cargarConCache } from '../lib/cacheOffline'
@@ -112,10 +113,16 @@ export default function Nutricion() {
   const restaurarAlimento = (comida, quitado) =>
     guardarFila(filaDeRestaurar({ userId: perfil.id, comida, quitado, hoy }))
 
-  // Las comidas con los reemplazos de HOY ya aplicados (los totales salen de aquí).
-  const comidasHoy = useMemo(() => aplicarReemplazos(comidas, filasReemplazos, hoy), [comidas, filasReemplazos, hoy])
-  // Cómo quedan las comidas mañana (solo lo de «de hoy en adelante»): un cambio permanente también debe caber ahí.
-  const comidasPerm = useMemo(() => aplicarReemplazos(comidas, filasPermanentes(filasReemplazos), hoy), [comidas, filasReemplazos, hoy])
+  // El menú del entrenador ajustado al objetivo de HOY (en un día libre con reducción, menos carbohidratos) y, encima,
+  // los reemplazos de HOY ya aplicados (los totales salen de aquí).
+  const menuHoy = useMemo(() => menuDelDia(comidas, plan, hoy), [comidas, plan, hoy])
+  const comidasHoy = useMemo(() => aplicarReemplazos(menuHoy, filasReemplazos, hoy), [menuHoy, filasReemplazos, hoy])
+  // Cómo quedan las comidas mañana (solo lo de «de hoy en adelante») con el menú del día más exigente de la semana:
+  // un cambio permanente también debe caber ahí.
+  const comidasPerm = useMemo(
+    () => aplicarReemplazos(menuMasEstricto(comidas, plan), filasPermanentes(filasReemplazos), hoy),
+    [comidas, plan, filasReemplazos, hoy],
+  )
 
   if (cargando) return <p className="text-suave">Cargando...</p>
   if (error) return <p role="alert" className="text-alerta">{error}</p>

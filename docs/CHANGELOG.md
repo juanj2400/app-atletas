@@ -4,6 +4,15 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-06 · El menú del atleta sigue las calorías del día (días libres)
+- **fix/feat:** el menú ya no era el mismo todos los días en teoría pero sí en la práctica: el objetivo de un día libre (con reducción de carbohidratos del plan) se calculaba pero el menú no cambiaba, y la pantalla decía «te pasas». Ahora `lib/menuDelDia.js` recalcula los gramos con `calcularGramos` (macros base vs. del día, se aplica la diferencia) solo en días con objetivo distinto; cada comida toma como presupuesto su menú ya ajustado. En días de entreno o trabajo no cambia nada.
+- **fix:** el reajuste automático usaba el nombre `fijo`, que ya existía para los gramos fijados por el entrenador (`gramos_fijos`) y lo pisaba; ahora el bloqueo del atleta se llama `bloqueado` y los alimentos fijados por el entrenador no se reajustan.
+- **Sin migración.** El tope de «de hoy en adelante» usa el menú del día más exigente de la semana y el presupuesto de cada estado.
+- **Verificado:** `npm run build`; lógica con un plan de ejemplo (día de entreno sin cambios; día libre: proteína 180 y grasas 70 iguales, carbohidratos 270→179, presupuesto por comida = menú del día). **Sin verificar:** pantallas, Supabase real, planes reales con `dias_entrena`/`dias_trabaja`.
+- **Riesgos/deuda:** si el plan no tiene días configurados (`dias_entrena`/`dias_trabaja`) no hay día libre y no se ajusta; las kcal del plan y las del menú pueden diferir unas decenas (viene de antes); el reemplazo guardado «de hoy en adelante» conserva sus gramos en días de otro tipo.
+
+---
+
 ## 2026-12-06 · Nutrición del atleta: la comida se reajusta sola
 - **feat:** al quitar un alimento, los demás de esa comida suben para mantener sus kcal (tope ×2); al agregar o ajustar uno, los demás bajan (mínimo 30 %). La tarjeta muestra «Ajustado… (antes X g)» y, si no se llega, cuánto queda por debajo. «Agregar» muestra cómo quedan los demás antes de guardar. Se quitó la sugerencia manual de «cuánto bajar» (ya no hace falta).
 - **Sin migración.** Es un cálculo al mostrar (`ajustarAlPresupuesto` en `lib/reemplazos.js`); no se guardan filas nuevas. Reemplazos y extras quedan «fijos»; los del menú sin tocar son «ajustables». El tope de agregar considera a los ajustables en su mínimo.

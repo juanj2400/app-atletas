@@ -166,7 +166,7 @@ function alimentoExtra(f) {
     asignado: { calorias: Number(f.calorias), proteina: Number(f.proteina_g), carbohidratos: Number(f.carbohidratos_g), grasas: Number(f.grasas_g) },
     base: baseDesdeAsignado(f),
     clave: `extra:${f.id}`,
-    fijo: true,
+    bloqueado: true,
     extra: { id: f.id, alcance: alcanceDe(f), pendiente: Boolean(f.pendiente) },
   }
 }
@@ -194,13 +194,13 @@ export function aplicarReemplazos(comidas, filas, fecha) {
       if (r && accionDe(r) === 'quitar') {
         quitados.push({ ...a, clave, origen: a, quitado: { id: r.id, alcance: alcanceDe(r), pendiente: Boolean(r.pendiente) } })
       } else if (!r || r.food_id == null) {
-        alimentos.push({ ...a, clave, origen: a, fijo: false })
+        alimentos.push({ ...a, clave, origen: a })
       } else {
         alimentos.push({
           ...a,
           clave,
           origen: a,
-          fijo: true, // el atleta eligió su cantidad: el reajuste automático no la toca
+          bloqueado: true, // el atleta eligió su cantidad: el reajuste automático no la toca
           alimento: r.alimento,
           estado: r.estado ?? '',
           foodId: r.food_id,
@@ -237,14 +237,15 @@ export function aplicarReemplazos(comidas, filas, fecha) {
 //
 // La comida siempre apunta a su presupuesto. Los alimentos que el atleta NO tocó (los del menú sin reemplazo) son
 // «ajustables»: se multiplican todos por el mismo factor para que la comida sume el presupuesto. Los que el atleta eligió
-// (extras y reemplazos, con su cantidad) son «fijos». Si quita algo, los ajustables SUBEN; si agrega algo, BAJAN.
+// (extras y reemplazos, con su cantidad) y los que el entrenador fijó (`fijo`) no se tocan. Si quita algo, los ajustables SUBEN; si agrega algo, BAJAN.
 // El factor se limita (criterio propio): si no alcanza, la comida queda por debajo (nunca por encima).
 // No se guarda nada: es un cálculo al mostrar, así que no hay filas nuevas y cambia solo si cambia el menú o los cambios.
 // ---------------------------------------------------------------------
 export const FACTOR_AJUSTE_MIN = 0.3 // los demás alimentos no bajan de 30 % de su cantidad (criterio propio)
 export const FACTOR_AJUSTE_MAX = 2   // ni suben a más del doble (criterio propio)
 
-const esAjustable = (a) => !a.fijo && Boolean(a.base) && a.unidad === 'g' && Boolean(a.asignado)
+// `fijo` = gramos fijados por el entrenador (`gramos_fijos`); `bloqueado` = cantidad elegida por el atleta (extra o reemplazo).
+const esAjustable = (a) => !a.bloqueado && !a.fijo && Boolean(a.base) && a.unidad === 'g' && Boolean(a.asignado)
 const sinAjuste = (a) => (a.sinAjuste ? { ...a, cantidad: a.sinAjuste.cantidad, asignado: a.sinAjuste.asignado } : a)
 
 // Devuelve la lista con los ajustables ya multiplicados (`ajusteAuto` = { factor }, `sinAjuste` = lo de antes). Es idempotente:
@@ -311,7 +312,7 @@ export function topeKcalDeComida({ comidaHoy, comidaPerm, clave = null, alcance 
   if (presupuesto == null) return { presupuesto: null, tope: null }
   const tope = (comida) => {
     if (!comida) return presupuesto
-    return presupuesto - kcalReservadas(comida.alimentos, clave)
+    return (comida.presupuestoKcal ?? presupuesto) - kcalReservadas(comida.alimentos, clave)
   }
   const hoy = tope(comidaHoy)
   const valor = alcance === 'adelante' ? Math.min(hoy, tope(comidaPerm)) : hoy

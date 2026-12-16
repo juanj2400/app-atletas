@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Entreno más compacto
+- Cargas: un día a la vez y detalle al tocar cada ejercicio. Volumen plegado.
+## 2026-12-15 — Ficha del atleta más ligera
+- Nutrición y secciones de Progreso plegables, informe primero, check-ins compactos y «Nueva rutina» plegada.
+
 ## 2026-12-15 — Informe de 4 semanas (primera versión)
 - Ficha del atleta → Progreso: cumplimiento, fuerza, bienestar y notas. Sin SQL.
 

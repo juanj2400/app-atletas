@@ -84,15 +84,17 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
 
   return (
     <li className="rounded-xl border border-borde bg-hundido p-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-semibold">{fila.exercises.nombre}</p>
-          <p className="text-sm text-suave">{textoPrescripcion(fila, meta, { resumen: true })}</p>
-        </div>
-        <span className="whitespace-nowrap rounded-full border border-borde px-2 py-1 text-xs">
-          {NOMBRE_SISTEMA[tipoActual]}
+      {/* Fila compacta: nombre, próxima meta y alertas. El detalle se abre al tocarla. */}
+      <details>
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2">
+        <span>
+          <span className="block font-semibold">{fila.exercises.nombre}</span>
+          <span className="block text-sm text-suave">{textoMetaActual ? textoMetaActual.titulo : textoPrescripcion(fila, meta, { resumen: true })}</span>
+          {alertas.map((a) => <span key={a.tipo} className="block text-sm font-semibold text-alerta">Alerta: {a.texto}</span>)}
         </span>
-      </div>
+        <span className="shrink-0 text-sm font-semibold text-enlace">Detalle</span>
+      </summary>
+      <p className="mt-2 text-sm text-suave">{textoPrescripcion(fila, meta, { resumen: true })} · {NOMBRE_SISTEMA[tipoActual]}</p>
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
         <dt className="text-suave">Incremento</dt>
@@ -114,7 +116,6 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
         <dd>{textoMetaActual ? textoMetaActual.titulo : tipoActual === 'ninguna' ? 'Sin progresión' : 'Sin datos para calcularla'}</dd>
       </dl>
       {textoMetaActual && <p className="mt-1 text-xs text-suave">{textoMetaActual.nota}</p>}
-      {alertas.map((a) => <p key={a.tipo} role="status" className="mt-1 text-sm font-semibold text-alerta">Alerta: {a.texto}</p>)}
 
       {!abierto ? (
         <button type="button" onClick={() => setAbierto(true)} className={`${BOTON_SEC} mt-3`}>
@@ -149,6 +150,7 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
           </div>
         </div>
       )}
+      </details>
     </li>
   )
 }
@@ -165,6 +167,7 @@ export default function CargasAtleta({ atletaId }) {
   const [version, setVersion] = useState(0)
   const [disciplina, setDisciplina] = useState('halterofilia')
   const [rotando, setRotando] = useState(false)
+  const [diaSel, setDiaSel] = useState(null)
 
   useEffect(() => {
     let cancelado = false
@@ -295,7 +298,21 @@ export default function CargasAtleta({ atletaId }) {
         </p>
       )}
 
-      {grupos.map((g) => (
+      {grupos.length > 1 && (
+        <div role="group" aria-label="Día de la rutina" className="flex gap-2 overflow-x-auto">
+          {grupos.map((g) => {
+            const activo = g.diaId === (grupos.find((x) => x.diaId === diaSel) ?? grupos[0]).diaId
+            return (
+              <button key={g.diaId} type="button" aria-pressed={activo} onClick={() => setDiaSel(g.diaId)}
+                className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
+                {g.dia}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {grupos.filter((g) => g === (grupos.find((x) => x.diaId === diaSel) ?? grupos[0])).map((g) => (
         <div key={g.diaId} className="flex flex-col gap-2">
           <h4 className={`border-l-4 pl-3 font-semibold ${mostrar === 'halterofilia' ? 'border-primario' : 'border-enlace'}`}>{g.dia}</h4>
           <ul className="flex flex-col gap-3">

@@ -97,7 +97,7 @@ const INDICE = {
 
 // Sección ocasional: nace plegada y se abre sola cuando se llega a ella desde un enlace.
 // El contenido no se desmonta al plegar, así que carga sus datos igual y puede avisar en el encabezado.
-function SeccionPlegable({ id, titulo, resumen, aviso, destino, children }) {
+function SeccionPlegable({ id, titulo, resumen, aviso, destino, sinEncabezado = false, children }) {
   return (
     <div id={id} className="scroll-mt-20">
       <Plegable
@@ -108,7 +108,8 @@ function SeccionPlegable({ id, titulo, resumen, aviso, destino, children }) {
         etiquetaAbrir="Ver"
         className="rounded-2xl border border-borde px-4 py-2"
       >
-        {children}
+        {/* El título ya está en el encabezado plegable: el de adentro queda solo para lectores de pantalla */}
+        {sinEncabezado ? <div className="[&_h3:first-child]:sr-only">{children}</div> : children}
       </Plegable>
     </div>
   )
@@ -276,7 +277,13 @@ export default function DetalleAtleta() {
                     <ul className="grid gap-3 md:grid-cols-2">
                       {checkInsVisibles.map((c) => (
                         <li key={c.fecha} className="rounded-2xl border border-borde bg-superficie p-4">
-                          <p className="font-semibold capitalize">{formatearFecha(c.fecha)}</p>
+                          <details>
+                          <summary className="min-h-11 cursor-pointer">
+                            <span className="font-semibold capitalize">{formatearFecha(c.fecha)}</span>
+                            <span className="block text-sm text-suave">
+                              {textoAnimo(c.estado_animo)} · Sueño {c.horas_sueno === null ? '—' : `${c.horas_sueno} h`} · {c.peso_corporal_kg === null ? 'Sin peso' : `${textoKg(c.peso_corporal_kg)} kg`}
+                            </span>
+                          </summary>
                           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                             <dt className="text-suave">Sueño</dt>
                             <dd>{c.horas_sueno === null ? '—' : `${c.horas_sueno} h`}</dd>
@@ -295,7 +302,7 @@ export default function DetalleAtleta() {
                               {c.alimentos_ajuste.map((a) => `${a.nombre} ${Number(a.gramos).toLocaleString('es-CO', { maximumFractionDigits: 1 })} g`).join(' · ')}
                             </p>
                           )}
-
+                          </details>
                         </li>
                       ))}
                     </ul>
@@ -318,9 +325,9 @@ export default function DetalleAtleta() {
                 </Link>
                 <div id="seccion-rutinas" className="scroll-mt-20"><RutinasAtleta atletaId={atleta.id} /></div>
                 <div id="seccion-cargas" className="scroll-mt-20"><CargasAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-volumen" className="scroll-mt-20">
-                  <VolumenMuscular atletaId={atleta.id} titulo="Volumen semanal (rutina activa)" />
-                </div>
+                <SeccionPlegable id="seccion-volumen" titulo="Volumen semanal" resumen="Series por músculo de la rutina activa" destino={destino}>
+                  <VolumenMuscular atletaId={atleta.id} titulo="Por músculo" />
+                </SeccionPlegable>
                 <SeccionPlegable
                   id="seccion-descarga" titulo="Semana de descarga" destino={destino}
                   resumen="Activar o cancelar" aviso={descarga?.atletaId === atleta.id ? descarga.texto : null}
@@ -336,19 +343,23 @@ export default function DetalleAtleta() {
             {pestana === 'progreso' && (
               <>
                 <IndiceSecciones items={INDICE.progreso} onIr={irA} pestana="progreso" />
+                <SeccionPlegable id="seccion-informe" titulo="Informe de 4 semanas" resumen="Cumplimiento, fuerza, bienestar y notas" destino={destino}>
+                  <InformeAtleta key={atleta.id} atletaId={atleta.id} />
+                </SeccionPlegable>
                 <div id="seccion-historial" className="scroll-mt-20"><HistorialEntrenamiento atletaId={atleta.id} /></div>
-                <section id="seccion-records" className="flex scroll-mt-20 flex-col gap-3">
+                <SeccionPlegable id="seccion-records" titulo="Récords personales" resumen="Marcas por ejercicio" destino={destino} sinEncabezado>
+                <section className="flex flex-col gap-3">
                   <h3 className="text-lg font-bold">Récords personales</h3>
                   <RecordsAtleta key={versionRecords} userId={atleta.id} />
                   <SeccionPlegable id="seccion-gestion-records" titulo="Administrar récords" resumen="Anotar un récord o quitar una serie de los récords" destino={destino}>
                     <GestionRecordsAtleta atletaId={atleta.id} onCambio={() => setVersionRecords((v) => v + 1)} />
                   </SeccionPlegable>
                 </section>
-                <div id="seccion-mediciones" className="scroll-mt-20">
+                </SeccionPlegable>
+                <SeccionPlegable id="seccion-mediciones" titulo="Mediciones" resumen="Peso, cintura, gráficas y registro" destino={destino} sinEncabezado>
+                <div>
                   <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />
                 </div>
-                <SeccionPlegable id="seccion-informe" titulo="Informe de 4 semanas" resumen="Cumplimiento, fuerza, bienestar y notas" destino={destino}>
-                  <InformeAtleta key={atleta.id} atletaId={atleta.id} />
                 </SeccionPlegable>
                 <SeccionPlegable id="seccion-bloques" titulo="Historial de bloques" resumen="Bloques de 4 semanas" destino={destino}>
                   <HistorialBloques atletaId={atleta.id} sinTitulo />
@@ -362,16 +373,22 @@ export default function DetalleAtleta() {
             {pestana === 'nutricion' && (
               <>
                 <IndiceSecciones items={INDICE.nutricion} onIr={irA} pestana="nutricion" />
-                <div id="seccion-plan" className="scroll-mt-20">
+                <SeccionPlegable id="seccion-plan" titulo="Plan nutricional" resumen="Calorías y macros objetivo" destino={destino} sinEncabezado>
+                <div>
                   <PlanNutricional atletaId={atleta.id} fechaNacimiento={atleta.fecha_nacimiento} estaturaCm={atleta.estatura_cm} onCambio={() => setVersionPlan((v) => v + 1)} />
                 </div>
-                <div id="seccion-comidas" className="scroll-mt-20">
+                </SeccionPlegable>
+                <SeccionPlegable id="seccion-comidas" titulo="Comidas del día" resumen="Menú del atleta y sus cambios" destino={destino} sinEncabezado>
+                <div>
                   <PlanComidas key={atleta.id} atletaId={atleta.id} nombreAtleta={atleta.nombre_completo} versionPlan={versionPlan} onCambiosSinGuardar={marcarComidasSinGuardar} />
                 </div>
+                </SeccionPlegable>
                 {/* Componente autónomo: solo necesita saber de qué atleta es. */}
-                <div id="seccion-calorias" className="scroll-mt-20">
+                <SeccionPlegable id="seccion-calorias" titulo="Calorías de la semana" resumen="Lo anotado frente al plan" destino={destino} sinEncabezado>
+                <div>
                   <CaloriasSemana atletaId={atleta.id} />
                 </div>
+                </SeccionPlegable>
               </>
             )}
 

@@ -62,8 +62,10 @@ export default function RutinasAtleta({ atletaId }) {
         Crear con el asistente
       </Link>
 
-      <form onSubmit={crear} className={`${TARJETA} flex flex-col gap-3`}>
-        <label htmlFor="nueva-rutina" className="text-sm text-suave">Nueva rutina</label>
+      <details>
+      <summary className={`${BOTON_SEC} flex cursor-pointer items-center justify-center`}>Nueva rutina en blanco</summary>
+      <form onSubmit={crear} className={`${TARJETA} mt-3 flex flex-col gap-3`}>
+        <label htmlFor="nueva-rutina" className="text-sm text-suave">Nombre de la rutina</label>
         <input
           id="nueva-rutina" value={nombre} onChange={(e) => setNombre(e.target.value)}
           placeholder="Ej: Fuerza - semanas 1 a 4" className={CAMPO}
@@ -72,6 +74,7 @@ export default function RutinasAtleta({ atletaId }) {
           {creando ? 'Creando...' : 'Crear rutina'}
         </button>
       </form>
+      </details>
 
       {error && <p role="alert" className="text-alerta">{error}</p>}
       {cargando && <p className="text-suave">Cargando rutinas...</p>}

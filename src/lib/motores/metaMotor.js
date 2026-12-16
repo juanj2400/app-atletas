@@ -9,11 +9,12 @@ import { fechaLocalISO, inicioSemanaISO } from '../fechas.js'
 import { formatearKg, mejoraDeLaSemana } from '../progresion.js'
 import { redondearACarga, sesionValida, trainingMax } from './comun.js'
 import { REPS_MAX_REGISTRO, progresarHipertrofia } from './hipertrofia.js'
+import { progresarTriple } from './triple.js'
 import { SEMANAS, cerrarCicloFuerza, configFuerza, prescribirFuerza } from './fuerza.js'
 import { ajusteDeRol, explicarRolFuerza } from './frecuenciaFuerza.js'
 import { cerrarBloqueHalterofilia, prescribirHalterofilia, progresarSesionHalterofilia } from './halterofilia.js'
 
-export const MOTOR_DE_TIPO = { hipertrofia: 'HYPERTROPHY', fuerza: 'STRENGTH', halterofilia: 'WEIGHTLIFTING' }
+export const MOTOR_DE_TIPO = { hipertrofia: 'HYPERTROPHY', triple: 'TRIPLE', fuerza: 'STRENGTH', halterofilia: 'WEIGHTLIFTING' }
 export const esFilaConMotor = (fila) => Object.hasOwn(MOTOR_DE_TIPO, fila?.progresion_tipo ?? '')
 
 // Sugerencia para el editor según el tipo de ejercicio. El entrenador decide.
@@ -46,7 +47,7 @@ function sesionesDe(fila, historial, ultimaVez, hoy) {
     // motor_desde: tras un cambio de sistema solo cuentan las series desde ese día
     if (fecha >= hoy || (fila.motor_desde && fecha < fila.motor_desde)) continue
     // Fuerza y halterofilia: el ciclo empieza con el bloque de la rutina
-    if (fila.progresion_tipo !== 'hipertrofia' && fila.bloque_inicio && fecha < fila.bloque_inicio) continue
+    if (!['hipertrofia', 'triple'].includes(fila.progresion_tipo) && fila.bloque_inicio && fecha < fila.bloque_inicio) continue
     if (!dias.has(fecha)) dias.set(fecha, [])
     dias.get(fecha).push(s)
   }
@@ -78,6 +79,30 @@ export function baseDelMotor(estado, marca1RM) {
 
 function meta(fila, datos) {
   return { sistema: 'motor', motivo: 'motor', motor: MOTOR_DE_TIPO[fila.progresion_tipo], ...datos }
+}
+
+function metaTriple(fila, sesiones, base, incrementoKg) {
+  const { reps_min: repsMin, reps_max: repsMax, series: seriesMax } = fila
+  if (repsMin == null || repsMax == null) return null
+  const seriesMin = Math.min(seriesMax, Number(fila.escalera?.series_min) || Math.max(1, seriesMax - 2))
+  let estado = {}
+  for (const s of sesiones) {
+    estado = progresarTriple(estado, { seriesMin, seriesMax, repsMin, repsMax, incrementoKg }, { ...s, semana: lunesDe(s.fecha) })
+  }
+  const notas = {
+    serie: 'Cumpliste: hoy sumas una serie.',
+    rep: 'Cumpliste: hoy sumas una repetición por serie.',
+    peso: 'Completaste el tope: sube el peso y vuelve al mínimo.',
+    repetir: 'Faltaron repeticiones: repite la meta.',
+    retroceso: 'Dos sesiones bajo la meta: bajas un escalón.',
+  }
+  return meta(fila, {
+    series: estado.series ?? seriesMin,
+    reps: estado.reps ?? repsMin,
+    peso_kg: estado.peso ?? numero(fila.peso_inicial_kg) ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg),
+    nota: notas[estado.decision] ?? 'Punto de partida: completa todas las series.',
+    estado: { exercise_id: fila.exercise_id },
+  })
 }
 
 function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
@@ -208,6 +233,7 @@ export function calcularMetaMotor(fila, ultimaVez, hoy = fechaLocalISO()) {
   const sesiones = sesionesDe(fila, historial, ultimaVez, hoy)
   const incrementoKg = Number(fila.incremento_kg) || 2.5
   if (fila.progresion_tipo === 'hipertrofia') return metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg)
+  if (fila.progresion_tipo === 'triple') return metaTriple(fila, sesiones, base, incrementoKg)
   if (fila.progresion_tipo === 'fuerza') return metaFuerza(fila, sesiones, base, hoy, incrementoKg)
   return metaHalterofilia(fila, sesiones, base, hoy, incrementoKg)
 }

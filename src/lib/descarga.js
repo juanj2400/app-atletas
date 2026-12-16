@@ -94,7 +94,7 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
 
   // Series y repeticiones de partida: sin progresar (el mínimo del rango en hipertrofia).
   const series = fila.series
-  const reps = fila.progresion_tipo === 'hipertrofia' ? (fila.reps_min ?? fila.reps_max) : (fila.reps_max ?? fila.reps_min)
+  const reps = ['hipertrofia', 'triple'].includes(fila.progresion_tipo) ? (fila.reps_min ?? fila.reps_max) : (fila.reps_max ?? fila.reps_min)
 
   return {
     sistema: 'descarga',

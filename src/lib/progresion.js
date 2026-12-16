@@ -10,6 +10,7 @@ import { textoTiempo } from './isometricos'
 export const SISTEMAS_PROGRESION = [
   { valor: 'ninguna', texto: 'Sin progresión automática' },
   { valor: 'hipertrofia', texto: 'Motor hipertrofia (doble progresión y mesetas)' },
+  { valor: 'triple', texto: 'Motor series → reps → peso' },
   { valor: 'fuerza', texto: 'Motor fuerza (Training Max, ciclos de 4 semanas)' },
   { valor: 'halterofilia', texto: 'Motor halterofilia (% del RM y fallos técnicos)' },
 ]

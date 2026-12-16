@@ -8,6 +8,7 @@ import { ESQUEMA_POR_DEFECTO, SEMANA_INICIAL_POR_DEFECTO, seriesMaxEsquema } fro
 
 export const MOTORES = [
   { valor: 'hipertrofia', titulo: 'Hipertrofia', descripcion: 'Rango de repeticiones: sube el peso al llegar al máximo en todas las series.' },
+  { valor: 'triple', titulo: 'Series → reps → peso', descripcion: 'Sube primero series, luego repeticiones y al final peso.' },
   { valor: 'fuerza', titulo: 'Fuerza', descripcion: 'Ciclo de 4 semanas con % del Training Max. Series y repeticiones salen del esquema.' },
   { valor: 'halterofilia', titulo: 'Halterofilia', descripcion: '% del RM con repeticiones fijas; baja la carga si hay fallos técnicos.' },
   { valor: 'ninguna', titulo: 'Sin progresión', descripcion: 'Tú fijas series, repeticiones y peso; la app no calcula metas.' },
@@ -25,6 +26,7 @@ export const TIEMPO_ISOMETRICO_POR_DEFECTO_SEG = 30
 // Valores de partida por motor. Texto = lo que se escribe en el formulario del editor.
 export const VALORES_POR_MOTOR = {
   hipertrofia: { series: '3', repsMin: '8', repsMax: '12', descanso: '90' },
+  triple: { series: '5', repsMin: '3', repsMax: '6', descanso: '180' },
   fuerza: { series: String(seriesMaxEsquema(ESQUEMA_POR_DEFECTO)), descanso: '180' },
   halterofilia: { series: '5', reps: '2', descanso: '120' },
   ninguna: { series: '3', repsMin: '8', repsMax: '12', descanso: '90' },
@@ -42,7 +44,7 @@ export function motoresDisponibles({ esIsometrico = false, esHalterofilia = fals
     if (m.valor === 'halterofilia' && !esHalterofilia) {
       return { ...m, disponible: false, motivo: 'Solo para ejercicios de halterofilia (por su tipo o por el bloque de una rutina híbrida).' }
     }
-    if (esHalterofilia && (m.valor === 'hipertrofia' || m.valor === 'fuerza')) {
+    if (esHalterofilia && (['hipertrofia', 'triple', 'fuerza'].includes(m.valor))) {
       return { ...m, disponible: false, motivo: 'En halterofilia se trabaja con % del RM y repeticiones fijas.' }
     }
     return { ...m, disponible: true, motivo: null }
@@ -57,11 +59,11 @@ export function completarPorMotor(motor, f) {
   const cambios = {}
   if (vacio(f.series) && base.series) cambios.series = base.series
   if (vacio(f.descanso) && base.descanso) cambios.descanso = base.descanso
-  if ((motor === 'hipertrofia' || motor === 'ninguna') && vacio(f.repsMin) && vacio(f.repsMax)) {
+  if ((motor === 'hipertrofia' || motor === 'triple' || motor === 'ninguna') && vacio(f.repsMin) && vacio(f.repsMax)) {
     cambios.repsMin = base.repsMin
     cambios.repsMax = base.repsMax
   }
-  if (motor === 'hipertrofia') {
+  if (motor === 'hipertrofia' || motor === 'triple') {
     // El motor necesita un rango (máximo mayor que el mínimo): si lo que hay no sirve, se propone el de partida.
     const min = Number(f.repsMin)
     const max = Number(f.repsMax)

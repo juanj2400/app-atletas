@@ -68,3 +68,5 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 - **En pausa (dejar para el final) — Paso 11 (IA):** desplegar `generate-weekly-proposals` + secrets Gemini, botón generar propuestas y bandeja de aprobación admin (`ai_load_suggestions`, `ai_nutrition_suggestions`), filtrando `profiles.activo = true`.
 - **Pendientes operativos (Paso 12):** configurar SMTP propio en Supabase para recuperación de contraseña, corregir desde el admin otros datos erróneos del check-in (el peso ya se puede, migración 58) y respaldos periódicos manuales de Supabase.
 - **Backlog opcional:** renombrar automáticamente los días al reordenarlos (hoy el número del nombre no cambia), mostrar el aporte de cada día al volumen de los grupos prioritarios, enlazar `routines.cycle_id` a mesociclos, indicadores en `ListaAtletas` usando `v_athlete_overview`.
+## Progresión «Series → reps → peso»
+Sube series, luego reps y luego peso (máx. un avance por semana). Tras 2 sesiones bajo la meta baja un escalón.

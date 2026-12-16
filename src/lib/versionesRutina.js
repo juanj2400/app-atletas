@@ -26,6 +26,7 @@ function textoProgresion(e) {
   if (e.progresion_tipo === 'doble') return 'Sistema anterior (rango de repeticiones)'
   if (e.progresion_tipo === 'escalera') return 'Sistema anterior (fuerza simple)'
   if (e.progresion_tipo === 'carga') return `Peso al completar el tiempo (+${formatearKg(e.incremento_kg)} kg)`
+  if (e.progresion_tipo === 'triple') return `Series → reps → peso (+${formatearKg(e.incremento_kg)} kg)`
   if (e.progresion_tipo === 'hipertrofia') return `Motor hipertrofia (+${formatearKg(e.incremento_kg)} kg)`
   if (e.progresion_tipo === 'fuerza') return 'Motor fuerza (ciclos con Training Max)'
   if (e.progresion_tipo === 'halterofilia') return 'Motor halterofilia'

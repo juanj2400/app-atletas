@@ -27,7 +27,7 @@ import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometricos'
 import RotarAccesorios from './RotarAccesorios'
 
-const NOMBRE_SISTEMA = { ninguna: 'Sin progresión', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
+const NOMBRE_SISTEMA = { triple: 'Series → reps → peso', ninguna: 'Sin progresión', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
 const claseToggle = (activo) =>
   `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
 
@@ -60,7 +60,7 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
       return setError('El peso inicial debe estar entre 0 y 1.000 kg.')
     }
     // Estas dos comprobaciones evitan un viaje a la base de datos; la función las repite igual.
-    if (f.tipo === 'hipertrofia' && (fila.reps_min == null || fila.reps_max == null || fila.reps_max <= fila.reps_min)) {
+    if (['hipertrofia', 'triple'].includes(f.tipo) && (fila.reps_min == null || fila.reps_max == null || fila.reps_max <= fila.reps_min)) {
       return setError('Para el motor de hipertrofia, define reps mínimas y máximas distintas en el editor de la rutina.')
     }
 
@@ -68,6 +68,7 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
     const { error: errorBD } = await supabase.rpc('set_progresion', {
       p_routine_exercise_id: fila.id,
       p_tipo: f.tipo,
+      p_escalera: f.tipo === 'triple' ? (fila.escalera ?? null) : null,
       p_incremento_kg: incremento,
       p_peso_inicial_kg: f.tipo === 'ninguna' ? null : pesoInicial,
     })
@@ -176,7 +177,7 @@ export default function CargasAtleta({ atletaId }) {
             id, orden, nombre,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, descanso_seg,
-              progresion_tipo, motor_desde, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
+              progresion_tipo, escalera, motor_desde, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, peso_sugerido_kg, tiempo_seg, pausa_estiramiento,
               exercises ( nombre, implemento, grupo_muscular, tipo_ejercicio, es_isometrico, basico_de, variante_de_id )
             )
           )

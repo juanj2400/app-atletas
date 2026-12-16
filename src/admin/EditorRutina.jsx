@@ -73,6 +73,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
     pesoIso: String(fila.peso_sugerido_kg ?? ''),
     // Motor de progresión de este ejercicio
     progresion: fila.progresion_tipo ?? 'ninguna',
+    seriesMin: String(fila.escalera?.series_min ?? ''),
     salto: Number(fila.incremento_kg) || 2.5,
     pesoInicial: String(fila.peso_inicial_kg ?? ''),
     // Halterofilia (migración 29): % del RM y RM de referencia del atleta en este ejercicio.
@@ -162,6 +163,14 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
       return setError('El porcentaje del RM no se combina con la progresión automática: elige «Sin progresión automática» o quita el porcentaje.')
     }
 
+    const seriesMin = f.progresion === 'triple' && f.seriesMin.trim() ? Number(f.seriesMin) : null
+    if (f.progresion === 'triple' && (repsMin === null || repsMax === null || repsMax <= repsMin)) {
+      return setError('Define reps mínimas y máximas, con el máximo mayor que el mínimo.')
+    }
+    if (seriesMin !== null && !(Number.isInteger(seriesMin) && seriesMin >= 1 && seriesMin < series)) {
+      return setError('Las series mínimas deben ser un entero menor que las series (que son el máximo).')
+    }
+
     // 1) Datos básicos del ejercicio. Va primero porque set_progresion revisa las reps ya guardadas.
     const base = await supabase.from('routine_exercises')
       .update({
@@ -177,6 +186,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
     const { error: errorProg } = await supabase.rpc('set_progresion', {
       p_routine_exercise_id: fila.id,
       p_tipo: f.progresion,
+      p_escalera: seriesMin === null ? null : { series_min: seriesMin },
       p_incremento_kg: f.salto,
       p_peso_inicial_kg: f.progresion === 'ninguna' ? null : pesoInicial,
     })
@@ -575,6 +585,13 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
         {f.progresion === 'hipertrofia' && (
           <p className="text-xs text-suave">Sube peso al llegar al máximo del rango en todas las series; baja un 10 % tras 2 sesiones bajo el mínimo o 3 sin avanzar.</p>
         )}
+        {f.progresion === 'triple' && (
+          <div>
+            <label className={mini} htmlFor={`smin-${fila.id}`}>Series mínimas (las «Series» de arriba son el máximo)</label>
+            <input id={`smin-${fila.id}`} inputMode="numeric" value={f.seriesMin} onChange={(e) => cambiar('seriesMin', e.target.value)} className={CAMPO} />
+            <p className="mt-1 text-xs text-suave">Vacío = máximo menos 2. Con 2 sesiones bajo la meta, baja un escalón.</p>
+          </div>
+        )}
         {f.progresion === 'halterofilia' && (
           <p className="text-xs text-suave">Usa el % del RM de arriba. El atleta anota los fallos; con 3 o más, la siguiente carga baja un 5 %.</p>
         )}
@@ -585,7 +602,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
           </p>
         )}
 
-        {(f.progresion === 'hipertrofia' || esFuerza) && !esIso && (
+        {(f.progresion === 'hipertrofia' || f.progresion === 'triple' || esFuerza) && !esIso && (
           <div>
             <label className={mini} htmlFor={`pi-${fila.id}`}>Peso inicial de este atleta (kg, opcional)</label>
             <input id={`pi-${fila.id}`} inputMode="decimal" value={f.pesoInicial} onChange={(e) => cambiar('pesoInicial', e.target.value)} className={CAMPO} />
@@ -1363,7 +1380,7 @@ export default function EditorRutina() {
             id, orden, nombre, notas,
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, rpe_objetivo, pide_rpe, descanso_seg, notas,
-              progresion_tipo, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
+              progresion_tipo, escalera, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
               tiempo_seg, peso_sugerido_kg,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento, es_isometrico, variante_de_id )
             ),

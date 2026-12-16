@@ -10,7 +10,7 @@ import { baseDelMotor, esFilaConMotor } from './motores/metaMotor'
 import { frecuenciaFuerzaPorFila } from './motores/frecuenciaFuerza'
 
 const COLUMNAS_HERMANA =
-  'id, day_id, exercise_id, orden, opcion, series, progresion_tipo, incremento_kg, peso_inicial_kg, motor_desde, pausa_estiramiento, fuerza_esquema, fuerza_semana_inicial, routine_days!inner ( orden, routine_id )'
+  'id, day_id, exercise_id, orden, opcion, series, progresion_tipo, escalera, incremento_kg, peso_inicial_kg, motor_desde, pausa_estiramiento, fuerza_esquema, fuerza_semana_inicial, routine_days!inner ( orden, routine_id )'
 
 // Las demás filas de fuerza de la rutina (de todos los días). Si falla (p. ej. falta la migración 62), la fuerza
 // sigue funcionando como ejercicio de un solo día: devuelve [].

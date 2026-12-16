@@ -5,7 +5,8 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 ---
 
 ## 2026-12-15 — Progresión «Series → reps → peso»
-- Nuevo motor `triple` (`lib/motores/triple.js`), migración 63. Pendiente: aviso de descarga cada 6 semanas.
+- Nuevo motor `triple` (`lib/motores/triple.js`), migración 63. 
+- Aviso al entrenador tras 6 semanas sin descarga (no la activa solo).
 
 ## 2026-12-06 · El menú del atleta sigue las calorías del día (días libres)
 - **fix/feat:** el menú ya no era el mismo todos los días en teoría pero sí en la práctica: el objetivo de un día libre (con reducción de carbohidratos del plan) se calculaba pero el menú no cambiaba, y la pantalla decía «te pasas». Ahora `lib/menuDelDia.js` recalcula los gramos con `calcularGramos` (macros base vs. del día, se aplica la diferencia) solo en días con objetivo distinto; cada comida toma como presupuesto su menú ya ajustado. En días de entreno o trabajo no cambia nada.

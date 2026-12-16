@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase'
 import { useHoy } from '../lib/useHoy'
 import { formatearFechaCorta, fechaLocalISO } from '../lib/fechas'
 import { BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
-import { REGLAS_DESCARGA, descargaVigente, estadoDescarga, textoVentanaDescarga } from '../lib/descarga'
+import { REGLAS_DESCARGA, descargaVigente, estadoDescarga, semanasSinDescarga, textoVentanaDescarga } from '../lib/descarga'
 
 const TEXTO_ESTADO = { activa: 'En curso', programada: 'Programada', finalizada: 'Finalizada', cancelada: 'Cancelada' }
 
@@ -22,6 +22,15 @@ export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso })
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
   const [version, setVersion] = useState(0)
+  const [bloque, setBloque] = useState(null) // { atletaId, inicio }
+
+  // Si esta consulta falla, solo no se muestra el aviso.
+  useEffect(() => {
+    let cancelado = false
+    supabase.from('routines').select('bloque_inicio').eq('user_id', atletaId).eq('estado', 'activa').limit(1)
+      .then(({ data }) => { if (!cancelado) setBloque({ atletaId, inicio: data?.[0]?.bloque_inicio ?? null }) })
+    return () => { cancelado = true }
+  }, [atletaId])
 
   useEffect(() => {
     let cancelado = false
@@ -43,7 +52,9 @@ export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso })
   const vigente = descargaVigente(lista, hoy)
 
   // La ficha muestra este aviso en el encabezado: una descarga en curso (o un error) no queda oculta al plegar.
-  const aviso = error || (vigente ? `En curso · ${textoVentanaDescarga(vigente, hoy)}` : null)
+  const semanas = cargando || error || bloque?.atletaId !== atletaId ? null : semanasSinDescarga(lista, bloque.inicio, hoy)
+  const sugerencia = semanas ? `Lleva ${semanas} semanas sin descarga: valora activarla.` : null
+  const aviso = error || (vigente ? `En curso · ${textoVentanaDescarga(vigente, hoy)}` : sugerencia)
   useEffect(() => { onAviso?.(aviso) }, [aviso, onAviso])
 
   async function activar() {
@@ -72,6 +83,7 @@ export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso })
       {!sinTitulo && <h3 className="text-lg font-bold">Semana de descarga</h3>}
 
       <div className={`${TARJETA} flex flex-col gap-3`}>
+        {sugerencia && <p role="status" className="text-sm text-alerta">{sugerencia}</p>}
         {cargando ? (
           <p className="text-suave">Cargando...</p>
         ) : vigente ? (

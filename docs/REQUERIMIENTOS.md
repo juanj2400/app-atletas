@@ -70,3 +70,4 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 - **Backlog opcional:** renombrar automáticamente los días al reordenarlos (hoy el número del nombre no cambia), mostrar el aporte de cada día al volumen de los grupos prioritarios, enlazar `routines.cycle_id` a mesociclos, indicadores en `ListaAtletas` usando `v_athlete_overview`.
 ## Progresión «Series → reps → peso»
 Sube series, luego reps y luego peso (máx. un avance por semana). Tras 2 sesiones bajo la meta baja un escalón.
+Tras 6 semanas sin descarga (desde la última o desde el inicio del bloque) el entrenador ve un aviso; él la activa.

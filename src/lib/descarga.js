@@ -35,6 +35,19 @@ export const REGLAS_DESCARGA = [
   `Dura ${DIAS_DESCARGA} días contados desde hoy. Después vuelven solas la rutina y la progresión de antes.`,
 ]
 
+export const SEMANAS_AVISO_DESCARGA = 6
+
+// Semanas completas sin descargar: desde el fin de la última no cancelada o, sin ella, desde el
+// inicio del bloque de la rutina activa. null = aún no toca, ya hay una en curso o no hay datos.
+export function semanasSinDescarga(lista, bloqueInicio, hoy) {
+  const fines = (lista ?? []).filter((d) => !d.cancelada_en).map((d) => d.fecha_fin)
+  if (fines.some((fin) => fin >= hoy)) return null
+  const desde = fines.sort().at(-1) ?? bloqueInicio
+  if (!desde) return null
+  const semanas = Math.floor(diasEntre(desde, hoy) / 7)
+  return semanas >= SEMANAS_AVISO_DESCARGA ? semanas : null
+}
+
 // Fin de la semana: inicio + 6 días (7 días con ambos extremos incluidos). Fecha local.
 export function fechaFinDescarga(inicio) {
   const [a, m, d] = inicio.split('-').map(Number)

@@ -71,3 +71,6 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 ## Progresión «Series → reps → peso»
 Sube series, luego reps y luego peso (máx. un avance por semana). Tras 2 sesiones bajo la meta baja un escalón.
 Tras 6 semanas sin descarga (desde la última o desde el inicio del bloque) el entrenador ve un aviso; él la activa.
+
+## Informe de 4 semanas (entrenador)
+Semanas lunes–domingo ya cerradas, comparadas con las 4 anteriores. Estancado = 3 o más sesiones sin superar lo anterior.

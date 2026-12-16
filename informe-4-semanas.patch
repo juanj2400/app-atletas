@@ -1,0 +1,224 @@
+diff --git a/docs/ARQUITECTURA.md b/docs/ARQUITECTURA.md
+index 7e4e8e3..c4ab7d3 100644
+--- a/docs/ARQUITECTURA.md
++++ b/docs/ARQUITECTURA.md
+@@ -144,3 +144,6 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
+ - Comidas del día: sin plantillas ni checklist de consumo. Autocálculo: 1 alimento = 1 rol y solo ajusta gramos (no sugiere alimentos); si los macros indirectos ya superan el objetivo, el alimento queda en 0 g con aviso. Menús guardados antes de la migración 25 no tienen snapshot (se ven sin macros). El seed del catálogo son valores aproximados tipo USDA, a revisar por el entrenador. Sin tests automáticos del motor (se probó con scripts manuales).
+ ## Motor «series → reps → peso» (migración 63)
+ `progresion_tipo = triple`: `series` es el máximo y `escalera.series_min` el mínimo. Lógica en `lib/motores/triple.js`; la meta se recalcula desde las series.
++
++## Informe de 4 semanas
++`admin/InformeAtleta.jsx` lee y `lib/informe.js` calcula; no guarda nada.
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index f127d91..8e41a23 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
+ 
+ ---
+ 
++## 2026-12-15 — Informe de 4 semanas (primera versión)
++- Ficha del atleta → Progreso: cumplimiento, fuerza, bienestar y notas. Sin SQL.
++
+ ## 2026-12-15 — Progresión «Series → reps → peso»
+ - Nuevo motor `triple` (`lib/motores/triple.js`), migración 63. 
+ - Aviso al entrenador tras 6 semanas sin descarga (no la activa solo).
+diff --git a/docs/REQUERIMIENTOS.md b/docs/REQUERIMIENTOS.md
+index 3f27633..6d08d8c 100644
+--- a/docs/REQUERIMIENTOS.md
++++ b/docs/REQUERIMIENTOS.md
+@@ -71,3 +71,6 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
+ ## Progresión «Series → reps → peso»
+ Sube series, luego reps y luego peso (máx. un avance por semana). Tras 2 sesiones bajo la meta baja un escalón.
+ Tras 6 semanas sin descarga (desde la última o desde el inicio del bloque) el entrenador ve un aviso; él la activa.
++
++## Informe de 4 semanas (entrenador)
++Semanas lunes–domingo ya cerradas, comparadas con las 4 anteriores. Estancado = 3 o más sesiones sin superar lo anterior.
+diff --git a/src/admin/DetalleAtleta.jsx b/src/admin/DetalleAtleta.jsx
+index 92b3bc4..ab2847c 100644
+--- a/src/admin/DetalleAtleta.jsx
++++ b/src/admin/DetalleAtleta.jsx
+@@ -30,6 +30,7 @@ import PlanNutricional from './PlanNutricional'
+ import PlanComidas from './PlanComidas'
+ import RutinasAtleta from './RutinasAtleta'
+ import DescargaAtleta from './DescargaAtleta'
++import InformeAtleta from './InformeAtleta'
+ import CiclosAtleta from './CiclosAtleta'
+ import ListaNegraAtleta from './ListaNegraAtleta'
+ import InventarioAtleta from './InventarioAtleta'
+@@ -346,6 +347,9 @@ export default function DetalleAtleta() {
+                 <div id="seccion-mediciones" className="scroll-mt-20">
+                   <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />
+                 </div>
++                <SeccionPlegable id="seccion-informe" titulo="Informe de 4 semanas" resumen="Cumplimiento, fuerza, bienestar y notas" destino={destino}>
++                  <InformeAtleta key={atleta.id} atletaId={atleta.id} />
++                </SeccionPlegable>
+                 <SeccionPlegable id="seccion-bloques" titulo="Historial de bloques" resumen="Bloques de 4 semanas" destino={destino}>
+                   <HistorialBloques atletaId={atleta.id} sinTitulo />
+                 </SeccionPlegable>
+diff --git a/src/admin/InformeAtleta.jsx b/src/admin/InformeAtleta.jsx
+new file mode 100644
+index 0000000..9ea06ae
+--- /dev/null
++++ b/src/admin/InformeAtleta.jsx
+@@ -0,0 +1,96 @@
++// Informe de 4 semanas de UN atleta (solo entrenador). Solo lee; no guarda nada.
++import { useEffect, useState } from 'react'
++import { supabase } from '../lib/supabase'
++import { traerTodo } from '../lib/cargarAlertas'
++import { formatearFechaCorta } from '../lib/fechas'
++import { formatearKg } from '../lib/progresion'
++import { BOTON_SEC, TARJETA } from '../lib/estilos'
++import { DIAS_INFORME, bienestar, fuerzaPorEjercicio, periodoInforme, sumarDias } from '../lib/informe'
++
++async function cargar(userId, p) {
++  const tabla = (nombre, columnas) => supabase.from(nombre).select(columnas).eq('user_id', userId)
++  const enPeriodo = (nombre, columnas) => traerTodo(() => tabla(nombre, columnas).gte('fecha', p.inicio).lte('fecha', p.fin).order('fecha').order('id'))
++  // Margen de un día en cada extremo (UTC); el filtro exacto por día local lo hace fuerzaPorEjercicio
++  const [series, dias, checkIns, cierres, rutinas] = await Promise.all([
++    traerTodo(() => tabla('routine_logs', 'id, exercise_id, peso_kg, repeticiones, tiempo_seg, en_descarga, realizado_en, exercises ( nombre )')
++      .eq('excluir_de_records', false).gte('realizado_en', sumarDias(p.previo, -1)).lt('realizado_en', sumarDias(p.fin, 2)).order('realizado_en').order('id')),
++    enPeriodo('routine_day_completions', 'id, fecha, nota'),
++    enPeriodo('daily_check_ins', 'id, fecha, horas_sueno, estado_animo, se_siente_recuperado'),
++    enPeriodo('exercise_closures', 'id, fecha, nota, exercises ( nombre )'),
++    traerTodo(() => tabla('routines', 'id, routine_days ( id )').eq('estado', 'activa').order('id')),
++  ])
++  return { series, dias, checkIns, cierres, planificados: (rutinas[0]?.routine_days.length ?? 0) * (DIAS_INFORME / 7) }
++}
++
++export default function InformeAtleta({ atletaId }) {
++  const [atras, setAtras] = useState(0)
++  const [res, setRes] = useState(null) // { clave, datos } | { clave, error }
++  const p = periodoInforme(atras)
++  const clave = `${atletaId}|${p.inicio}`
++
++  useEffect(() => {
++    let cancelado = false
++    cargar(atletaId, periodoInforme(atras))
++      .then((datos) => { if (!cancelado) setRes({ clave, datos }) })
++      .catch(() => { if (!cancelado) setRes({ clave, error: true }) })
++    return () => { cancelado = true }
++  }, [atletaId, atras, clave])
++
++  const listo = res?.clave === clave ? res : null
++  const d = listo?.datos
++  const fuerza = d ? fuerzaPorEjercicio(d.series, p) : []
++  const b = d ? bienestar(d.checkIns) : null
++  const notas = d ? [
++    ...d.dias.filter((x) => x.nota).map((x) => ({ ...x, titulo: 'Día' })),
++    ...d.cierres.map((x) => ({ ...x, id: `c${x.id}`, titulo: x.exercises?.nombre ?? 'Ejercicio' })),
++  ].sort((x, y) => x.fecha.localeCompare(y.fecha)) : []
++  const nombres = (estado) => fuerza.filter((f) => f.estado === estado).length
++
++  return (
++    <div className="flex flex-col gap-3">
++      <div className="flex items-center justify-between gap-2">
++        <button type="button" className={BOTON_SEC} onClick={() => setAtras(atras + 1)}>Anterior</button>
++        <p className="text-center text-sm font-semibold">{formatearFechaCorta(p.inicio)} – {formatearFechaCorta(p.fin)}</p>
++        <button type="button" className={BOTON_SEC} disabled={atras === 0} onClick={() => setAtras(atras - 1)}>Siguiente</button>
++      </div>
++      {!listo && <p role="status" className="text-sm text-suave">Cargando informe…</p>}
++      {listo?.error && <p role="alert" className="text-sm text-alerta">No se pudo cargar el informe.</p>}
++      {d && (
++        <>
++          <div className={TARJETA}>
++            <p className="font-semibold">Resumen</p>
++            <p className="text-sm">Días terminados: {d.dias.length}{d.planificados ? ` de ${d.planificados} (según la rutina actual)` : ''}.</p>
++            <p className="text-sm">Ejercicios que mejoraron: {nombres('Mejoró')}. Estancados: {nombres('Estancado')}. Bajaron: {nombres('Bajó')}.</p>
++          </div>
++          <div className={TARJETA}>
++            <p className="font-semibold">Fuerza (1RM estimado)</p>
++            {fuerza.length === 0 && <p className="text-sm text-suave">Sin series con peso en este periodo.</p>}
++            <ul className="text-sm">
++              {fuerza.map((f) => (
++                <li key={f.nombre} className="flex justify-between gap-2 border-t border-borde py-1">
++                  <span>{f.nombre}</span>
++                  <span className="text-right">{f.antes ? `${formatearKg(f.antes)} → ` : ''}{formatearKg(f.ahora)} kg · {f.estado}</span>
++                </li>
++              ))}
++            </ul>
++          </div>
++          <div className={TARJETA}>
++            <p className="font-semibold">Bienestar</p>
++            {b.registros === 0 ? <p className="text-sm text-suave">Sin check-ins en este periodo.</p> : (
++              <p className="text-sm">
++                Check-ins: {b.registros} de {DIAS_INFORME}. Sueño: {b.sueno == null ? 'sin datos' : `${formatearKg(b.sueno)} h`}. Recuperado: {b.recuperadoPct == null ? 'sin datos' : `${b.recuperadoPct} %`}. Ánimo: 😄 {b.animo.bien} · 😐 {b.animo.regular} · 😞 {b.animo.mal}.
++              </p>
++            )}
++          </div>
++          <div className={TARJETA}>
++            <p className="font-semibold">Notas</p>
++            {notas.length === 0 && <p className="text-sm text-suave">Sin notas.</p>}
++            <ul className="text-sm">
++              {notas.map((n) => <li key={n.id} className="border-t border-borde py-1">{formatearFechaCorta(n.fecha)} · {n.titulo}: {n.nota}</li>)}
++            </ul>
++          </div>
++        </>
++      )}
++    </div>
++  )
++}
+diff --git a/src/lib/informe.js b/src/lib/informe.js
+new file mode 100644
+index 0000000..f800d55
+--- /dev/null
++++ b/src/lib/informe.js
+@@ -0,0 +1,58 @@
++// Informe de 4 semanas (lunes a domingo). Funciones puras: reciben datos ya cargados.
++import { estimar1RM } from './motores/comun.js'
++import { fechaLocalISO, inicioSemanaISO } from './fechas.js'
++
++export const DIAS_INFORME = 28
++export const SESIONES_PARA_ESTANCADO = 3 // criterio propio
++const SUBE = 1.005
++const BAJA = 0.975
++
++export function sumarDias(iso, n) {
++  const [a, m, d] = iso.split('-').map(Number)
++  return fechaLocalISO(new Date(a, m - 1, d + n))
++}
++
++// atras = 0: las últimas 4 semanas completas. `previo` es el inicio del periodo anterior.
++export function periodoInforme(atras = 0, hoy = new Date()) {
++  const fin = sumarDias(inicioSemanaISO(hoy), -1 - atras * DIAS_INFORME)
++  const inicio = sumarDias(fin, 1 - DIAS_INFORME)
++  return { inicio, fin, previo: sumarDias(inicio, -DIAS_INFORME) }
++}
++
++// Compara el mejor 1RM estimado de cada ejercicio con el del periodo anterior.
++export function fuerzaPorEjercicio(series, { inicio, fin, previo }) {
++  const mapa = new Map()
++  for (const s of series) {
++    if (s.tiempo_seg != null || s.en_descarga) continue
++    const fecha = fechaLocalISO(new Date(s.realizado_en))
++    const valor = estimar1RM(Number(s.peso_kg), Number(s.repeticiones))
++    if (valor == null || fecha < previo || fecha > fin) continue
++    const e = mapa.get(s.exercise_id) ?? { nombre: s.exercises?.nombre ?? 'Ejercicio', antes: 0, ahora: 0, dias: new Set() }
++    if (fecha < inicio) e.antes = Math.max(e.antes, valor)
++    else { e.ahora = Math.max(e.ahora, valor); e.dias.add(fecha) }
++    mapa.set(s.exercise_id, e)
++  }
++  return [...mapa.values()].filter((e) => e.ahora > 0).map(({ nombre, antes, ahora, dias }) => {
++    let estado = 'Sin comparación'
++    if (antes > 0) {
++      if (ahora > antes * SUBE) estado = 'Mejoró'
++      else if (ahora < antes * BAJA) estado = 'Bajó'
++      else estado = dias.size >= SESIONES_PARA_ESTANCADO ? 'Estancado' : 'Igual'
++    }
++    return { nombre, antes, ahora, estado }
++  }).sort((a, b) => a.nombre.localeCompare(b.nombre))
++}
++
++// Los días o datos sin anotar no se inventan: los promedios salen solo de lo registrado.
++export function bienestar(checkIns) {
++  const horas = checkIns.filter((c) => c.horas_sueno != null).map((c) => Number(c.horas_sueno))
++  const rec = checkIns.filter((c) => c.se_siente_recuperado != null)
++  const animo = { bien: 0, regular: 0, mal: 0 }
++  for (const c of checkIns) if (c.estado_animo in animo) animo[c.estado_animo]++
++  return {
++    registros: checkIns.length,
++    sueno: horas.length ? Math.round((horas.reduce((a, b) => a + b, 0) / horas.length) * 10) / 10 : null,
++    recuperadoPct: rec.length ? Math.round((rec.filter((c) => c.se_siente_recuperado).length / rec.length) * 100) : null,
++    animo,
++  }
++}

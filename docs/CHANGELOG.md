@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Informe de 4 semanas (primera versión)
+- Ficha del atleta → Progreso: cumplimiento, fuerza, bienestar y notas. Sin SQL.
+
 ## 2026-12-15 — Progresión «Series → reps → peso»
 - Nuevo motor `triple` (`lib/motores/triple.js`), migración 63. 
 - Aviso al entrenador tras 6 semanas sin descarga (no la activa solo).

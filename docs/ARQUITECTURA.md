@@ -144,3 +144,6 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 - Comidas del día: sin plantillas ni checklist de consumo. Autocálculo: 1 alimento = 1 rol y solo ajusta gramos (no sugiere alimentos); si los macros indirectos ya superan el objetivo, el alimento queda en 0 g con aviso. Menús guardados antes de la migración 25 no tienen snapshot (se ven sin macros). El seed del catálogo son valores aproximados tipo USDA, a revisar por el entrenador. Sin tests automáticos del motor (se probó con scripts manuales).
 ## Motor «series → reps → peso» (migración 63)
 `progresion_tipo = triple`: `series` es el máximo y `escalera.series_min` el mínimo. Lógica en `lib/motores/triple.js`; la meta se recalcula desde las series.
+
+## Informe de 4 semanas
+`admin/InformeAtleta.jsx` lee y `lib/informe.js` calcula; no guarda nada.

@@ -30,6 +30,7 @@ import PlanNutricional from './PlanNutricional'
 import PlanComidas from './PlanComidas'
 import RutinasAtleta from './RutinasAtleta'
 import DescargaAtleta from './DescargaAtleta'
+import InformeAtleta from './InformeAtleta'
 import CiclosAtleta from './CiclosAtleta'
 import ListaNegraAtleta from './ListaNegraAtleta'
 import InventarioAtleta from './InventarioAtleta'
@@ -346,6 +347,9 @@ export default function DetalleAtleta() {
                 <div id="seccion-mediciones" className="scroll-mt-20">
                   <Mediciones atletaId={atleta.id} versionPlan={versionPlan} />
                 </div>
+                <SeccionPlegable id="seccion-informe" titulo="Informe de 4 semanas" resumen="Cumplimiento, fuerza, bienestar y notas" destino={destino}>
+                  <InformeAtleta key={atleta.id} atletaId={atleta.id} />
+                </SeccionPlegable>
                 <SeccionPlegable id="seccion-bloques" titulo="Historial de bloques" resumen="Bloques de 4 semanas" destino={destino}>
                   <HistorialBloques atletaId={atleta.id} sinTitulo />
                 </SeccionPlegable>

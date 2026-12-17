@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Resumen en dos columnas en escritorio
+- Desde 1280 px: indicadores a la izquierda y check-ins a la derecha.
+
 ## 2026-12-15 — Aviso de descarga en la lista
 - La lista de atletas también avisa tras 6 semanas sin descarga.
 

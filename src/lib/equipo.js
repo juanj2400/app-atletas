@@ -66,10 +66,10 @@ export const cumpleRequisitos = (ejercicio, inventario) =>
 // Tope de kg del implemento del ejercicio en ese lugar (null = sin tope declarado).
 export const pesoMaximoDe = (ejercicio, inventario) => inventario?.get(ejercicio?.implemento) ?? null
 
-// Tope que debe respetar el motor en una fila de la rutina: solo hipertrofia en la opción B (casa).
+// Tope que debe respetar el motor en una fila de la rutina: hipertrofia y series→reps→peso, en la opción B (casa).
 // filasEquipo: athlete_equipment del atleta. Mancuernas: kg por mancuerna, igual que se anota la serie.
 export function topeEnCasa(fila, implemento, filasEquipo) {
-  if (fila?.progresion_tipo !== 'hipertrofia' || fila.opcion !== 'B') return null
+  if (!['hipertrofia', 'triple'].includes(fila?.progresion_tipo) || fila.opcion !== 'B') return null
   return pesoMaximoDe({ implemento }, inventarioDe(filasEquipo, 'casa'))
 }
 

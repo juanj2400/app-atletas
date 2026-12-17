@@ -85,21 +85,24 @@ function metaTriple(fila, sesiones, base, incrementoKg) {
   const { reps_min: repsMin, reps_max: repsMax, series: seriesMax } = fila
   if (repsMin == null || repsMax == null) return null
   const seriesMin = Math.min(seriesMax, Number(fila.escalera?.series_min) || Math.max(1, seriesMax - 2))
+  const tope = numero(fila.motorDatos?.pesoMaxKg) // casa (opción B) con tope declarado
   let estado = {}
   for (const s of sesiones) {
-    estado = progresarTriple(estado, { seriesMin, seriesMax, repsMin, repsMax, incrementoKg }, { ...s, semana: lunesDe(s.fecha) })
+    estado = progresarTriple(estado, { seriesMin, seriesMax, repsMin, repsMax, incrementoKg, pesoMaxKg: tope }, { ...s, semana: lunesDe(s.fecha) })
   }
   const notas = {
     serie: 'Cumpliste: hoy sumas una serie.',
     rep: 'Cumpliste: hoy sumas una repetición por serie.',
     peso: 'Completaste el tope: sube el peso y vuelve al mínimo.',
     repetir: 'Faltaron repeticiones: repite la meta.',
+    tope: 'Ya usas el máximo de casa: mantén el peso y suma una repetición.',
     retroceso: 'Dos sesiones bajo la meta: bajas un escalón.',
   }
+  const pesoMeta = estado.peso ?? numero(fila.peso_inicial_kg) ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg)
   return meta(fila, {
     series: estado.series ?? seriesMin,
     reps: estado.reps ?? repsMin,
-    peso_kg: estado.peso ?? numero(fila.peso_inicial_kg) ?? numero(base?.peso_trabajo_kg) ?? numero(fila.peso_sugerido_kg),
+    peso_kg: tope != null && pesoMeta != null ? Math.min(pesoMeta, tope) : pesoMeta,
     nota: notas[estado.decision] ?? 'Punto de partida: completa todas las series.',
     estado: { exercise_id: fila.exercise_id },
   })

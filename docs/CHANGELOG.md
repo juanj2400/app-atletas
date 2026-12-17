@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Tope de casa en «Series → reps → peso»
+- En opción B no supera el peso máximo declarado; en el tope suma repeticiones.
+
 ## 2026-12-15 — Entrenar: un ejercicio abierto a la vez
 - Se despliega el ejercicio en curso; los demás quedan en una línea.
 

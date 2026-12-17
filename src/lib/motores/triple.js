@@ -6,7 +6,8 @@ import { rebajarCarga, redondearACarga, seriesValidas, sesionValida } from './co
 
 export const FALLOS_PARA_RETROCEDER = 2
 
-// p: { seriesMin, seriesMax, repsMin, repsMax, incrementoKg }; sesion.semana = lunes ISO
+// Con tope de peso (pesoMaxKg, casa) nunca propone más: ya en el tope, suma repeticiones.
+// p: { seriesMin, seriesMax, repsMin, repsMax, incrementoKg, pesoMaxKg }; sesion.semana = lunes ISO
 export function progresarTriple(estado, p, sesion) {
   const series = estado.series ?? p.seriesMin
   const reps = estado.reps ?? p.repsMin
@@ -15,16 +16,18 @@ export function progresarTriple(estado, p, sesion) {
     .map((s) => ({ peso: Number(s.peso_kg), reps: Number(s.repeticiones) }))
     .sort((a, b) => b.peso - a.peso || b.reps - a.reps)
     .slice(0, series)
-  const peso = hechas[0].peso
+  const tope = p.pesoMaxKg > 0 ? Number(p.pesoMaxKg) : Infinity
+  const peso = Math.min(hechas[0].peso, tope)
   const base = { ...estado, series, reps, peso }
 
-  if (hechas.every((s) => s.peso === peso && s.reps >= reps)) {
+  if (hechas.every((s) => s.peso === hechas[0].peso && s.reps >= reps)) {
     const ok = { ...base, fallos: 0 }
     if (estado.semanaAvance === sesion.semana) return ok
     const avance = { ...ok, semanaAvance: sesion.semana }
     if (series < p.seriesMax) return { ...avance, series: series + 1, decision: 'serie' }
     if (reps < p.repsMax) return { ...avance, reps: reps + 1, decision: 'rep' }
-    return { ...avance, series: p.seriesMin, reps: p.repsMin, peso: redondearACarga(peso + p.incrementoKg, p.incrementoKg), decision: 'peso' }
+    if (peso >= tope) return { ...avance, reps: reps + 1, decision: 'tope' }
+    return { ...avance, series: p.seriesMin, reps: p.repsMin, peso: Math.min(redondearACarga(peso + p.incrementoKg, p.incrementoKg), tope), decision: 'peso' }
   }
 
   const fallos = (estado.fallos ?? 0) + 1

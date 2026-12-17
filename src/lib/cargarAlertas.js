@@ -32,5 +32,7 @@ export async function cargarAlertasProgresion(hoy = fechaLocalISO()) {
   }
   const equipo = await traerTodo(() => supabase.from('athlete_equipment')
     .select('user_id, ubicacion, equipo, peso_max_kg').eq('ubicacion', 'casa').order('user_id').order('equipo'))
-  return alertasPorAtleta(rutinas, logs, hoy, equipo)
+  const descargas = await traerTodo(() => supabase.from('deload_weeks')
+    .select('id, user_id, fecha_fin, cancelada_en').order('id'))
+  return alertasPorAtleta(rutinas, logs, hoy, equipo, descargas)
 }

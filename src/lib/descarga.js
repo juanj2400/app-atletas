@@ -15,11 +15,11 @@
 //
 // Fechas: todas son "YYYY-MM-DD" LOCAL (nunca new Date("YYYY-MM-DD")).
 // =====================================================================
-import { bloqueDe } from './bloques'
-import { diasEntre } from './ciclos'
-import { fechaLocalISO, formatearFecha } from './fechas'
-import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor'
-import { calcularMeta, formatearKg, textoMeta } from './progresion'
+import { bloqueDe } from './bloques.js'
+import { diasEntre } from './ciclos.js'
+import { fechaLocalISO, formatearFecha } from './fechas.js'
+import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor.js'
+import { calcularMeta, formatearKg, textoMeta } from './progresion.js'
 
 export const DIAS_DESCARGA = 7
 export const FACTOR_SERIES = 0.6

@@ -7,6 +7,7 @@ import { alertasEntrenador } from './motores/alertas.js'
 import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor.js'
 import { frecuenciaFuerzaPorFila } from './motores/frecuenciaFuerza.js'
 import { topeEnCasa } from './equipo.js'
+import { semanasSinDescarga } from './descarga.js'
 
 // Cuánto historial se lee para la lista (criterio propio: unas 17 semanas).
 export const DIAS_HISTORIAL_ALERTAS = 120
@@ -18,7 +19,7 @@ export const filasConMotor = (rutinas) => (rutinas ?? [])
 
 // rutinas: activas, con { user_id, bloque_inicio, routine_days: [{ routine_exercises }] }.
 // logs: series de esas filas. equipo: filas de athlete_equipment (con user_id). Devuelve Map(user_id -> [{ nombre, tipo, texto }]).
-export function alertasPorAtleta(rutinas, logs, hoy, equipo = []) {
+export function alertasPorAtleta(rutinas, logs, hoy, equipo = [], descargas = []) {
   const porFila = new Map()
   for (const l of logs ?? []) {
     if (!porFila.has(l.routine_exercise_id)) porFila.set(l.routine_exercise_id, [])
@@ -43,6 +44,8 @@ export function alertasPorAtleta(rutinas, logs, hoy, equipo = []) {
         alertas.push({ nombre: fila.exercises?.nombre ?? 'Ejercicio', tipo: a.tipo, texto: a.texto })
       }
     }
+    const semanas = semanasSinDescarga(descargas.filter((d) => d.user_id === rutina.user_id), rutina.bloque_inicio, hoy)
+    if (semanas) alertas.push({ tipo: 'descarga', semanas })
     if (alertas.length) salida.set(rutina.user_id, alertas)
   }
   return salida
@@ -53,8 +56,13 @@ const MOTIVO = { estancamiento: 'sin avanzar', fallos_tecnicos: 'fallos técnico
 // «Progresión: Sentadilla (sin avanzar) · Arranque (fallos técnicos) · y 1 más»
 export function textoAlertasLista(alertas) {
   if (!alertas?.length) return ''
-  const partes = alertas.slice(0, MAX_NOMBRES_EN_LISTA).map((a) => `${a.nombre} (${MOTIVO[a.tipo] ?? a.tipo})`)
-  const resto = alertas.length - partes.length
+  const progresion = alertas.filter((a) => a.tipo !== 'descarga')
+  const partes = progresion.slice(0, MAX_NOMBRES_EN_LISTA).map((a) => `${a.nombre} (${MOTIVO[a.tipo] ?? a.tipo})`)
+  const resto = progresion.length - partes.length
   if (resto > 0) partes.push(`y ${resto} más`)
-  return `Progresión: ${partes.join(' · ')}`
+  const descarga = alertas.find((a) => a.tipo === 'descarga')
+  return [
+    partes.length ? `Progresión: ${partes.join(' · ')}` : '',
+    descarga ? `${descarga.semanas} semanas sin descarga` : '',
+  ].filter(Boolean).join(' · ')
 }

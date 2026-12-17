@@ -3,7 +3,7 @@
 // Funciones puras. Cuando la rutina NO es híbrida (routines.modo_hibrido = false)
 // todo funciona como siempre: una sola lista, sin bloques.
 // =====================================================================
-import { OPCIONES, etiquetaOpcion, filasDeOpcion, usaOpciones } from './opcionesRutina'
+import { OPCIONES, etiquetaOpcion, filasDeOpcion, usaOpciones } from './opcionesRutina.js'
 
 // Halterofilia va primero: se entrena antes, con el atleta fresco y la técnica limpia.
 export const BLOQUES = [

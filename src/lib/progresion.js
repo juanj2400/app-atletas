@@ -5,7 +5,7 @@
 // isométricos ('carga') y los textos de la meta.
 // =====================================================================
 
-import { textoTiempo } from './isometricos'
+import { textoTiempo } from './isometricos.js'
 
 export const SISTEMAS_PROGRESION = [
   { valor: 'ninguna', texto: 'Sin progresión automática' },

@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Aviso de descarga en la lista
+- La lista de atletas también avisa tras 6 semanas sin descarga.
+
 ## 2026-12-15 — Tope de casa en «Series → reps → peso»
 - En opción B no supera el peso máximo declarado; en el tope suma repeticiones.
 

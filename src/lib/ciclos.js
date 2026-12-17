@@ -7,7 +7,7 @@
 // como texto. "Hoy" se calcula en el celular (hora local), NO en UTC: por eso este
 // cálculo se hace aquí y no en la vista v_current_training_cycle de la base de datos.
 // =====================================================================
-import { formatearFechaCorta } from './fechas'
+import { formatearFechaCorta } from './fechas.js'
 
 export const FASES_SUGERIDAS = ['Acumulación', 'Intensificación', 'Realización', 'Descarga', 'Transición']
 

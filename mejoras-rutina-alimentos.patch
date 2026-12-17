@@ -1,0 +1,518 @@
+diff --git a/.gitignore b/.gitignore
+index 11f5d91..45a0def 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -14,3 +14,4 @@ dev-dist
+ !.vscode/extensions.json
+ # Los .zip con entregas de cambios no van al repositorio.
+ *.zip
++alimentos_revision.csv
+diff --git a/AGENTS.md b/AGENTS.md
+index 7e2e602..c9d2af6 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -70,7 +70,7 @@ React 19 + Vite 8 · Tailwind CSS 4 (`src/index.css` con `@theme`) · PWA (`vite
+ 26. **Novedades para el entrenador (migración 42):** «novedad» = actividad del atleta posterior a la última vez que ESE administrador abrió su resumen (`athlete_seen`, una fila por admin y atleta; cada admin tiene su propio «visto»). Se escribe SOLO con la RPC `marcar_atleta_visto` (la tabla no tiene políticas de escritura) y se lee con `novedades_atletas()` (una fila por atleta con conteos de check-ins, series, días de rutina, cierres con nota y cambios de alimentos; solo admin). Ventana: desde `visto_en`; 7 días si nunca lo vio; tope de 14 (constantes en SQL y `lib/novedades.js`: sincronizarlas). Es informativo: no bloquea nada, y si falta la tabla o la RPC la lista y la ficha deben seguir funcionando sin puntos ni resumen. Lo que hace el propio entrenador no es novedad. `DetalleAtleta` carga el detalle con `useNovedadesAtleta` (no en la pestaña) y marca como visto tras 1,5 s con el resumen a la vista.
+ 27. **El entrenador registra POR el atleta (sin migración):** `Entrenar` y `EntrenarDia` aceptan la prop `atleta`; con ella escriben y leen con `usuarioId = atleta.id` y navegan por `/admin/atletas/:id/entrenar`. NUNCA usar `perfil.id` directamente en esas pantallas: usar `usuarioId`. La cola offline va por `userId` del atleta y se sincroniza con `useSincronizacion(atleta.id)` (solo mientras `RegistrarEntrenamiento` está abierta). Al salir se marca al atleta como visto (invariante 26). No ampliar a check-in ni nutrición sin revisar sus políticas.
+ 28. **Opciones A/B (migración 43):** la opción es una variante del mismo día (`opcion` en `routine_exercises` y `routine_cardio`), no un día nuevo. Sin `routines.usa_opciones` todo es A; fila sin `opcion` = A. A o B completan el mismo día. El volumen semanal cuenta SOLO la A. Usa siempre `lib/opcionesRutina.js` para filtrar por opción. Si agregas columnas a `routine_exercises` o `routine_cardio`, actualiza también `copiar_opcion_a_en_b` (además de `duplicate_*`, `foto_rutina` y `compararFotos`).
+-29. **Asistente de rutinas (migración 44):** `generarRutina` (`lib/generadorRutina.js`) es pura y NO inventa datos del atleta: sin marca de RM no hay kilos y se avisa. La rutina se guarda SOLO con la RPC `crear_rutina_guiada` (todo o nada, en borrador); no validar reglas en la RPC: las imponen los CHECK/triggers. Si cambian columnas de `routine_exercises` o `routine_cardio`, actualiza también esa RPC y el generador. Sus opciones de afinado (duración, preferencia, implementos, incluir/excluir ejercicios) son entradas opcionales de `generarRutina` sin SQL: con valores neutros el resultado no cambia; las constantes de partida (`EJERCICIOS_POR_DURACION`, `MAX_INCLUIDOS`) son criterio propio.
++29. **Asistente de rutinas (migración 44):** `generarRutina` (`lib/generadorRutina.js`) es pura y NO inventa datos del atleta: sin marca de RM no hay kilos y se avisa. La rutina se guarda SOLO con la RPC `crear_rutina_guiada` (todo o nada, en borrador); no validar reglas en la RPC: las imponen los CHECK/triggers. Si cambian columnas de `routine_exercises` o `routine_cardio`, actualiza también esa RPC y el generador. Sus opciones de afinado (duración, preferencia, implementos, incluir/excluir ejercicios) son entradas opcionales de `generarRutina` sin SQL: con valores neutros el resultado no cambia; las constantes de partida (`EJERCICIOS_POR_DURACION`, `MAX_INCLUIDOS`) son criterio propio. Los cambios a mano sobre la propuesta (`lib/ajustesAsistente.js`, puro) se aplican encima del resultado y son los que se guardan. Alimentos de tiendas: solo entran por `scripts/importar_alimentos.mjs` con revisión contra la etiqueta (datos ODbL: conservar la atribución).
+ 30. **Ejercicios isométricos (migración 46):** `exercises.es_isometrico` (ortogonal a `tipo_ejercicio`) y `tiempo_seg` (1–3600) en `routine_exercises` y `routine_logs`. Un isométrico solo tiene series + tiempo fijo por serie + peso opcional (`peso_sugerido_kg`); progresión `'ninguna'` o `'carga'` (sube kg al completar el tiempo en todas las series); sin reps, RPE, porcentaje ni 1RM. Sus series se guardan con `repeticiones = 1` y `rpe = null` (lo fuerzan triggers). No se puede reemplazar isométrico↔no isométrico ni cambiar `es_isometrico` con uso. Si cambian columnas de `routine_exercises`, `tiempo_seg` ya está en `duplicate_routine`, `duplicate_routine_day`, `copiar_opcion_a_en_b`, `foto_rutina`/`compararFotos` y `crear_rutina_guiada`. El asistente (`generadorRutina.js`) EXCLUYE isométricos. Lógica en `lib/isometricos.js`. **Récords:** el récord de un isométrico es el TIEMPO (mayor peso y, con él, mayor tiempo), calculado en el cliente desde `routine_logs.tiempo_seg` (`lib/records.js`: `mejorMarcaTiempo`, `calcularEvolucionTiempo`, `mejoresTiemposPorPeso`); las vistas `v_athlete_prs`/`v_best_reps_by_weight` siguen mostrándolos como «× 1» y NO se usan para mostrarlos. **Halterofilia:** nunca lleva pausa en máximo estiramiento (el editor la oculta y guarda `false`).
+ 31. **«Qué debo sentir» (migración 47):** en la tarjeta del ejercicio del atleta (`EntrenarDia.jsx`) reemplaza a «Cómo se hace»: muestra los músculos de `exercise_muscles` (factor 1 = «Trabaja», <1 = «Ayudan»; lógica pura en `lib/queDeboSentir.js`, nombres de `muscle_groups`) y `exercises.pista_sensacion` (opcional, ≤300 car., la escribe el entrenador en `FormEjercicio`). `exercises.descripcion` se conserva en la base y en el formulario admin, pero el atleta ya NO la ve. Si fallan las consultas de músculos, el día se entrena igual.
+ 32. **Eliminar ejercicios de la biblioteca:** solo se elimina un ejercicio SIN uso (ni en rutinas, ni series, ni `exercise_closures`; `EliminarEjercicio.jsx`). Con uso se propone marcarlo `restringido`. No existe borrado forzado/en cascada del historial: no se agrega sin migración, aviso destructivo y autorización expresa. Las claves `on delete restrict` de `routine_exercises`, `routine_logs` y `exercise_closures` son la barrera final.
+diff --git a/docs/ARQUITECTURA.md b/docs/ARQUITECTURA.md
+index c4ab7d3..546a7f8 100644
+--- a/docs/ARQUITECTURA.md
++++ b/docs/ARQUITECTURA.md
+@@ -147,3 +147,7 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
+ 
+ ## Informe de 4 semanas
+ `admin/InformeAtleta.jsx` lee y `lib/informe.js` calcula; no guarda nada.
++
++## Asistente de rutina: ajustes y alimentos de tiendas
++- `src/lib/ajustesAsistente.js` + `src/admin/FilaPropuesta.jsx`: cambios sobre la propuesta antes de llamar `crear_rutina_guiada`.
++- `scripts/importar_alimentos.mjs` (Node, sin dependencias): Open Food Facts → CSV de revisión → `supabase/sql/migracion_64_alimentos_tiendas.sql`.
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index 576e0d5..a763628 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
+ 
+ ---
+ 
++## 2026-12-16 — Ajustar la propuesta del asistente e importar alimentos de tiendas
++- `feat`: en la vista previa del asistente, «Ajustar» cambia series, repeticiones, peso/RM/% y permite reemplazar el ejercicio antes de crear la rutina. Sin SQL.
++- `feat`: `scripts/importar_alimentos.mjs` trae productos de D1 y Ara desde Open Food Facts a un CSV para revisarlos contra la etiqueta y genera el SQL solo con los aprobados.
++
+ ## 2026-12-15 — Resumen en dos columnas en escritorio
+ - Desde 1280 px: indicadores a la izquierda y check-ins a la derecha.
+ 
+diff --git a/docs/REQUERIMIENTOS.md b/docs/REQUERIMIENTOS.md
+index 9494c00..36072fd 100644
+--- a/docs/REQUERIMIENTOS.md
++++ b/docs/REQUERIMIENTOS.md
+@@ -36,6 +36,9 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
+ - **Catálogo de alimentos (`/admin/alimentos`):** crear/editar/desactivar alimentos con macros por 100 g, estado (crudo/cocido/n/a; el cocido se enlaza solo a su crudo), categoría y macro dominante (automática); búsqueda y filtros por categoría/estado con carga ligera (30 por vez, "Ver más"). Sin IA. Seed inicial de ~92 alimentos (proteínas, carbohidratos, legumbres, grasas, lácteos, frutas, verduras); las migraciones 27 y 37 amplían el catálogo, la 37 con 50 **platos compuestos o elaborados** (hamburguesas, pizza, empanadas, sándwiches, platos colombianos, sopas, pastas, desayunos y postres) con macros aproximados por 100 g y porción genérica, ajustables desde esta pantalla. **Buscadores sin duplicados:** al armar comidas los naturales aparecen una sola vez, en crudo; los procesados (hamburguesa, pizza, Doritos...) con su presentación única; el entrenador pasa un alimento a cocido con «Pasar a cocido» en la fila del menú (convierte los gramos si estaban fijados), y el catálogo sigue mostrando crudos y cocidos para editarlos.
+ - **Biblioteca de ejercicios (`/admin/ejercicios`):** crear/editar ejercicios (`tipo_ejercicio`, **implemento** y **básico de fuerza/hipertrofia/resistencia** —máx. 3 por objetivo, la base lo valida—, video http/https, restringido global) y asignar músculos principales (1.0) / secundarios (0.5). **Eliminar ejercicios:** el botón «Eliminar» revisa primero si el ejercicio está en rutinas, tiene series registradas o cierres de ejercicio; si se usa NO deja eliminarlo (se perdería historial), muestra cuántos usos tiene y propone marcarlo como restringido; si no se usa, pide confirmación y lo borra (sus músculos y su aparición en listas negras se borran solos). Hay 15 grupos musculares, incluido **Aductores** (migración 37), que también cuenta en el volumen semanal y en los objetivos de volumen. La migración 37 suma 71 ejercicios de musculación (aductores, pecho, espalda, hombros, brazos, piernas, glúteos, pantorrillas, core y funcionales); los aislados y accesorios nuevos no estiman 1RM (solo récord de peso/reps), y solo 7 levantamientos principales conservan `calcula_1rm`.
+ 
++- **Ajustar antes de crear (2026-12-16):** en la vista previa del asistente cada ejercicio tiene «Ajustar»: series, repeticiones, peso inicial (o RM y % del RM en halterofilia) y «Reemplazar ejercicio». Al reemplazar se reinician peso, RM y nota. Con un valor no válido o un ejercicio repetido en el mismo día no se puede crear.
++- **Alimentos de D1 y Ara (2026-12-16):** se cargan con `node scripts/importar_alimentos.mjs` (fuente Open Food Facts, ODbL); solo entran las filas que el entrenador marca «si» tras compararlas con la etiqueta. No se duplican nombres ya existentes.
++
+ ## 3. Reglas de Negocio Clave
+ - **Implemento y salto de carga:** el implemento del ejercicio (migración 40) solo sugiere el salto con el que nace `incremento_kg` en la rutina; la progresión (`calcularMeta`) usa siempre `incremento_kg`, nunca el implemento, así que cambiar o borrar el implemento no altera metas ya armadas. Los implementos se clasificaron al inicio por el nombre del ejercicio (criterio simple): revisa los «Sin clasificar». **Bloques:** halterofilia y musculación son bloques de la rutina híbrida y el cardio es un apartado aparte por día; los básicos de fuerza, hipertrofia y resistencia viven en musculación (la halterofilia y el cardio no cuentan como básicos).
+ - **Marca de partida (migración 51):** fuerza y halterofilia calculan solas el 1RM desde las series (10 reps o menos si las hay). Un ejercicio nuevo usa el primer día como calibración. El RM escrito por el entrenador en halterofilia manda.
+diff --git a/scripts/importar_alimentos.mjs b/scripts/importar_alimentos.mjs
+new file mode 100644
+index 0000000..4ae8c67
+--- /dev/null
++++ b/scripts/importar_alimentos.mjs
+@@ -0,0 +1,174 @@
++// =====================================================================
++// scripts/importar_alimentos.mjs — productos de D1 y Ara desde Open Food Facts (datos abiertos, licencia ODbL).
++//
++// Open Food Facts lo llena la gente y puede tener errores, así que NADA entra solo:
++//   1) node scripts/importar_alimentos.mjs descargar     -> crea alimentos_revision.csv
++//   2) Abre el CSV, compara cada fila con la etiqueta (columna `ficha` trae la foto) y escribe «si» en `revisado`.
++//   3) node scripts/importar_alimentos.mjs sql           -> crea supabase/sql/migracion_64_alimentos_tiendas.sql
++// Sin dependencias. Los valores son por 100 g (o por 100 ml en líquidos).
++// =====================================================================
++import { existsSync, readFileSync, writeFileSync } from 'node:fs'
++import { pathToFileURL } from 'node:url'
++
++export const TIENDAS = ['d1', 'ara']
++const CSV = 'alimentos_revision.csv'
++const SQL = 'supabase/sql/migracion_64_alimentos_tiendas.sql'
++const CATEGORIAS = ['proteina', 'carbohidrato', 'grasa', 'lacteo', 'fruta', 'verdura', 'legumbre', 'otro']
++const COLUMNAS = ['revisado', 'nombre', 'categoria', 'calorias', 'proteina_g', 'carbohidratos_g', 'grasas_g', 'avisos', 'tienda', 'codigo', 'ficha']
++
++const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
++const claveNombre = (s) => sinTildes(s).replace(/[^a-z0-9]+/g, ' ').trim()
++const uno = (n) => Math.round(n * 10) / 10
++const numero = (v) => (v === undefined || v === null || String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.')))
++
++function categoriaDe(etiquetas = []) {
++  const t = etiquetas.join(' ')
++  const reglas = [['lacteo', /dair|milk|yogurt|cheese/], ['legumbre', /legume|bean|lentil/], ['fruta', /en:fruits\b/], ['verdura', /vegetables-based|en:vegetables\b/],
++    ['proteina', /meats|fishes|seafood|eggs|tuna/], ['grasa', /fats|oils|nuts/], ['carbohidrato', /cereal|bread|pasta|rice|biscuit|potato/]]
++  return reglas.find(([, r]) => r.test(t))?.[0] ?? 'otro'
++}
++
++// Revisa una fila. Devuelve { datos, errores, avisos }: con errores no entra.
++export function revisarValores(fila) {
++  const errores = []
++  const avisos = []
++  const nombre = String(fila.nombre ?? '').trim()
++  if (nombre.length < 2 || nombre.length > 80) errores.push('nombre de 2 a 80 letras')
++  if (!CATEGORIAS.includes(fila.categoria)) errores.push('categoría no válida')
++  const [k, p, c, g] = ['calorias', 'proteina_g', 'carbohidratos_g', 'grasas_g'].map((x) => uno(numero(fila[x])))
++  if (![k, p, c, g].every((n) => Number.isFinite(n) && n >= 0)) errores.push('faltan valores nutricionales')
++  else {
++    if (k > 1000 || p > 100 || c > 100 || g > 100 || p + c + g > 100.5) errores.push('valores imposibles por 100 g')
++    const estimadas = 4 * p + 4 * c + 9 * g
++    if (Math.abs(k - estimadas) > 20 && Math.abs(k - estimadas) > 0.2 * Math.max(k, 1)) avisos.push(`calorías no cuadran con los macros (saldrían ${Math.round(estimadas)})`)
++  }
++  return { datos: { nombre, categoria: fila.categoria, calorias: k, proteina_g: p, carbohidratos_g: c, grasas_g: g }, errores, avisos }
++}
++
++// Producto de la API -> fila del CSV (o null si no sirve).
++export function filaDeProducto(prod, tienda) {
++  const n = prod.nutriments ?? {}
++  const marca = String(prod.brands ?? '').split(',')[0].trim()
++  const base = String(prod.product_name_es || prod.product_name || '').trim()
++  if (!base || !prod.code) return null
++  const conMarca = marca && !claveNombre(base).includes(claveNombre(marca)) ? `${base} (${marca})` : base
++  const fila = {
++    revisado: '', nombre: conMarca.slice(0, 80), categoria: categoriaDe(prod.categories_tags),
++    calorias: n['energy-kcal_100g'], proteina_g: n.proteins_100g, carbohidratos_g: n.carbohydrates_100g, grasas_g: n.fat_100g,
++    tienda, codigo: prod.code, ficha: `https://world.openfoodfacts.org/product/${prod.code}`,
++  }
++  const r = revisarValores(fila)
++  if (r.errores.length) return null
++  return { ...fila, ...r.datos, avisos: r.avisos.join('; ') }
++}
++
++// Un solo registro por producto (mismo código o mismo nombre). Si los valores difieren, lo avisa.
++export function sinDuplicados(filas) {
++  const porCodigo = new Map()
++  const porNombre = new Map()
++  const salida = []
++  for (const f of filas) {
++    if (porCodigo.has(f.codigo)) continue
++    porCodigo.set(f.codigo, f)
++    const previa = porNombre.get(claveNombre(f.nombre))
++    if (previa) {
++      const distinto = ['calorias', 'proteina_g', 'carbohidratos_g', 'grasas_g'].some((x) => previa[x] !== f[x])
++      if (distinto && !previa.avisos.includes('otro código')) previa.avisos = [previa.avisos, `hay otro código (${f.codigo}) con el mismo nombre y otros valores`].filter(Boolean).join('; ')
++      continue
++    }
++    porNombre.set(claveNombre(f.nombre), f)
++    salida.push(f)
++  }
++  return salida
++}
++
++const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
++export const aCSV = (filas) => `\ufeff${[COLUMNAS, ...filas.map((f) => COLUMNAS.map((c) => f[c]))].map((l) => l.map(celda).join(';')).join('\r\n')}\r\n`
++
++// Lee CSV con «;» o «,» (Excel cambia el separador según la región).
++export function deCSV(texto) {
++  const t = texto.replace(/^\ufeff/, '')
++  const sep = t.split('\n')[0].includes(';') ? ';' : ','
++  const lineas = [[]]
++  let campo = ''
++  let comillas = false
++  for (let i = 0; i < t.length; i++) {
++    const ch = t[i]
++    if (comillas) {
++      if (ch !== '"') campo += ch
++      else if (t[i + 1] === '"') { campo += '"'; i++ } else comillas = false
++    } else if (ch === '"') comillas = true
++    else if (ch === sep) { lineas.at(-1).push(campo); campo = '' }
++    else if (ch === '\n') { lineas.at(-1).push(campo); campo = ''; lineas.push([]) }
++    else if (ch !== '\r') campo += ch
++  }
++  if (campo || lineas.at(-1).length) lineas.at(-1).push(campo)
++  const [cab, ...resto] = lineas.filter((l) => l.length > 1)
++  return resto.map((l) => Object.fromEntries(cab.map((c, i) => [c, l[i] ?? ''])))
++}
++
++export function aSQL(filas) {
++  const validas = []
++  const rechazadas = []
++  const vistos = new Set()
++  for (const f of filas.filter((x) => sinTildes(x.revisado).trim() === 'si')) {
++    const r = revisarValores(f)
++    const clave = claveNombre(r.datos.nombre)
++    if (r.errores.length) rechazadas.push(`${f.nombre}: ${r.errores.join(', ')}`)
++    else if (!vistos.has(clave)) { vistos.add(clave); validas.push(r.datos) }
++  }
++  const t = (s) => `'${s.replace(/'/g, "''")}'`
++  const valores = validas.map((d) => `  (${t(d.nombre)}, ${t(d.categoria)}, ${d.calorias}, ${d.proteina_g}, ${d.carbohidratos_g}, ${d.grasas_g})`).join(',\n')
++  const sql = validas.length === 0 ? '' : `-- Productos de tiendas (D1, Ara) revisados contra la etiqueta.
++-- Contiene datos de Open Food Facts, disponibles bajo la Open Database License (ODbL).
++-- Requiere la migración 25. No borra ni modifica nada: si el nombre ya existe (sin importar
++-- mayúsculas ni tildes), se salta.
++with nuevos (nombre, categoria, calorias, proteina_g, carbohidratos_g, grasas_g) as (values
++${valores}
++)
++insert into public.foods (nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g)
++select n.nombre, n.categoria, 'n/a', n.calorias, n.proteina_g, n.carbohidratos_g, n.grasas_g
++from nuevos n
++where not exists (
++  select 1 from public.foods f
++  where f.nombre_busqueda = lower(translate(n.nombre, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'))
++)
++on conflict do nothing;
++`
++  return { sql, total: validas.length, rechazadas }
++}
++
++async function descargar() {
++  if (existsSync(CSV)) throw new Error(`${CSV} ya existe: muévelo o bórralo para no perder tu revisión.`)
++  const filas = []
++  for (const tienda of TIENDAS) {
++    for (let pagina = 1; ; pagina++) {
++      const url = `https://world.openfoodfacts.org/api/v2/search?countries_tags_en=colombia&stores_tags=${tienda}&page_size=100&page=${pagina}&fields=code,product_name,product_name_es,brands,categories_tags,nutriments`
++      const res = await fetch(url, { headers: { 'User-Agent': 'MyProgress/1.0 (importador de alimentos)' } })
++      if (!res.ok) throw new Error(`Open Food Facts respondió ${res.status}. Espera un minuto y vuelve a intentar.`)
++      const { products = [] } = await res.json()
++      filas.push(...products.map((p) => filaDeProducto(p, tienda)).filter(Boolean))
++      console.log(`${tienda}: página ${pagina}, ${products.length} productos`)
++      if (products.length < 100) break
++      await new Promise((r) => setTimeout(r, 7000)) // la búsqueda permite pocas consultas por minuto
++    }
++  }
++  const unicas = sinDuplicados(filas)
++  writeFileSync(CSV, aCSV(unicas))
++  console.log(`${unicas.length} productos en ${CSV}.`)
++}
++
++function generarSQL() {
++  if (existsSync(SQL)) throw new Error(`${SQL} ya existe. Si ya la aplicaste, cambia el número en SQL dentro del script.`)
++  const { sql, total, rechazadas } = aSQL(deCSV(readFileSync(CSV, 'utf8')))
++  rechazadas.forEach((r) => console.log(`Rechazado -> ${r}`))
++  if (!total) return console.log('No hay filas con «si» válidas: no se creó el SQL.')
++  writeFileSync(SQL, sql)
++  console.log(`${total} alimentos en ${SQL}.`)
++}
++
++if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
++  const accion = { descargar, sql: generarSQL }[process.argv[2]]
++  if (!accion) console.log('Uso: node scripts/importar_alimentos.mjs descargar | sql')
++  else Promise.resolve().then(accion).catch((e) => { console.error(e.message); process.exitCode = 1 })
++}
+diff --git a/src/admin/AsistenteRutina.jsx b/src/admin/AsistenteRutina.jsx
+index ed1dd85..8545a36 100644
+--- a/src/admin/AsistenteRutina.jsx
++++ b/src/admin/AsistenteRutina.jsx
+@@ -24,6 +24,9 @@ import { NIVELES } from '../lib/umbralesVolumen'
+ import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
+ import { IMPLEMENTOS } from '../lib/implementos'
+ import SelectorEjercicio from './SelectorEjercicio'
++import FilaPropuesta from './FilaPropuesta'
++import { aplicarAjustes, clavesDeDia } from '../lib/ajustesAsistente'
++import { calcularVolumen } from '../lib/volumen'
+ import { COLUMNAS_PREFERENCIAS, formularioDePreferencias, preferenciasDeFormulario } from '../lib/preferenciasAsistente'
+ import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
+ 
+@@ -115,6 +118,7 @@ export default function AsistenteRutina() {
+     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
+     duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
+   })
++  const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
+   const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
+   const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
+ 
+@@ -184,6 +188,21 @@ export default function AsistenteRutina() {
+   }, [datos, f])
+ 
+   const nombres = useMemo(() => new Map((datos?.biblioteca ?? []).map((e) => [e.id, e.nombre])), [datos])
++  // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
++  const ajustada = useMemo(() => {
++    if (!resultado) return null
++    const { rutina, errores } = aplicarAjustes(resultado.rutina, ajustes, datos.biblioteca)
++    const volumen = calcularVolumen({
++      dias: rutina.dias.map((d) => ({ routine_exercises: d.ejercicios })),
++      musculos: datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m }))),
++      grupos: datos.grupos,
++    }).filas
++    return { rutina, errores, volumen }
++  }, [resultado, ajustes, datos])
++
++  const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
++  const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
++
+   const nombreGrupo = (codigo) => datos?.grupos.find((g) => g.codigo === codigo)?.nombre ?? codigo
+ 
+   function alternarMusculo(codigo) {
+@@ -214,10 +233,10 @@ export default function AsistenteRutina() {
+   const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
+ 
+   async function crear() {
+-    if (!resultado || creando || sinGuardar) return
++    if (!ajustada || ajustada.errores.length > 0 || creando || sinGuardar) return
+     setCreando(true)
+     setError('')
+-    const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: resultado.rutina })
++    const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: ajustada.rutina })
+     if (errorRpc || !data) {
+       setCreando(false)
+       return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
+@@ -244,7 +263,8 @@ export default function AsistenteRutina() {
+     return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver="Atleta" /><main className={`${CONTENIDO_ADMIN} text-suave`}>Cargando biblioteca...</main></MarcoAdmin>
+   }
+ 
+-  const { rutina, avisos, volumen } = resultado
++  const { rutina, errores, volumen } = ajustada
++  const { avisos } = resultado
+   const metaSeries = SERIES_SEMANALES[f.prioridad]
+   const conOpciones = rutina.usa_opciones
+ 
+@@ -466,9 +486,13 @@ export default function AsistenteRutina() {
+                 <h2 className="font-bold">{rutina.nombre}</h2>
+                 <p className="text-sm text-suave">{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
+               </div>
+-              <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar)} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
++              <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
+             </div>
+             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
++            {errores.length > 0 && (
++              <ul role="alert" className="text-sm text-alerta">{errores.map((x, i) => <li key={i}>{x}</li>)}</ul>
++            )}
++            <p className="text-sm text-suave">Toca «Ajustar» para reemplazar un ejercicio o cambiar series, repeticiones y peso antes de crear.</p>
+             {sinGuardar && (
+               <div role="alert" className="flex flex-col gap-2">
+                 <p className="text-sm text-alerta">La rutina se creó, pero no se pudieron guardar las respuestas para la próxima vez.</p>
+@@ -481,14 +505,18 @@ export default function AsistenteRutina() {
+                 <li key={i} className="rounded-xl border border-borde p-3">
+                   <p className="font-semibold">{d.nombre}</p>
+                   {(conOpciones ? OPCIONES : ['A']).map((op) => {
+-                    const filas = d.ejercicios.filter((x) => (x.opcion ?? 'A') === op)
++                    // Las claves salen de la propuesta original, así no cambian al reemplazar.
++                    const originales = resultado.rutina.dias[i].ejercicios
++                    const claves = clavesDeDia(originales, i)
++                    const filas = d.ejercicios.map((x, k) => ({ x, clave: claves[k] })).filter(({ x }) => (x.opcion ?? 'A') === op)
+                     const cardio = d.cardio.filter((c) => (c.opcion ?? 'A') === op)
+                     return (
+                       <div key={op} className="mt-2">
+                         {conOpciones && <p className="text-xs font-semibold text-suave">{etiquetaOpcion(rutina, op)}</p>}
+                         <ul className="mt-1 flex flex-col gap-1 text-sm">
+-                          {filas.map((x, k) => (
+-                            <li key={k} className={x.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>{textoFila(x, nombres)}</li>
++                          {filas.map(({ x, clave }) => (
++                            <FilaPropuesta key={clave} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
++                              listaNegra={new Set(datos.listaNegra)} onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
+                           ))}
+                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
+                           {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}
+diff --git a/src/admin/FilaPropuesta.jsx b/src/admin/FilaPropuesta.jsx
+new file mode 100644
+index 0000000..93bdad3
+--- /dev/null
++++ b/src/admin/FilaPropuesta.jsx
+@@ -0,0 +1,58 @@
++// =====================================================================
++// FilaPropuesta — un ejercicio de la vista previa del asistente, con «Ajustar» (series, repeticiones,
++// peso o % del RM) y «Reemplazar». No guarda nada: solo cambia la propuesta antes de crear la rutina.
++// =====================================================================
++import { useState } from 'react'
++import { BOTON_SEC, CAMPO } from '../lib/estilos'
++import SelectorEjercicio from './SelectorEjercicio'
++
++function Campo({ id, etiqueta, valor, actual, onCambio }) {
++  return (
++    <div>
++      <label htmlFor={id} className="text-xs text-suave">{etiqueta}</label>
++      <input id={id} inputMode="decimal" value={valor ?? ''} placeholder={actual == null ? 'opcional' : String(actual).replace('.', ',')}
++        onChange={(e) => onCambio(e.target.value)} className={CAMPO} />
++    </div>
++  )
++}
++
++export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, onCambiar, onDeshacer }) {
++  const [abierto, setAbierto] = useState(false)
++  const [eligiendo, setEligiendo] = useState(false)
++  const porcentual = fila.porcentaje_rm != null
++
++  return (
++    <li className="flex flex-col gap-2">
++      <div className="flex items-center justify-between gap-2">
++        <span className={fila.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>
++          {texto}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
++        </span>
++        <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={BOTON_SEC}>{abierto ? 'Cerrar' : 'Ajustar'}</button>
++      </div>
++      {abierto && (
++        <div className="flex flex-col gap-2 rounded-xl bg-hundido p-3">
++          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
++            <Campo id={`${id}-s`} etiqueta="Series" valor={ajuste?.series} actual={fila.series} onCambio={(v) => onCambiar({ series: v })} />
++            <Campo id={`${id}-min`} etiqueta="Reps mín." valor={ajuste?.reps_min} actual={fila.reps_min} onCambio={(v) => onCambiar({ reps_min: v })} />
++            <Campo id={`${id}-max`} etiqueta="Reps máx." valor={ajuste?.reps_max} actual={fila.reps_max} onCambio={(v) => onCambiar({ reps_max: v })} />
++            <Campo id={`${id}-p`} etiqueta={porcentual ? 'RM (kg)' : 'Peso inicial (kg)'} valor={ajuste?.peso}
++              actual={porcentual ? fila.rm_referencia_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
++            {porcentual && <Campo id={`${id}-pct`} etiqueta="% del RM" valor={ajuste?.porcentaje} actual={fila.porcentaje_rm} onCambio={(v) => onCambiar({ porcentaje: v })} />}
++          </div>
++          <div className="flex flex-wrap gap-2">
++            <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Reemplazar ejercicio</button>
++            {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}
++          </div>
++          {eligiendo && (
++            <SelectorEjercicio
++              listaNegra={listaNegra} esIsometrico={false} excluirId={fila.exercise_id}
++              titulo="Reemplazar por" textoBoton="Usar" pregunta="¿Usarlo de todos modos?"
++              onElegir={(ej) => { onCambiar({ exercise_id: ej.id, peso: '', porcentaje: '' }); setEligiendo(false) }}
++              onCerrar={() => setEligiendo(false)}
++            />
++          )}
++        </div>
++      )}
++    </li>
++  )
++}
+diff --git a/src/lib/ajustesAsistente.js b/src/lib/ajustesAsistente.js
+new file mode 100644
+index 0000000..1c61d67
+--- /dev/null
++++ b/src/lib/ajustesAsistente.js
+@@ -0,0 +1,101 @@
++// =====================================================================
++// src/lib/ajustesAsistente.js — cambios del entrenador sobre la propuesta del asistente, ANTES de crear la rutina.
++//
++// Función pura. El generador se vuelve a ejecutar cada vez que cambia una respuesta, así que los cambios
++// se guardan aparte (por día, opción y ejercicio propuesto) y se aplican encima. Si una respuesta hace que
++// ese ejercicio ya no salga, su ajuste simplemente no se usa.
++//
++// ajustes = { [clave]: { exercise_id?, series?, reps_min?, reps_max?, peso?, porcentaje? } }  (textos del campo)
++// =====================================================================
++import { aNumero } from './numeros'
++import { saltoDeImplemento } from './implementos'
++
++export const MIN_SERIES_FUERZA = 4 // el motor de fuerza necesita 4 series o más
++
++// Una clave estable por fila de la propuesta (si el ejercicio sale dos veces en el día, se numera).
++export function clavesDeDia(filas, indiceDia) {
++  const vistos = new Map()
++  return filas.map((f) => {
++    const base = `${indiceDia}|${f.opcion ?? 'A'}|${f.bloque}|${f.exercise_id}`
++    const n = vistos.get(base) ?? 0
++    vistos.set(base, n + 1)
++    return `${base}|${n}`
++  })
++}
++
++// Al cambiar de ejercicio se reinicia lo que dependía del anterior (peso, RM, nota), como en el editor.
++function cambiarEjercicio(fila, ej) {
++  const nueva = { ...fila, exercise_id: ej.id }
++  delete nueva.notas
++  if (fila.porcentaje_rm != null && ej.tipo_ejercicio === 'halterofilia') {
++    nueva.rm_referencia_kg = null
++    return nueva
++  }
++  delete nueva.porcentaje_rm
++  delete nueva.rm_referencia_kg
++  const sinCarga = ej.implemento == null || ej.implemento === 'peso_corporal'
++  return { ...nueva, peso_inicial_kg: null, incremento_kg: saltoDeImplemento(ej.implemento), progresion_tipo: sinCarga ? 'ninguna' : 'hipertrofia' }
++}
++
++// Lee un campo: vacío = no cambiar. Devuelve undefined si no hay cambio y anota el error si no es válido.
++function leer(texto, { min, max, entero }, etiqueta, errores) {
++  const n = aNumero(texto)
++  if (n === null) return undefined
++  if (Number.isNaN(n) || n < min || n > max || (entero && !Number.isInteger(n))) {
++    errores.push(`${etiqueta}: escribe un número${entero ? ' entero' : ''} entre ${min} y ${max}.`)
++    return undefined
++  }
++  return n
++}
++
++export function aplicarAjuste(fila, ajuste, porId) {
++  if (!ajuste) return { fila, errores: [] }
++  const errores = []
++  const ej = ajuste.exercise_id && ajuste.exercise_id !== fila.exercise_id ? porId.get(ajuste.exercise_id) : null
++  const f = ej ? cambiarEjercicio(fila, ej) : { ...fila }
++  const nombre = porId.get(f.exercise_id)?.nombre ?? 'Ejercicio'
++
++  const series = leer(ajuste.series, { min: f.progresion_tipo === 'fuerza' ? MIN_SERIES_FUERZA : 1, max: 20, entero: true }, `${nombre}, series`, errores)
++  if (series !== undefined) f.series = series
++  const repsMin = leer(ajuste.reps_min, { min: 1, max: 100, entero: true }, `${nombre}, repeticiones mínimas`, errores)
++  if (repsMin !== undefined) f.reps_min = repsMin
++  const repsMax = leer(ajuste.reps_max, { min: 1, max: 100, entero: true }, `${nombre}, repeticiones máximas`, errores)
++  if (repsMax !== undefined) f.reps_max = repsMax
++  if (f.reps_min > f.reps_max) errores.push(`${nombre}: las repeticiones mínimas no pueden pasar de las máximas.`)
++
++  if (f.porcentaje_rm != null) {
++    const pct = leer(ajuste.porcentaje, { min: 1, max: 150 }, `${nombre}, % del RM`, errores)
++    if (pct !== undefined) f.porcentaje_rm = pct
++    const rm = leer(ajuste.peso, { min: 1, max: 1000 }, `${nombre}, RM`, errores)
++    if (rm !== undefined) f.rm_referencia_kg = rm
++  } else {
++    const kg = leer(ajuste.peso, { min: 0, max: 1000 }, `${nombre}, peso`, errores)
++    if (kg !== undefined) {
++      f.peso_inicial_kg = kg
++      if (f.progresion_tipo === 'ninguna') f.progresion_tipo = 'hipertrofia'
++    }
++  }
++  return { fila: f, errores }
++}
++
++// Devuelve la rutina con los ajustes aplicados y la lista de errores (con errores no se debe crear).
++export function aplicarAjustes(rutina, ajustes, biblioteca) {
++  const porId = new Map(biblioteca.map((e) => [e.id, e]))
++  const errores = []
++  const dias = rutina.dias.map((d, i) => {
++    const claves = clavesDeDia(d.ejercicios, i)
++    const ejercicios = d.ejercicios.map((x, k) => {
++      const r = aplicarAjuste(x, ajustes[claves[k]], porId)
++      errores.push(...r.errores)
++      return r.fila
++    })
++    const vistos = new Set()
++    for (const x of ejercicios) {
++      const clave = `${x.opcion ?? 'A'}|${x.exercise_id}`
++      if (vistos.has(clave)) errores.push(`«${porId.get(x.exercise_id)?.nombre ?? 'Ejercicio'}» está dos veces en ${d.nombre}.`)
++      vistos.add(clave)
++    }
++    return { ...d, ejercicios }
++  })
++  return { rutina: { ...rutina, dias }, errores }
++}

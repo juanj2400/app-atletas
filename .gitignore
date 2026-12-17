@@ -14,3 +14,4 @@ dev-dist
 !.vscode/extensions.json
 # Los .zip con entregas de cambios no van al repositorio.
 *.zip
+alimentos_revision.csv

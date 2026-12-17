@@ -1,0 +1,58 @@
+// =====================================================================
+// FilaPropuesta — un ejercicio de la vista previa del asistente, con «Ajustar» (series, repeticiones,
+// peso o % del RM) y «Reemplazar». No guarda nada: solo cambia la propuesta antes de crear la rutina.
+// =====================================================================
+import { useState } from 'react'
+import { BOTON_SEC, CAMPO } from '../lib/estilos'
+import SelectorEjercicio from './SelectorEjercicio'
+
+function Campo({ id, etiqueta, valor, actual, onCambio }) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-xs text-suave">{etiqueta}</label>
+      <input id={id} inputMode="decimal" value={valor ?? ''} placeholder={actual == null ? 'opcional' : String(actual).replace('.', ',')}
+        onChange={(e) => onCambio(e.target.value)} className={CAMPO} />
+    </div>
+  )
+}
+
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, onCambiar, onDeshacer }) {
+  const [abierto, setAbierto] = useState(false)
+  const [eligiendo, setEligiendo] = useState(false)
+  const porcentual = fila.porcentaje_rm != null
+
+  return (
+    <li className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className={fila.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>
+          {texto}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
+        </span>
+        <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={BOTON_SEC}>{abierto ? 'Cerrar' : 'Ajustar'}</button>
+      </div>
+      {abierto && (
+        <div className="flex flex-col gap-2 rounded-xl bg-hundido p-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Campo id={`${id}-s`} etiqueta="Series" valor={ajuste?.series} actual={fila.series} onCambio={(v) => onCambiar({ series: v })} />
+            <Campo id={`${id}-min`} etiqueta="Reps mín." valor={ajuste?.reps_min} actual={fila.reps_min} onCambio={(v) => onCambiar({ reps_min: v })} />
+            <Campo id={`${id}-max`} etiqueta="Reps máx." valor={ajuste?.reps_max} actual={fila.reps_max} onCambio={(v) => onCambiar({ reps_max: v })} />
+            <Campo id={`${id}-p`} etiqueta={porcentual ? 'RM (kg)' : 'Peso inicial (kg)'} valor={ajuste?.peso}
+              actual={porcentual ? fila.rm_referencia_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
+            {porcentual && <Campo id={`${id}-pct`} etiqueta="% del RM" valor={ajuste?.porcentaje} actual={fila.porcentaje_rm} onCambio={(v) => onCambiar({ porcentaje: v })} />}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Reemplazar ejercicio</button>
+            {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}
+          </div>
+          {eligiendo && (
+            <SelectorEjercicio
+              listaNegra={listaNegra} esIsometrico={false} excluirId={fila.exercise_id}
+              titulo="Reemplazar por" textoBoton="Usar" pregunta="¿Usarlo de todos modos?"
+              onElegir={(ej) => { onCambiar({ exercise_id: ej.id, peso: '', porcentaje: '' }); setEligiendo(false) }}
+              onCerrar={() => setEligiendo(false)}
+            />
+          )}
+        </div>
+      )}
+    </li>
+  )
+}

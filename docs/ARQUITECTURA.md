@@ -147,3 +147,7 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 ## Informe de 4 semanas
 `admin/InformeAtleta.jsx` lee y `lib/informe.js` calcula; no guarda nada.
+
+## Asistente de rutina: ajustes y alimentos de tiendas
+- `src/lib/ajustesAsistente.js` + `src/admin/FilaPropuesta.jsx`: cambios sobre la propuesta antes de llamar `crear_rutina_guiada`.
+- `scripts/importar_alimentos.mjs` (Node, sin dependencias): Open Food Facts → CSV de revisión → `supabase/sql/migracion_64_alimentos_tiendas.sql`.

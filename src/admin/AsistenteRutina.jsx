@@ -24,6 +24,9 @@ import { NIVELES } from '../lib/umbralesVolumen'
 import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
+import FilaPropuesta from './FilaPropuesta'
+import { aplicarAjustes, clavesDeDia } from '../lib/ajustesAsistente'
+import { calcularVolumen } from '../lib/volumen'
 import { COLUMNAS_PREFERENCIAS, formularioDePreferencias, preferenciasDeFormulario } from '../lib/preferenciasAsistente'
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
@@ -115,6 +118,7 @@ export default function AsistenteRutina() {
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
     duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
   })
+  const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
   const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
   const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
 
@@ -184,6 +188,21 @@ export default function AsistenteRutina() {
   }, [datos, f])
 
   const nombres = useMemo(() => new Map((datos?.biblioteca ?? []).map((e) => [e.id, e.nombre])), [datos])
+  // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
+  const ajustada = useMemo(() => {
+    if (!resultado) return null
+    const { rutina, errores } = aplicarAjustes(resultado.rutina, ajustes, datos.biblioteca)
+    const volumen = calcularVolumen({
+      dias: rutina.dias.map((d) => ({ routine_exercises: d.ejercicios })),
+      musculos: datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m }))),
+      grupos: datos.grupos,
+    }).filas
+    return { rutina, errores, volumen }
+  }, [resultado, ajustes, datos])
+
+  const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
+  const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
+
   const nombreGrupo = (codigo) => datos?.grupos.find((g) => g.codigo === codigo)?.nombre ?? codigo
 
   function alternarMusculo(codigo) {
@@ -214,10 +233,10 @@ export default function AsistenteRutina() {
   const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
 
   async function crear() {
-    if (!resultado || creando || sinGuardar) return
+    if (!ajustada || ajustada.errores.length > 0 || creando || sinGuardar) return
     setCreando(true)
     setError('')
-    const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: resultado.rutina })
+    const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: ajustada.rutina })
     if (errorRpc || !data) {
       setCreando(false)
       return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
@@ -244,7 +263,8 @@ export default function AsistenteRutina() {
     return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver="Atleta" /><main className={`${CONTENIDO_ADMIN} text-suave`}>Cargando biblioteca...</main></MarcoAdmin>
   }
 
-  const { rutina, avisos, volumen } = resultado
+  const { rutina, errores, volumen } = ajustada
+  const { avisos } = resultado
   const metaSeries = SERIES_SEMANALES[f.prioridad]
   const conOpciones = rutina.usa_opciones
 
@@ -466,9 +486,13 @@ export default function AsistenteRutina() {
                 <h2 className="font-bold">{rutina.nombre}</h2>
                 <p className="text-sm text-suave">{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
               </div>
-              <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar)} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
+              <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+            {errores.length > 0 && (
+              <ul role="alert" className="text-sm text-alerta">{errores.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            )}
+            <p className="text-sm text-suave">Toca «Ajustar» para reemplazar un ejercicio o cambiar series, repeticiones y peso antes de crear.</p>
             {sinGuardar && (
               <div role="alert" className="flex flex-col gap-2">
                 <p className="text-sm text-alerta">La rutina se creó, pero no se pudieron guardar las respuestas para la próxima vez.</p>
@@ -481,14 +505,18 @@ export default function AsistenteRutina() {
                 <li key={i} className="rounded-xl border border-borde p-3">
                   <p className="font-semibold">{d.nombre}</p>
                   {(conOpciones ? OPCIONES : ['A']).map((op) => {
-                    const filas = d.ejercicios.filter((x) => (x.opcion ?? 'A') === op)
+                    // Las claves salen de la propuesta original, así no cambian al reemplazar.
+                    const originales = resultado.rutina.dias[i].ejercicios
+                    const claves = clavesDeDia(originales, i)
+                    const filas = d.ejercicios.map((x, k) => ({ x, clave: claves[k] })).filter(({ x }) => (x.opcion ?? 'A') === op)
                     const cardio = d.cardio.filter((c) => (c.opcion ?? 'A') === op)
                     return (
                       <div key={op} className="mt-2">
                         {conOpciones && <p className="text-xs font-semibold text-suave">{etiquetaOpcion(rutina, op)}</p>}
                         <ul className="mt-1 flex flex-col gap-1 text-sm">
-                          {filas.map((x, k) => (
-                            <li key={k} className={x.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>{textoFila(x, nombres)}</li>
+                          {filas.map(({ x, clave }) => (
+                            <FilaPropuesta key={clave} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
+                              listaNegra={new Set(datos.listaNegra)} onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
                           ))}
                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
                           {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}

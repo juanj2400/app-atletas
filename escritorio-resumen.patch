@@ -1,0 +1,49 @@
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index fe2af85..576e0d5 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
+ 
+ ---
+ 
++## 2026-12-15 — Resumen en dos columnas en escritorio
++- Desde 1280 px: indicadores a la izquierda y check-ins a la derecha.
++
+ ## 2026-12-15 — Aviso de descarga en la lista
+ - La lista de atletas también avisa tras 6 semanas sin descarga.
+ 
+diff --git a/src/admin/DetalleAtleta.jsx b/src/admin/DetalleAtleta.jsx
+index 702e0fa..99dc992 100644
+--- a/src/admin/DetalleAtleta.jsx
++++ b/src/admin/DetalleAtleta.jsx
+@@ -265,16 +265,19 @@ export default function DetalleAtleta() {
+             </div>
+ 
+             {pestana === 'resumen' && (
+-              <>
++              /* Escritorio ancho: avisos e indicadores a la izquierda, check-ins a la derecha */
++              <div className="flex flex-col gap-4 xl:grid xl:grid-cols-2 xl:items-start">
++                <div className="flex min-w-0 flex-col gap-4">
+                 <NovedadesAtleta estado={novedades} onIr={irA} />
+                 <PanelAtleta atletaId={atleta.id} checkIns={checkIns} onIr={irA} />
++                </div>
+ 
+                 <section id="seccion-checkins" className="scroll-mt-20">
+                   <h3 className="mb-2 text-lg font-bold">Check-ins recientes</h3>
+                   {checkIns.length === 0 ? (
+                     <p className="text-suave">Este atleta aún no ha enviado check-ins.</p>
+                   ) : (
+-                    <ul className="grid gap-3 md:grid-cols-2">
++                    <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+                       {checkInsVisibles.map((c) => (
+                         <li key={c.fecha} className="rounded-2xl border border-borde bg-superficie p-4">
+                           <details>
+@@ -313,7 +316,7 @@ export default function DetalleAtleta() {
+                     </button>
+                   )}
+                 </section>
+-              </>
++              </div>
+             )}
+ 
+             {pestana === 'entrenamiento' && (

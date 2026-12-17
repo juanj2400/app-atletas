@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-16 — Ajustar la propuesta del asistente e importar alimentos de tiendas
+- `feat`: en la vista previa del asistente, «Ajustar» cambia series, repeticiones, peso/RM/% y permite reemplazar el ejercicio antes de crear la rutina. Sin SQL.
+- `feat`: `scripts/importar_alimentos.mjs` trae productos de D1 y Ara desde Open Food Facts a un CSV para revisarlos contra la etiqueta y genera el SQL solo con los aprobados.
+
 ## 2026-12-15 — Resumen en dos columnas en escritorio
 - Desde 1280 px: indicadores a la izquierda y check-ins a la derecha.
 

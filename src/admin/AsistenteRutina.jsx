@@ -27,6 +27,9 @@ import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
 import { aplicarAjustes, clavesDeDia } from '../lib/ajustesAsistente'
 import { calcularVolumen } from '../lib/volumen'
+import PlantillasRutina from './PlantillasRutina'
+import { usarPlantilla } from '../lib/plantillas'
+import { alternativas } from '../lib/alternativas'
 import { COLUMNAS_PREFERENCIAS, formularioDePreferencias, preferenciasDeFormulario } from '../lib/preferenciasAsistente'
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
@@ -119,6 +122,7 @@ export default function AsistenteRutina() {
     duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
   })
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
+  const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
   const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
   const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
 
@@ -188,17 +192,29 @@ export default function AsistenteRutina() {
   }, [datos, f])
 
   const nombres = useMemo(() => new Map((datos?.biblioteca ?? []).map((e) => [e.id, e.nombre])), [datos])
-  // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
-  const ajustada = useMemo(() => {
+  const zonas = f.articulaciones ?? (datos ? zonasDeLesiones(datos.lesiones) : [])
+  // De dónde sale la propuesta: el asistente o una plantilla propia.
+  const propuesta = (() => {
     if (!resultado) return null
-    const { rutina, errores } = aplicarAjustes(resultado.rutina, ajustes, datos.biblioteca)
+    if (!plantilla) return resultado
+    const usada = usarPlantilla(plantilla.rutina, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario })
+    return { rutina: { ...usada.rutina, nombre: f.nombre.trim() || plantilla.nombre }, avisos: usada.avisos }
+  })()
+
+  // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
+  const ajustada = (() => {
+    if (!propuesta) return null
+    const { rutina, errores } = aplicarAjustes(propuesta.rutina, ajustes, datos.biblioteca)
     const volumen = calcularVolumen({
       dias: rutina.dias.map((d) => ({ routine_exercises: d.ejercicios })),
       musculos: datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m }))),
       grupos: datos.grupos,
     }).filas
     return { rutina, errores, volumen }
-  }, [resultado, ajustes, datos])
+  })()
+
+  const usar = (p) => { setPlantilla(p); setAjustes({}); setError('') }
+  const quitarPlantilla = () => { setPlantilla(null); setAjustes({}); setError('') }
 
   const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
   const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
@@ -264,7 +280,7 @@ export default function AsistenteRutina() {
   }
 
   const { rutina, errores, volumen } = ajustada
-  const { avisos } = resultado
+  const { avisos } = propuesta
   const metaSeries = SERIES_SEMANALES[f.prioridad]
   const conOpciones = rutina.usa_opciones
 
@@ -506,7 +522,7 @@ export default function AsistenteRutina() {
                   <p className="font-semibold">{d.nombre}</p>
                   {(conOpciones ? OPCIONES : ['A']).map((op) => {
                     // Las claves salen de la propuesta original, así no cambian al reemplazar.
-                    const originales = resultado.rutina.dias[i].ejercicios
+                    const originales = propuesta.rutina.dias[i].ejercicios
                     const claves = clavesDeDia(originales, i)
                     const filas = d.ejercicios.map((x, k) => ({ x, clave: claves[k] })).filter(({ x }) => (x.opcion ?? 'A') === op)
                     const cardio = d.cardio.filter((c) => (c.opcion ?? 'A') === op)
@@ -516,7 +532,9 @@ export default function AsistenteRutina() {
                         <ul className="mt-1 flex flex-col gap-1 text-sm">
                           {filas.map(({ x, clave }) => (
                             <FilaPropuesta key={clave} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
-                              listaNegra={new Set(datos.listaNegra)} onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
+                              listaNegra={new Set(datos.listaNegra)}
+                              sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id) })}
+                              onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
                           ))}
                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
                           {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}
@@ -528,6 +546,8 @@ export default function AsistenteRutina() {
               ))}
             </ol>
           </section>
+
+          <PlantillasRutina rutina={rutina} hayErrores={errores.length > 0} activa={plantilla} onUsar={usar} onQuitar={quitarPlantilla} />
 
           {avisos.length > 0 && (
             <section className={`${TARJETA} flex flex-col gap-1`} aria-label="Avisos">

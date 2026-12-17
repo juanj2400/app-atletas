@@ -16,10 +16,12 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, onCambiar, onDeshacer }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onDeshacer }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
+
+  const reemplazar = (ejercicioId) => { onCambiar({ exercise_id: ejercicioId, peso: '', porcentaje: '' }); setEligiendo(false) }
 
   return (
     <li className="flex flex-col gap-2">
@@ -39,15 +41,23 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, onC
               actual={porcentual ? fila.rm_referencia_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
             {porcentual && <Campo id={`${id}-pct`} etiqueta="% del RM" valor={ajuste?.porcentaje} actual={fila.porcentaje_rm} onCambio={(v) => onCambiar({ porcentaje: v })} />}
           </div>
+          {sugeridos.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-suave">Alternativas (mismo músculo principal)</p>
+              <div className="flex flex-wrap gap-2">
+                {sugeridos.map((s) => <button key={s.id} type="button" onClick={() => reemplazar(s.id)} className={BOTON_SEC}>{s.nombre}</button>)}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Reemplazar ejercicio</button>
+            <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Buscar otro ejercicio</button>
             {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}
           </div>
           {eligiendo && (
             <SelectorEjercicio
               listaNegra={listaNegra} esIsometrico={false} excluirId={fila.exercise_id}
               titulo="Reemplazar por" textoBoton="Usar" pregunta="¿Usarlo de todos modos?"
-              onElegir={(ej) => { onCambiar({ exercise_id: ej.id, peso: '', porcentaje: '' }); setEligiendo(false) }}
+              onElegir={(ej) => reemplazar(ej.id)}
               onCerrar={() => setEligiendo(false)}
             />
           )}

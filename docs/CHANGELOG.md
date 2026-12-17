@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-16 — Alternativas y plantillas en el asistente
+- `feat`: al ajustar un ejercicio se sugieren hasta 5 alternativas del mismo músculo principal, seguras y con el equipo del atleta.
+- `feat`/`db`: plantillas propias (migración 64): guardar la propuesta ajustada sin datos del atleta y usarla con otro. El importador de alimentos pasa a generar la migración 65.
+
 ## 2026-12-16 — Ajustar la propuesta del asistente e importar alimentos de tiendas
 - `feat`: en la vista previa del asistente, «Ajustar» cambia series, repeticiones, peso/RM/% y permite reemplazar el ejercicio antes de crear la rutina. Sin SQL.
 - `feat`: `scripts/importar_alimentos.mjs` trae productos de D1 y Ara desde Open Food Facts a un CSV para revisarlos contra la etiqueta y genera el SQL solo con los aprobados.

@@ -101,6 +101,8 @@ No existe una "migración 01": el esquema inicial hace de base. La numeración s
 - La 15 requiere el esquema inicial y la 02 (modifica `v_athlete_prs` y `exercises`).
 - La 13 y la 14 requieren el esquema inicial y la 04 (usan `routines`, `routine_days`, `routine_exercises`).
 
+- La 64 (plantillas del asistente) requiere el esquema inicial (`profiles`, `is_admin()`). **Aplícala antes de desplegar el código.** La 65 la genera `scripts/importar_alimentos.mjs` (alimentos de tiendas; requiere la 25).
+
 ## Reglas
 
 1. **Nunca edites un script ya aplicado.** Un cambio nuevo es un archivo nuevo: `migracion_07_descripcion.sql`, luego `08`, etc.

@@ -15,7 +15,7 @@ import { TARJETA } from '../lib/estilos'
 import { useHoy } from '../lib/useHoy'
 import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { resumirMediciones } from '../lib/mediciones'
-import { cicloVigente, semanaActual, semanasTotales } from '../lib/ciclos'
+import { cicloVigente, semanaActual, semanasTotales, diasEntre } from '../lib/ciclos'
 import { esRecordReciente, textoKg } from '../lib/records'
 import { textoEstadoCalorico } from '../lib/opciones'
 import {
@@ -49,7 +49,9 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
   const [datos, setDatos] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
+  const [verTodos, setVerTodos] = useState(false)
   const semana = inicioSemanaISO()
+  const semanaPrevia = inicioSemanaISO(new Date(Date.now() - 7 * 864e5))
 
   useEffect(() => {
     let cancelado = false
@@ -57,8 +59,8 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
       const res = await Promise.all([
         supabase.from('routines').select('id, nombre, modo_hibrido, routine_days ( id )')
           .eq('user_id', atletaId).eq('estado', 'activa').maybeSingle(),
-        supabase.from('routine_day_completions').select('routine_day_id')
-          .eq('user_id', atletaId).eq('semana_inicio', semana),
+        supabase.from('routine_day_completions').select('routine_day_id, semana_inicio')
+          .eq('user_id', atletaId).in('semana_inicio', [semana, semanaPrevia]),
         supabase.from('routine_logs').select('realizado_en')
           .eq('user_id', atletaId).order('realizado_en', { ascending: false }).limit(1),
         supabase.from('metrics')
@@ -92,7 +94,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
     }
     cargar()
     return () => { cancelado = true }
-  }, [atletaId, semana])
+  }, [atletaId, semana, semanaPrevia])
 
   const chk = resumenCheckIns(checkIns, hoy)
 
@@ -118,7 +120,18 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
   }
 
   const { rutina, completados, ultimaSerie, mediciones, plan, ciclos, enListaNegra, records, lesionesActivas } = datos
-  const semanaRut = diasRealizadosSemana(rutina, completados)
+  const semanaRut = diasRealizadosSemana(rutina, completados.filter((c) => c.semana_inicio === semana))
+  const semanaAnterior = diasRealizadosSemana(rutina, completados.filter((c) => c.semana_inicio === semanaPrevia))
+  // Calorías: de los días con respuesta en los últimos 7 y en los 7 anteriores.
+  const calorias = (desde, hasta) => {
+    const dias = checkIns.filter((c) => {
+      const hace = diasEntre(c.fecha, hoy)
+      return c.cumplimiento_calorias && hace >= desde && hace <= hasta
+    })
+    return { total: dias.length, ok: dias.filter((c) => c.cumplimiento_calorias === 'cumplio').length }
+  }
+  const cal = calorias(0, 6)
+  const calAntes = calorias(7, 13)
   const med = resumirMediciones(mediciones)
   const { macro, meso } = cicloVigente(ciclos, hoy)
   const cicloActual = meso ?? macro
@@ -142,7 +155,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
         <div className={`${TARJETA} border-alerta`}>
           <h3 className="font-bold text-alerta">Atención</h3>
           <ul className="mt-1 flex flex-col">
-            {avisos.map((a) => (
+            {avisos.slice(0, verTodos ? avisos.length : 3).map((a) => (
               <li key={a.id}>
                 <button
                   type="button"
@@ -155,9 +168,47 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
               </li>
             ))}
           </ul>
+          {avisos.length > 3 && (
+            <button type="button" aria-expanded={verTodos} onClick={() => setVerTodos((v) => !v)} className="min-h-11 text-sm font-semibold text-enlace">
+              {verTodos ? 'Ver menos' : `Ver ${avisos.length - 3} más`}
+            </button>
+          )}
         </div>
       )}
 
+      <div className="grid grid-cols-2 gap-3">
+        <Tarjeta
+          titulo="Entrenos esta semana"
+          valor={rutina ? `${semanaRut.hechos} de ${semanaRut.total} días` : '—'}
+          detalle={rutina ? `Semana pasada: ${semanaAnterior.hechos} de ${semanaAnterior.total}` : 'Sin rutina activa'}
+          destino={{ pestana: 'entrenamiento', seccion: 'seccion-cargas' }}
+          onIr={onIr}
+        />
+        <Tarjeta
+          titulo="Récords (14 días)"
+          valor={nuevos > 0 ? `${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : 'Sin récords nuevos'}
+          detalle={`${records.length} ${records.length === 1 ? 'ejercicio con marca' : 'ejercicios con marca'}`}
+          destino={{ pestana: 'progreso', seccion: 'seccion-records' }}
+          onIr={onIr}
+        />
+        <Tarjeta
+          titulo="Peso actual"
+          valor={med.pesoActual ? `${textoKg(med.pesoActual.peso_corporal_kg)} kg` : '—'}
+          detalle={textoDelta ?? (mediciones.length === 0 ? 'Sin mediciones' : 'Ver mediciones y gráficas')}
+          destino={{ pestana: 'progreso', seccion: 'seccion-mediciones' }}
+          onIr={onIr}
+        />
+        <Tarjeta
+          titulo="Calorías cumplidas"
+          valor={cal.total ? `${cal.ok} de ${cal.total} días` : '—'}
+          detalle={calAntes.total ? `7 días antes: ${calAntes.ok} de ${calAntes.total}` : 'Sin datos previos'}
+          destino={{ pestana: 'nutricion', seccion: 'seccion-calorias' }}
+          onIr={onIr}
+        />
+      </div>
+
+      <details>
+        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-enlace">Más datos del atleta</summary>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {tarjetaCheckIn}
         <Tarjeta
@@ -170,24 +221,10 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           onIr={onIr}
         />
         <Tarjeta
-          titulo="Esta semana"
-          valor={rutina ? `${semanaRut.hechos} de ${semanaRut.total} días` : '—'}
-          detalle="Días de la rutina terminados (lun–dom)"
-          destino={{ pestana: 'entrenamiento', seccion: 'seccion-cargas' }}
-          onIr={onIr}
-        />
-        <Tarjeta
           titulo="Último entrenamiento"
           valor={diasUltima === null ? 'Sin registros' : textoHace(diasUltima)}
           detalle={ultimaSerie ? 'Ver entrenamientos recientes' : 'Aún no registra series'}
           destino={{ pestana: 'progreso', seccion: 'seccion-historial' }}
-          onIr={onIr}
-        />
-        <Tarjeta
-          titulo="Peso actual"
-          valor={med.pesoActual ? `${textoKg(med.pesoActual.peso_corporal_kg)} kg` : '—'}
-          detalle={textoDelta ?? (mediciones.length === 0 ? 'Sin mediciones' : 'Ver mediciones y gráficas')}
-          destino={{ pestana: 'progreso', seccion: 'seccion-mediciones' }}
           onIr={onIr}
         />
         <Tarjeta
@@ -212,13 +249,6 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           onIr={onIr}
         />
         <Tarjeta
-          titulo="Récords"
-          valor={nuevos > 0 ? `${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : 'Sin récords nuevos'}
-          detalle={`${records.length} ${records.length === 1 ? 'ejercicio con marca' : 'ejercicios con marca'} · últimos 14 días`}
-          destino={{ pestana: 'progreso', seccion: 'seccion-records' }}
-          onIr={onIr}
-        />
-        <Tarjeta
           titulo="Volumen semanal"
           valor="Series por músculo"
           detalle="De su rutina activa"
@@ -233,6 +263,7 @@ export default function PanelAtleta({ atletaId, checkIns, onIr }) {
           onIr={onIr}
         />
       </div>
+      </details>
     </section>
   )
 }

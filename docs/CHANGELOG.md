@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Resumen con 4 indicadores
+- Entrenos, récords, peso y calorías arriba; máximo 3 avisos visibles; el resto plegado.
+
 ## 2026-12-15 — Entreno más compacto
 - Cargas: un día a la vez y detalle al tocar cada ejercicio. Volumen plegado.
 ## 2026-12-15 — Ficha del atleta más ligera

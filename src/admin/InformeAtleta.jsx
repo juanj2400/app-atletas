@@ -2,24 +2,26 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { traerTodo } from '../lib/cargarAlertas'
-import { formatearFechaCorta } from '../lib/fechas'
+import { fechaLocalISO, formatearFechaCorta } from '../lib/fechas'
 import { formatearKg } from '../lib/progresion'
 import { BOTON_SEC, TARJETA } from '../lib/estilos'
-import { DIAS_INFORME, bienestar, fuerzaPorEjercicio, periodoInforme, sumarDias } from '../lib/informe'
+import { DIAS_INFORME, bienestar, calorias, cambioPeso, conclusiones, fuerzaPorEjercicio, periodoInforme, sumarDias } from '../lib/informe'
 
 async function cargar(userId, p) {
   const tabla = (nombre, columnas) => supabase.from(nombre).select(columnas).eq('user_id', userId)
   const enPeriodo = (nombre, columnas) => traerTodo(() => tabla(nombre, columnas).gte('fecha', p.inicio).lte('fecha', p.fin).order('fecha').order('id'))
   // Margen de un día en cada extremo (UTC); el filtro exacto por día local lo hace fuerzaPorEjercicio
   const [series, dias, checkIns, cierres, rutinas] = await Promise.all([
-    traerTodo(() => tabla('routine_logs', 'id, exercise_id, peso_kg, repeticiones, tiempo_seg, en_descarga, realizado_en, exercises ( nombre )')
-      .eq('excluir_de_records', false).gte('realizado_en', sumarDias(p.previo, -1)).lt('realizado_en', sumarDias(p.fin, 2)).order('realizado_en').order('id')),
+    traerTodo(() => tabla('routine_logs', 'id, exercise_id, peso_kg, repeticiones, tiempo_seg, en_descarga, excluir_de_records, realizado_en, exercises ( nombre )')
+      .gte('realizado_en', sumarDias(p.previo, -1)).lt('realizado_en', sumarDias(p.fin, 2)).order('realizado_en').order('id')),
     enPeriodo('routine_day_completions', 'id, fecha, nota'),
-    enPeriodo('daily_check_ins', 'id, fecha, horas_sueno, estado_animo, se_siente_recuperado'),
+    enPeriodo('daily_check_ins', 'id, fecha, horas_sueno, estado_animo, se_siente_recuperado, peso_corporal_kg, cumplimiento_calorias'),
     enPeriodo('exercise_closures', 'id, fecha, nota, exercises ( nombre )'),
-    traerTodo(() => tabla('routines', 'id, routine_days ( id )').eq('estado', 'activa').order('id')),
+    traerTodo(() => tabla('routines', 'id, routine_days ( id, routine_exercises ( series, opcion ) )').eq('estado', 'activa').order('id')),
   ])
-  return { series, dias, checkIns, cierres, planificados: (rutinas[0]?.routine_days.length ?? 0) * (DIAS_INFORME / 7) }
+  const seriesSemana = (rutinas[0]?.routine_days ?? []).flatMap((d) => d.routine_exercises)
+    .filter((e) => e.opcion !== 'B').reduce((t, e) => t + (e.series ?? 0), 0)
+  return { series, dias, checkIns, cierres, seriesPlan: seriesSemana * (DIAS_INFORME / 7), planificados: (rutinas[0]?.routine_days.length ?? 0) * (DIAS_INFORME / 7) }
 }
 
 export default function InformeAtleta({ atletaId }) {
@@ -44,7 +46,13 @@ export default function InformeAtleta({ atletaId }) {
     ...d.dias.filter((x) => x.nota).map((x) => ({ ...x, titulo: 'Día' })),
     ...d.cierres.map((x) => ({ ...x, id: `c${x.id}`, titulo: x.exercises?.nombre ?? 'Ejercicio' })),
   ].sort((x, y) => x.fecha.localeCompare(y.fecha)) : []
-  const nombres = (estado) => fuerza.filter((f) => f.estado === estado).length
+  const cal = d ? calorias(d.checkIns) : null
+  const peso = d ? cambioPeso(d.checkIns, p) : null
+  // La consulta trae un margen y el periodo anterior: aquí solo cuentan las del periodo.
+  const hechas = d ? d.series.filter((s) => {
+    const fecha = fechaLocalISO(new Date(s.realizado_en))
+    return fecha >= p.inicio && fecha <= p.fin
+  }).length : 0
 
   return (
     <div className="flex flex-col gap-3">
@@ -60,7 +68,15 @@ export default function InformeAtleta({ atletaId }) {
           <div className={TARJETA}>
             <p className="font-semibold">Resumen</p>
             <p className="text-sm">Días terminados: {d.dias.length}{d.planificados ? ` de ${d.planificados} (según la rutina actual)` : ''}.</p>
-            <p className="text-sm">Ejercicios que mejoraron: {nombres('Mejoró')}. Estancados: {nombres('Estancado')}. Bajaron: {nombres('Bajó')}.</p>
+            <p className="text-sm">Series hechas: {hechas}{d.seriesPlan ? ` de ${d.seriesPlan} (según la rutina actual)` : ''}.</p>
+            <ul className="mt-2 text-sm font-semibold">
+              {conclusiones({ dias: d.dias.length, planificados: d.planificados, fuerza, cal }).map((t) => <li key={t}>{t}</li>)}
+            </ul>
+          </div>
+          <div className={TARJETA}>
+            <p className="font-semibold">Peso y calorías</p>
+            <p className="text-sm">Peso (promedio 1.ª → 4.ª semana): {peso ? `${formatearKg(peso.de)} → ${formatearKg(peso.a)} kg` : 'sin datos suficientes'}.</p>
+            <p className="text-sm">{cal.respondidos ? `Calorías: cumplió ${cal.cumplio} de ${cal.respondidos} días respondidos; de menos ${cal.menos}, de más ${cal.mas}.` : 'Calorías: sin datos.'}</p>
           </div>
           <div className={TARJETA}>
             <p className="font-semibold">Fuerza (1RM estimado)</p>

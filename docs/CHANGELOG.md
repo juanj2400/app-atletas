@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Informe completo
+- Series hechas, peso, calorías y 3 conclusiones con reglas fijas.
+
 ## 2026-12-15 — Resumen con 4 indicadores
 - Entrenos, récords, peso y calorías arriba; máximo 3 avisos visibles; el resto plegado.
 

@@ -23,7 +23,7 @@ export function periodoInforme(atras = 0, hoy = new Date()) {
 export function fuerzaPorEjercicio(series, { inicio, fin, previo }) {
   const mapa = new Map()
   for (const s of series) {
-    if (s.tiempo_seg != null || s.en_descarga) continue
+    if (s.tiempo_seg != null || s.en_descarga || s.excluir_de_records) continue
     const fecha = fechaLocalISO(new Date(s.realizado_en))
     const valor = estimar1RM(Number(s.peso_kg), Number(s.repeticiones))
     if (valor == null || fecha < previo || fecha > fin) continue
@@ -55,4 +55,37 @@ export function bienestar(checkIns) {
     recuperadoPct: rec.length ? Math.round((rec.filter((c) => c.se_siente_recuperado).length / rec.length) * 100) : null,
     animo,
   }
+}
+
+// Promedio de peso de la primera y la última semana del periodo (suaviza la oscilación diaria).
+export function cambioPeso(checkIns, { inicio, fin }) {
+  const media = (desde, hasta) => {
+    const v = checkIns.filter((c) => c.peso_corporal_kg != null && c.fecha >= desde && c.fecha <= hasta).map((c) => Number(c.peso_corporal_kg))
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
+  }
+  const de = media(inicio, sumarDias(inicio, 6))
+  const a = media(sumarDias(fin, -6), fin)
+  return de == null || a == null ? null : { de: Math.round(de * 10) / 10, a: Math.round(a * 10) / 10 }
+}
+
+export function calorias(checkIns) {
+  const r = checkIns.filter((c) => c.cumplimiento_calorias)
+  const n = (v) => r.filter((c) => c.cumplimiento_calorias === v).length
+  return { respondidos: r.length, cumplio: n('cumplio'), menos: n('menos'), mas: n('mas') }
+}
+
+// Tres frases con reglas fijas (umbrales: criterio propio).
+export function conclusiones({ dias, planificados, fuerza, cal }) {
+  const cuantos = (estado) => fuerza.filter((f) => f.estado === estado).map((f) => f.nombre)
+  const mejor = cuantos('Mejoró')
+  const frenado = [...cuantos('Estancado'), ...cuantos('Bajó')]
+  const revisar = planificados && dias < planificados * 0.75 ? 'la asistencia: hizo menos del 75 % de los días.'
+    : cal.respondidos && cal.cumplio < cal.respondidos * 0.7 ? 'la alimentación: cumplió menos del 70 % de los días respondidos.'
+    : frenado.length ? 'los ejercicios frenados: series, repeticiones o descarga.'
+    : 'nada urgente con los datos registrados.'
+  return [
+    mejor.length ? `Va bien: mejoró en ${mejor.slice(0, 3).join(', ')}.` : 'Aún no hay mejoras de fuerza comparables.',
+    frenado.length ? `Frenado: ${frenado.slice(0, 3).join(', ')}.` : 'Ningún ejercicio frenado.',
+    `Revisar ${revisar}`,
+  ]
 }

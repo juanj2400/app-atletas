@@ -40,6 +40,7 @@ export const TABLAS = {
   dia: 'routine_day_completions',
   comida: 'meal_choices',
   reemplazo: 'meal_swaps',
+  cardio: 'cardio_logs',
 }
 
 // Clave única de cada registro: dos registros con la misma clave son "el mismo".
@@ -52,6 +53,7 @@ export const CLAVES = {
   comida: (p) => `comida:${p.id}`,
   // Cada cambio es un evento propio (el id lo genera el celular): cambiar, deshacer y volver a cambiar son filas distintas.
   reemplazo: (p) => `reemplazo:${p.id}`,
+  cardio: (p) => `cardio:${p.routine_cardio_id}:${p.fecha}`,
 }
 
 // ---------------------------------------------------------------------
@@ -87,6 +89,7 @@ const IDENTIDAD = {
   dia: (p) => ({ user_id: p.user_id, routine_day_id: p.routine_day_id, semana_inicio: p.semana_inicio }),
   comida: (p) => ({ id: p.id }),
   reemplazo: (p) => ({ id: p.id }),
+  cardio: (p) => ({ user_id: p.user_id, routine_cardio_id: p.routine_cardio_id, fecha: p.fecha }),
 }
 
 // ¿Este registro ya está guardado en la base de datos? (false si no está o si no se pudo comprobar)
@@ -113,6 +116,7 @@ export function mensajeRechazo(item, error) {
     return `El check-in del ${formatearFechaCorta(item.fecha)} ya no se pudo subir: solo se aceptan check-ins de ayer, hoy o mañana.`
   }
   if (item.tipo === 'comida') return 'No se pudo guardar tu elección de comida. Vuelve a elegirla.'
+  if (item.tipo === 'cardio') return 'No se pudo guardar tu registro de cardio. Vuelve a anotarlo.'
   if (item.tipo === 'reemplazo') return 'No se pudo guardar tu cambio de alimento. Vuelve a hacerlo.'
   if (error?.code === '42501' || error?.code === '23503') {
     return 'Tu entrenador cambió o desactivó la rutina, y este registro ya no aplica.'

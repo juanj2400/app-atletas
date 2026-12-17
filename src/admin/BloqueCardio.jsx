@@ -58,11 +58,34 @@ function FormCardio({ inicial, datos, cargandoDatos, guardando, textoGuardar, on
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
-        <div>
-          <label htmlFor={`${idBase}-min`} className={mini}>Minutos</label>
-          <input id={`${idBase}-min`} inputMode="numeric" value={f.minutos} onChange={(e) => cambiar('minutos', e.target.value)} className={CAMPO} />
-        </div>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Forma del cardio">
+        {[[false, 'Continuo'], [true, 'Por intervalos']].map(([valor, texto]) => (
+          <button key={texto} type="button" aria-pressed={f.porIntervalos === valor} onClick={() => cambiar('porIntervalos', valor)}
+            className={f.porIntervalos === valor ? BOTON : BOTON_SEC}>{texto}</button>
+        ))}
+      </div>
+
+      {f.porIntervalos && (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            {[['trabajo', 'Fuerte (seg)'], ['suave', 'Suave (seg)'], ['rondas', 'Rondas']].map(([campo, texto]) => (
+              <div key={campo}>
+                <label htmlFor={`${idBase}-${campo}`} className={mini}>{texto}</label>
+                <input id={`${idBase}-${campo}`} inputMode="numeric" value={f[campo]} onChange={(e) => cambiar(campo, e.target.value)} className={CAMPO} />
+              </div>
+            ))}
+          </div>
+          <p className={mini}>Los minutos totales se calculan solos. El calentamiento y la vuelta a la calma van como bloques aparte.</p>
+        </>
+      )}
+
+      <div className={`grid gap-2 ${f.porIntervalos ? 'grid-cols-2' : 'grid-cols-3'}`}>
+        {!f.porIntervalos && (
+          <div>
+            <label htmlFor={`${idBase}-min`} className={mini}>Minutos</label>
+            <input id={`${idBase}-min`} inputMode="numeric" value={f.minutos} onChange={(e) => cambiar('minutos', e.target.value)} className={CAMPO} />
+          </div>
+        )}
         <div>
           <label htmlFor={`${idBase}-fcmin`} className={mini}>Pulsaciones mín.</label>
           <input id={`${idBase}-fcmin`} inputMode="numeric" value={f.fcMin} placeholder="120" onChange={(e) => cambiar('fcMin', e.target.value)} className={CAMPO} />

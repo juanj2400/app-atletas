@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-17 — Cardio por intervalos y registrado, estiramientos, rango visible y purga
+- `feat`/`db`: cardio por intervalos (fuerte/suave/rondas) con cronómetro, y confirmación del atleta de cuántos minutos hizo (tabla `cardio_logs`, migración 65).
+- `db`: 15 ejercicios de estiramiento (segundos) y movilidad (repeticiones) sin músculos asignados (migración 66).
+- `feat`: el rango de repeticiones se ve siempre en el entrenamiento, aunque haya meta del día.
+- `db`/`chore`: planchas, colgados y similares pasan a segundos; se borran variantes «con pausa» sin uso (migración 67) y el editor ya no ofrece activar la pausa. Consulta de repetidos en `supabase/revisar_ejercicios_repetidos.sql`.
+
 ## 2026-12-16 — Alternativas y plantillas en el asistente
 - `feat`: al ajustar un ejercicio se sugieren hasta 5 alternativas del mismo músculo principal, seguras y con el equipo del atleta.
 - `feat`/`db`: plantillas propias (migración 64): guardar la propuesta ajustada sin datos del atleta y usarla con otro. El importador de alimentos pasa a generar la migración 65.

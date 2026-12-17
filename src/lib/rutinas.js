@@ -144,3 +144,10 @@ export function agruparPorDia(logs) {
     })),
   }))
 }
+
+// Rango de repeticiones que puso el entrenador, siempre a la vista (la meta del día puede pedir otra cifra).
+export function textoRango({ reps_min: min, reps_max: max }) {
+  if (min == null && max == null) return ''
+  if (min == null || max == null || min === max) return `Repeticiones de referencia: ${max ?? min}`
+  return `Rango de repeticiones: ${min}–${max}`
+}

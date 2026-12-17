@@ -8,11 +8,13 @@ import { formatearFecha } from '../lib/fechas'
 import { agruparPorDia, textoSerie } from '../lib/rutinas'
 import { unirCierres, unirNotasDia } from '../lib/cierres'
 import { TARJETA } from '../lib/estilos'
+import { textoRegistro } from '../lib/registroCardio'
 
 export default function HistorialEntrenamiento({ atletaId }) {
   const [logs, setLogs] = useState([])
   const [cierres, setCierres] = useState([])
   const [notasDia, setNotasDia] = useState([])
+  const [cardio, setCardio] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
@@ -40,8 +42,16 @@ export default function HistorialEntrenamiento({ atletaId }) {
         .not('nota', 'is', null)
         .order('fecha', { ascending: false })
         .limit(50),
-    ]).then(([resLogs, resCierres, resNotas]) => {
+      // Cardio confirmado por el atleta (migración 65). Es un extra: si falla, no se muestra.
+      supabase
+        .from('cardio_logs')
+        .select('id, fecha, nombre, minutos_plan, minutos_hechos')
+        .eq('user_id', atletaId)
+        .order('fecha', { ascending: false })
+        .limit(20),
+    ]).then(([resLogs, resCierres, resNotas, resCardio]) => {
       if (cancelado) return
+      setCardio(resCardio.error ? [] : resCardio.data)
       if (resLogs.error || resCierres.error) setError('No se pudo cargar el historial de entrenamiento.')
       else { setLogs(resLogs.data); setCierres(resCierres.data); setNotasDia(resNotas.error ? [] : resNotas.data) }
       setCargando(false)
@@ -58,6 +68,16 @@ export default function HistorialEntrenamiento({ atletaId }) {
       {error && <p role="alert" className="text-alerta">{error}</p>}
       {!cargando && !error && dias.length === 0 && (
         <p className="text-suave">Este atleta aún no ha registrado series.</p>
+      )}
+      {cardio.length > 0 && (
+        <div className={TARJETA}>
+          <p className="font-semibold">Cardio registrado</p>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            {cardio.map((c) => (
+              <li key={c.id}><span className="text-suave">{formatearFecha(c.fecha)} · </span>{c.nombre}: {textoRegistro(c)}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <ul className="flex flex-col gap-3">
         {dias.map((dia) => (

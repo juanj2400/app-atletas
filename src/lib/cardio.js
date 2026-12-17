@@ -23,6 +23,8 @@
 // da el rango entre el menor y el mayor. Cambiar un método o una constante se hace aquí (y se prueba).
 // =====================================================================
 
+import { resumenIntervalos, segundosTotales, tieneIntervalos } from './intervalos.js'
+
 // valor = lo que guarda la base (CHECK de routine_cardio.modalidad). `met` solo donde está verificado.
 export const MODALIDADES = [
   { valor: 'caminadora', etiqueta: 'Caminadora', conCaminadora: true },
@@ -182,6 +184,7 @@ export function totalKcal(estimaciones) {
 // «30 min · 130–150 ppm · 5 % de inclinación · 5,5 km/h»
 export function resumenCardio(c) {
   const partes = [`${c.minutos} min`]
+  if (tieneIntervalos(c)) partes.push(resumenIntervalos(c))
   if (c.fc_min != null && c.fc_max != null) partes.push(`${c.fc_min}–${c.fc_max} ppm`)
   if (c.inclinacion_pct != null) partes.push(`${coma(Number(c.inclinacion_pct))} % de inclinación`)
   if (c.velocidad_kmh != null) partes.push(`${coma(Number(c.velocidad_kmh))} km/h`)
@@ -200,6 +203,17 @@ const enteroEn = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
 // form: { modalidad, nombre, minutos, fcMin, fcMax, inclinacion, velocidad, notas } (todo texto)
 // Devuelve { error } (en español) o { datos } con las columnas de routine_cardio (sin day_id ni orden).
 export function validarCardio(form) {
+  // Intervalos: los minutos totales salen de las rondas.
+  let intervalos = { intervalo_trabajo_seg: null, intervalo_suave_seg: null, intervalo_rondas: null }
+  if (form.porIntervalos) {
+    const trabajo = aNum(form.trabajo)
+    const suave = aNum(form.suave)
+    const rondas = aNum(form.rondas)
+    if (!enteroEn(trabajo, 5, 3600) || !enteroEn(suave, 5, 3600)) return { error: 'Los segundos fuertes y suaves van de 5 a 3600.' }
+    if (!enteroEn(rondas, 1, 100)) return { error: 'Las rondas van de 1 a 100.' }
+    intervalos = { intervalo_trabajo_seg: trabajo, intervalo_suave_seg: suave, intervalo_rondas: rondas }
+    form = { ...form, minutos: String(Math.ceil(segundosTotales(intervalos) / 60)) }
+  }
   if (!MODALIDADES.some((m) => m.valor === form.modalidad)) return { error: 'Elige el tipo de máquina.' }
   const L = LIMITES_CARDIO
   const minutos = aNum(form.minutos)
@@ -239,6 +253,7 @@ export function validarCardio(form) {
     datos: {
       modalidad: form.modalidad, nombre: nombre || null, minutos,
       fc_min: fcMin, fc_max: fcMax, inclinacion_pct: inclinacion, velocidad_kmh: velocidad, notas: notas || null,
+      ...intervalos,
     },
   }
 }
@@ -253,4 +268,8 @@ export const formDeCardio = (c) => ({
   inclinacion: c?.inclinacion_pct != null ? coma(Number(c.inclinacion_pct)) : '',
   velocidad: c?.velocidad_kmh != null ? coma(Number(c.velocidad_kmh)) : '',
   notas: c?.notas ?? '',
+  porIntervalos: c?.intervalo_rondas != null,
+  trabajo: String(c?.intervalo_trabajo_seg ?? 60),
+  suave: String(c?.intervalo_suave_seg ?? 60),
+  rondas: String(c?.intervalo_rondas ?? 10),
 })

@@ -4,15 +4,18 @@
 // Open Food Facts lo llena la gente y puede tener errores, así que NADA entra solo:
 //   1) node scripts/importar_alimentos.mjs descargar     -> crea alimentos_revision.csv
 //   2) Abre el CSV, compara cada fila con la etiqueta (columna `ficha` trae la foto) y escribe «si» en `revisado`.
-//   3) node scripts/importar_alimentos.mjs sql           -> crea supabase/sql/migracion_65_alimentos_tiendas.sql
+//   3) node scripts/importar_alimentos.mjs sql           -> crea supabase/sql/migracion_NN_alimentos_tiendas.sql
 // Sin dependencias. Los valores son por 100 g (o por 100 ml en líquidos).
 // =====================================================================
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 export const TIENDAS = ['d1', 'ara']
 const CSV = 'alimentos_revision.csv'
-const SQL = 'supabase/sql/migracion_65_alimentos_tiendas.sql'
+const CARPETA_SQL = 'supabase/sql'
+
+// Siguiente número de migración libre, mirando los archivos que ya existen.
+export const siguienteMigracion = (nombres) => Math.max(0, ...nombres.map((n) => Number(/^migracion_(\d+)/.exec(n)?.[1] ?? 0))) + 1
 const CATEGORIAS = ['proteina', 'carbohidrato', 'grasa', 'lacteo', 'fruta', 'verdura', 'legumbre', 'otro']
 const COLUMNAS = ['revisado', 'nombre', 'categoria', 'calorias', 'proteina_g', 'carbohidratos_g', 'grasas_g', 'avisos', 'tienda', 'codigo', 'ficha']
 
@@ -159,7 +162,10 @@ async function descargar() {
 }
 
 function generarSQL() {
-  if (existsSync(SQL)) throw new Error(`${SQL} ya existe. Si ya la aplicaste, cambia el número en SQL dentro del script.`)
+  const archivos = readdirSync(CARPETA_SQL)
+  const previo = archivos.find((n) => n.endsWith('_alimentos_tiendas.sql'))
+  if (previo) throw new Error(`Ya existe ${previo}. Muévelo si quieres generar otro.`)
+  const SQL = `${CARPETA_SQL}/migracion_${siguienteMigracion(archivos)}_alimentos_tiendas.sql`
   const { sql, total, rechazadas } = aSQL(deCSV(readFileSync(CSV, 'utf8')))
   rechazadas.forEach((r) => console.log(`Rechazado -> ${r}`))
   if (!total) return console.log('No hay filas con «si» válidas: no se creó el SQL.')

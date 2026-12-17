@@ -1,14 +1,19 @@
 // =====================================================================
 // SeccionCardioAtleta — el cardio asignado a un día, para el atleta (solo lectura).
-// Va aparte de los ejercicios de fuerza: tiene su propio título y no se registra por series.
+// Va aparte de los ejercicios de fuerza: tiene su propio título y se confirma por minutos (no por series).
 // Muestra por bloque: máquina, tiempo, pulsaciones, inclinación/velocidad y las calorías estimadas.
 // Si no hay cardio asignado no dibuja nada.
 // =====================================================================
 import EstimacionCardio from './EstimacionCardio'
+import RegistroCardio from './RegistroCardio'
+import TemporizadorIntervalos from './TemporizadorIntervalos'
+import { tieneIntervalos } from '../lib/intervalos'
+import { useRegistrosCardio } from '../lib/useRegistrosCardio'
 import { TARJETA } from '../lib/estilos'
 import { estimarCalorias, nombreCardio, resumenCardio, totalKcal } from '../lib/cardio'
 
-export default function SeccionCardioAtleta({ cardio, datos, cargando }) {
+export default function SeccionCardioAtleta({ cardio, datos, cargando, userId, diaId }) {
+  const [registros, cambiarRegistro] = useRegistrosCardio(userId, diaId, cardio)
   const lista = cardio ?? []
   if (lista.length === 0) return null
 
@@ -29,6 +34,8 @@ export default function SeccionCardioAtleta({ cardio, datos, cargando }) {
             <p className="text-sm text-suave">{resumenCardio(c)}</p>
             {c.notas && <p className="text-sm text-suave">{c.notas}</p>}
             <EstimacionCardio cardio={c} datos={datos} cargando={cargando} />
+            {tieneIntervalos(c) && <TemporizadorIntervalos cardio={c} />}
+            {registros && <RegistroCardio cardio={c} userId={userId} registro={registros[c.id]} onCambio={cambiarRegistro} />}
           </li>
         ))}
       </ul>

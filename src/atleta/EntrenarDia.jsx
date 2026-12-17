@@ -20,7 +20,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { aNumero } from '../lib/numeros'
 import { fechaLocalISO, formatearFecha, formatearFechaCorta, inicioDeFechaISO, inicioSemanaISO, inicioSemanaSiguienteISO } from '../lib/fechas'
-import { calcularUltimaVez, inicioDeHoyISO, textoPrescripcion, textoSerie } from '../lib/rutinas'
+import { calcularUltimaVez, inicioDeHoyISO, textoPrescripcion, textoRango, textoSerie } from '../lib/rutinas'
 import { kgPorcentajeDe } from '../lib/porcentajeRm'
 import { textoMeta } from '../lib/progresion'
 import { esFilaIsometrica, validarTiempo } from '../lib/isometricos'
@@ -71,7 +71,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   // Halterofilia con % del RM y RM de referencia: los kilos del porcentaje mandan sobre "la última vez".
   // Isométrico (migración 46): sin ningún peso previo ni prescrito se parte de 0 (peso corporal).
   const esIso = esFilaIsometrica(fila)
-  const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? (esIso ? 0 : '')
+  const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? (esIso || ['Movilidad', 'Estiramiento'].includes(fila.exercises?.grupo_muscular) ? 0 : '')
   const [peso, setPeso] = useState(String(pesoInicial))
   const [reps, setReps] = useState(String(meta?.reps ?? fila.reps_max ?? fila.reps_min ?? ''))
   // Isométrico: se anota el TIEMPO en segundos, no repeticiones.
@@ -235,6 +235,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           <span className="min-w-0">
             <span className="block text-lg font-bold leading-tight">{ej.nombre}</span>
             <span className="block text-sm text-suave">{bloque === 'halterofilia' ? 'Halterofilia · ' : ''}{textoDeMeta?.titulo ?? textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</span>
+            {textoRango(fila) && <span className="block text-sm text-enlace">{textoRango(fila)}</span>}
           </span>
           <span className={`whitespace-nowrap font-bold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
             {seriesHoy.length} de {seriesObjetivo}{completado ? ' ✓' : cerrado ? ' · finalizado' : ''}
@@ -260,6 +261,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           </span>
         </div>
         <p className="text-base text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
+        {textoRango(fila) && <p className="text-sm font-semibold text-enlace">{textoRango(fila)}</p>}
         {fila.pausa_estiramiento && <p className="text-sm font-semibold text-enlace">Con pausa en el máximo estiramiento</p>}
         {textoDeMeta && (
           <div className="mt-2 rounded-xl border border-primario bg-hundido p-3">
@@ -453,7 +455,7 @@ export default function EntrenarDia({ atleta = null }) {
               tiempo_seg,
               exercises ( nombre, grupo_muscular, pista_sensacion, video_url, tipo_ejercicio, es_isometrico )
             ),
-            routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
+            routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, intervalo_trabajo_seg, intervalo_suave_seg, intervalo_rondas, notas )
           `)
           .eq('id', diaId)
           .maybeSingle()
@@ -616,7 +618,7 @@ export default function EntrenarDia({ atleta = null }) {
           </p>
         </div>
         <ResumenDiaRealizado resumen={resumenHecho} nota={realizado.nota} />
-        <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} />
+        <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} userId={usuarioId} diaId={diaId} />
         <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
           Volver a {atleta ? 'la rutina' : 'mi rutina'}
         </Link>
@@ -758,7 +760,7 @@ export default function EntrenarDia({ atleta = null }) {
       ))}
 
       {/* El cardio va aparte de los ejercicios de fuerza: solo se ve lo asignado y sus calorías estimadas. */}
-      <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} />
+      <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} userId={usuarioId} diaId={diaId} />
 
       {resumen.terminada ? (
         // Al cerrar la rutina completada, el día queda marcado como realizado esta semana

@@ -150,4 +150,8 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 ## Asistente de rutina: ajustes y alimentos de tiendas
 - `src/lib/ajustesAsistente.js` + `src/admin/FilaPropuesta.jsx`: cambios sobre la propuesta antes de llamar `crear_rutina_guiada`.
-- `scripts/importar_alimentos.mjs` (Node, sin dependencias): Open Food Facts → CSV de revisión → `supabase/sql/migracion_65_alimentos_tiendas.sql`.
+- `scripts/importar_alimentos.mjs` (Node, sin dependencias): Open Food Facts → CSV de revisión → `supabase/sql/migracion_NN_alimentos_tiendas.sql`.
+
+## Cardio: intervalos y registro (migración 65)
+- `lib/intervalos.js` + `TemporizadorIntervalos.jsx`; `routine_cardio.intervalo_trabajo_seg/suave_seg/rondas`.
+- `RegistroCardio.jsx` + `lib/useRegistrosCardio.js` → `cardio_logs` (RLS: atleta lo propio, admin todo; cola sin conexión).

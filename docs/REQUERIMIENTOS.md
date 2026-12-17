@@ -40,6 +40,11 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 - **Alternativas y plantillas (2026-12-16):** «Ajustar» sugiere hasta 5 reemplazos. «Mis plantillas» guarda, usa y elimina propuestas (sin pesos, RM ni pulsaciones); al usar una se avisa lo que choque con lista negra, articulaciones o equipo.
 - **Alimentos de D1 y Ara (2026-12-16):** se cargan con `node scripts/importar_alimentos.mjs` (fuente Open Food Facts, ODbL); solo entran las filas que el entrenador marca «si» tras compararlas con la etiqueta. No se duplican nombres ya existentes.
 
+- **Cardio confirmado e intervalos (2026-12-17):** el atleta marca «completo», «no lo hice» o los minutos reales (también sin señal; se corrige borrando y anotando de nuevo). El entrenador lo ve en «Entrenamientos recientes». El cardio puede ser continuo o por intervalos (segundos fuertes, suaves y rondas), con cronómetro.
+- **Estiramiento y movilidad (2026-12-17):** estáticos por series y segundos; dinámicos por series y repeticiones. No suman volumen ni los elige el asistente.
+- **Rango a la vista (2026-12-17):** cada ejercicio muestra el rango de repeticiones del entrenador junto a la meta.
+- **Pausa en máximo estiramiento (2026-12-17):** ya no se ofrece activarla; solo quitarla donde exista.
+
 ## 3. Reglas de Negocio Clave
 - **Implemento y salto de carga:** el implemento del ejercicio (migración 40) solo sugiere el salto con el que nace `incremento_kg` en la rutina; la progresión (`calcularMeta`) usa siempre `incremento_kg`, nunca el implemento, así que cambiar o borrar el implemento no altera metas ya armadas. Los implementos se clasificaron al inicio por el nombre del ejercicio (criterio simple): revisa los «Sin clasificar». **Bloques:** halterofilia y musculación son bloques de la rutina híbrida y el cardio es un apartado aparte por día; los básicos de fuerza, hipertrofia y resistencia viven en musculación (la halterofilia y el cardio no cuentan como básicos).
 - **Marca de partida (migración 51):** fuerza y halterofilia calculan solas el 1RM desde las series (10 reps o menos si las hay). Un ejercicio nuevo usa el primer día como calibración. El RM escrito por el entrenador en halterofilia manda.

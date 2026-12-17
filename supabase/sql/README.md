@@ -101,7 +101,9 @@ No existe una "migración 01": el esquema inicial hace de base. La numeración s
 - La 15 requiere el esquema inicial y la 02 (modifica `v_athlete_prs` y `exercises`).
 - La 13 y la 14 requieren el esquema inicial y la 04 (usan `routines`, `routine_days`, `routine_exercises`).
 
-- La 64 (plantillas del asistente) requiere el esquema inicial (`profiles`, `is_admin()`). **Aplícala antes de desplegar el código.** La 65 la genera `scripts/importar_alimentos.mjs` (alimentos de tiendas; requiere la 25).
+- La 64 (plantillas del asistente) requiere el esquema inicial (`profiles`, `is_admin()`). **Aplícala antes de desplegar el código.** El SQL de alimentos de tiendas lo genera `scripts/importar_alimentos.mjs` (requiere la 25).
+
+- La 65 (intervalos y registro de cardio) requiere 36, 43, 44 y 62/63. **Antes del código.** La 66 (estiramiento y movilidad) requiere 40 y 46. La 67 (isométricos y pausa) va después de la 66 y **tiene un DELETE** de variantes «con pausa» sin uso. El SQL de alimentos toma el siguiente número libre.
 
 ## Reglas
 

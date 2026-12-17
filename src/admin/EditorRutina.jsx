@@ -315,42 +315,26 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
     )
   }
 
-  // Variante con pausa (migración 56): es un ejercicio propio de la biblioteca («<nombre> · con pausa»). Cambiar
-  // la fila entre normal y con pausa la mueve de ejercicio con la RPC `cambiar_variante_pausa` (crea la variante si
-  // no existe y conserva orden, series, reps, descanso, notas y progresión; reinicia peso inicial, RM y % del RM).
-  async function cambiarVariante(conPausa) {
+  // Devuelve a la versión normal una fila con la antigua pausa (RPC `cambiar_variante_pausa`, migración 56).
+  async function quitarPausa() {
     if (cambiandoVariante) return
-    const soloApagar = !conPausa && !esVariantePausa(fila.exercises) // fila antigua con el interruptor encendido
-    const detalle = soloApagar
-      ? 'Solo se apaga la marca antigua de pausa de esta fila. Las series ya hechas no cambian.'
-      : 'Si la variante no existe en la biblioteca, se crea sola. Se conservan el orden, el bloque, las series, las repeticiones, '
-        + 'el descanso y las notas. Se reinician el peso inicial, el RM de referencia y el % del RM, porque cambia de ejercicio. '
-        + 'La variante con pausa tiene sus propios récords.'
-    const pregunta = conPausa
-      ? `¿Cambiar «${fila.exercises.nombre}» por su variante con pausa?`
-      : `¿Volver a la versión normal de «${fila.exercises.nombre}»?`
-    if (!window.confirm(`${pregunta}\n\n${detalle}`)) return
+    const detalle = esVariantePausa(fila.exercises)
+      ? 'Vuelve al ejercicio normal. Se reinician el peso inicial, el RM de referencia y el % del RM.'
+      : 'Solo se apaga la marca de pausa. Las series ya hechas no cambian.'
+    if (!window.confirm(`¿Quitar la pausa de «${fila.exercises.nombre}»?\n\n${detalle}`)) return
     setCambiandoVariante(true)
-    const { data, error: errorBD } = await supabase.rpc('cambiar_variante_pausa', {
-      p_routine_exercise_id: fila.id,
-      p_con_pausa: conPausa,
-    })
+    const { error: errorBD } = await supabase.rpc('cambiar_variante_pausa', { p_routine_exercise_id: fila.id, p_con_pausa: false })
     setCambiandoVariante(false)
     if (errorBD) {
       // Los mensajes de la función ya vienen redactados en español (código P0001 o 42501).
       const redactado = errorBD.code === 'P0001' || errorBD.code === '42501'
-      return setError(redactado ? errorBD.message : 'No se pudo cambiar la variante. Inténtalo de nuevo.')
+      return setError(redactado ? errorBD.message : 'No se pudo quitar la pausa. Inténtalo de nuevo.')
     }
-    const nombreNuevo = data?.nombre ?? 'la variante elegida'
-    // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina (la fila se vuelve a montar con el ejercicio nuevo).
-    aplicar(
-      Promise.resolve({ data: [{ id: fila.id }], error: null }),
-      soloApagar ? 'Marca de pausa quitada.' : `Ahora usa «${nombreNuevo}». Revisa su peso inicial y su RM si los usabas.`,
-    )
+    // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina.
+    aplicar(Promise.resolve({ data: [{ id: fila.id }], error: null }), 'Pausa quitada.')
   }
 
   const conPausa = filaConPausa(fila)
-  const esVariante = esVariantePausa(fila.exercises)
   const bloqueaVariante = hayCambios || guardando || cambiando || reemplazando || cambiandoVariante
 
   const mini = 'text-xs text-suave'
@@ -554,29 +538,14 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
         </p>
       )}
 
-      {/* Variante con pausa (migración 56): es un ejercicio propio de la biblioteca y su nombre lo dice
-          («<nombre> · con pausa»). No aplica a isométricos ni a halterofilia (levantamientos olímpicos). */}
-      {!esIso && !esHalter && (
-      <div className="mt-3">
-        <p className={mini}>Variante del ejercicio</p>
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={!conPausa} disabled={bloqueaVariante} onClick={() => { if (conPausa) cambiarVariante(false) }} className={claseToggle(!conPausa)}>
-            Normal
-          </button>
-          <button type="button" aria-pressed={conPausa} disabled={bloqueaVariante} onClick={() => { if (!esVariante) cambiarVariante(true) }} className={claseToggle(conPausa)}>
-            Con pausa
+      {/* La variante «con pausa» ya no se ofrece. Las filas que aún la tengan se pueden devolver a la normal. */}
+      {!esIso && conPausa && (
+        <div className="mt-3">
+          <p className="text-xs text-suave">Este ejercicio usa la pausa en el máximo estiramiento, una opción que ya no se ofrece.</p>
+          <button type="button" disabled={bloqueaVariante} onClick={quitarPausa} className={`${BOTON_SEC} mt-1`}>
+            {cambiandoVariante ? 'Quitando pausa...' : 'Quitar pausa'}
           </button>
         </div>
-        <p className="mt-1 text-xs text-suave">
-          {cambiandoVariante
-            ? 'Cambiando de variante...'
-            : esVariante
-              ? 'Este ejercicio es la variante con pausa de la biblioteca: su nombre lo indica y tiene sus propios récords.'
-              : conPausa
-                ? 'Esta fila usa la marca antigua de pausa. Pulsa «Con pausa» para pasarla a su ejercicio propio, o «Normal» para quitar la marca.'
-                : 'Pulsa «Con pausa» para usar la variante «con pausa» (se crea sola en la biblioteca y tiene sus propios récords).'}
-        </p>
-      </div>
       )}
 
       {/* Ajustes del motor elegido arriba: peso de partida y salto de carga. */}
@@ -1384,7 +1353,7 @@ export default function EditorRutina() {
               tiempo_seg, peso_sugerido_kg,
               exercises ( nombre, grupo_muscular, tipo_ejercicio, restringido, implemento, es_isometrico, variante_de_id )
             ),
-            routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, notas )
+            routine_cardio ( id, orden, opcion, modalidad, nombre, minutos, fc_min, fc_max, inclinacion_pct, velocidad_kmh, intervalo_trabajo_seg, intervalo_suave_seg, intervalo_rondas, notas )
           )
         `)
         .eq('id', rutinaId)

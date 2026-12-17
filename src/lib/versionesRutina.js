@@ -10,6 +10,7 @@ import { textoReps, textoDescanso } from './rutinas'
 import { formatearKg } from './progresion'
 import { formatearPorcentaje } from './porcentajeRm'
 import { etiquetaModalidad, nombreCardio } from './cardio'
+import { resumenIntervalos, tieneIntervalos } from './intervalos'
 import { fechaLocalISO, formatearFechaCorta, formatearFechaConAnio } from './fechas'
 import { opcionDe } from './opcionesRutina'
 import { textoTiempo } from './isometricos'
@@ -154,6 +155,7 @@ function descripcionCardio(c) {
     ['Minutos', String(c.minutos)],
     ['Pulsaciones', c.fc_min == null || c.fc_max == null ? 'sin rango' : `${c.fc_min}–${c.fc_max}`],
     ['Inclinación', c.inclinacion_pct == null ? 'sin dato' : `${textoONada(c.inclinacion_pct, '')} %`],
+    ['Intervalos', tieneIntervalos(c) ? resumenIntervalos(c) : 'sin intervalos'],
     ['Velocidad', c.velocidad_kmh == null ? 'sin dato' : `${textoONada(c.velocidad_kmh, '')} km/h`],
     ['Notas', textoONada(c.notas, 'sin notas')],
   ]

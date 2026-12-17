@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-15 — Entrenar: un ejercicio abierto a la vez
+- Se despliega el ejercicio en curso; los demás quedan en una línea.
+
 ## 2026-12-15 — Informe completo
 - Series hechas, peso, calorías y 3 conclusiones con reglas fijas.
 

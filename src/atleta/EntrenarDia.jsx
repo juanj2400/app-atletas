@@ -55,7 +55,10 @@ const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_se
 // ---------------------------------------------------------------------
 // Un ejercicio con su lista de series y el formulario de la siguiente
 // ---------------------------------------------------------------------
-function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, descarga, userId, sesionId, onCambio }) {
+function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, descarga, userId, sesionId, onCambio, esActual }) {
+  // Solo el ejercicio en curso sale desplegado; tocar otro lo abre (manual manda sobre esActual).
+  const [manual, setManual] = useState(null)
+  const desplegado = manual ?? esActual
   // Meta de hoy: la de la semana de descarga si hay una en curso; si no, la progresión
   // automática (null si el ejercicio no la tiene). Sale de las series del entrenamiento
   // anterior NORMAL (la base ignora las de descarga), que no cambian mientras entrenas hoy.
@@ -227,6 +230,19 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   const ej = fila.exercises
   return (
     <li className={`${TARJETA} flex flex-col gap-3`}>
+      {!desplegado && (
+        <button type="button" aria-expanded={false} onClick={() => setManual(true)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
+          <span className="min-w-0">
+            <span className="block text-lg font-bold leading-tight">{ej.nombre}</span>
+            <span className="block text-sm text-suave">{bloque === 'halterofilia' ? 'Halterofilia · ' : ''}{textoDeMeta?.titulo ?? textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</span>
+          </span>
+          <span className={`whitespace-nowrap font-bold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
+            {seriesHoy.length} de {seriesObjetivo}{completado ? ' ✓' : cerrado ? ' · finalizado' : ''}
+          </span>
+        </button>
+      )}
+      {/* Se oculta sin desmontar para no perder lo que ya se escribió */}
+      <div className={desplegado ? 'flex flex-col gap-3' : 'hidden'}>
       <div>
         {/* Rutina híbrida: etiqueta del bloque en cada ejercicio para no confundirlos al registrar */}
         {bloque && (
@@ -371,6 +387,8 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
           )}
         </>
       )}
+        <button type="button" aria-expanded onClick={() => setManual(false)} className="min-h-11 text-sm font-semibold text-enlace">Plegar ejercicio</button>
+      </div>
     </li>
   )
 }
@@ -615,6 +633,14 @@ export default function EntrenarDia({ atleta = null }) {
     return estadoEjercicio(hechas, objetivo, cierresHoy.find((c) => c.routine_exercise_id === fila.id))
   })
   const resumen = resumenRutinaDia(estados, cardioDia.length)
+  // El primero sin completar ni finalizar, en el orden en que se muestran (por bloques).
+  const actualId = agruparPorBloque(filasDia, Boolean(dia.routines?.modo_hibrido))
+    .flatMap((g) => g.filas)
+    .find((fila) => {
+      const hechas = logsHoy.filter((l) => l.routine_exercise_id === fila.id).length
+      return hechas < seriesObjetivoDe(fila, ultimaVez[fila.exercise_id], descarga)
+        && !cierresHoy.some((c) => c.routine_exercise_id === fila.id)
+    })?.id
   // Rutina híbrida: los ejercicios se muestran en dos bloques (halterofilia y musculación)
   const hibrido = Boolean(dia.routines?.modo_hibrido)
   const grupos = agruparPorBloque(filasDia, hibrido)
@@ -716,6 +742,7 @@ export default function EntrenarDia({ atleta = null }) {
               <EjercicioEntrenamiento
                 key={fila.id}
                 fila={fila}
+                esActual={fila.id === actualId}
                 bloque={hibrido ? grupo.valor : null}
                 seriesHoy={logsHoy.filter((l) => l.routine_exercise_id === fila.id)}
                 ultimaVez={ultimaVez[fila.exercise_id]}

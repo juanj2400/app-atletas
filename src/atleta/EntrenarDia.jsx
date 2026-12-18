@@ -35,6 +35,8 @@ import { ajustarCopiaDia, unirPendientesDia } from '../lib/vistaOffline'
 import { useConexion } from '../lib/useConexion'
 import { useCola } from '../lib/useCola'
 import AvisoDescarga from '../components/AvisoDescarga'
+import DosZonas from '../components/DosZonas'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
 import BotonVideoEjercicio from '../components/BotonVideoEjercicio'
 import { agruparPorBloque, textoBloques } from '../lib/bloques'
@@ -236,7 +238,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
 
   const ej = fila.exercises
   return (
-    <li className={`${TARJETA} flex flex-col gap-3`}>
+    <li id={`ejercicio-${fila.id}`} className={`${TARJETA} scroll-mt-4 flex flex-col gap-3`}>
       {!desplegado && (
         <button type="button" aria-expanded={false} onClick={() => setManual(true)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
           <span className="min-w-0">
@@ -419,6 +421,7 @@ export default function EntrenarDia({ atleta = null }) {
   const nombreAtleta = atleta?.nombre_completo || 'el atleta'
   const textoVolver = atleta ? `Rutina de ${nombreAtleta}` : 'Mi rutina'
   const navigate = useNavigate()
+  const ancho = useMediaQuery('(min-width: 1280px)') // con panel lateral: el cierre del día vive en el panel
   const [dia, setDia] = useState(null)
   // Si ya terminó este día esta semana: { fecha }. Entonces no puede volver a registrarlo.
   const [realizado, setRealizado] = useState(null)
@@ -695,8 +698,84 @@ export default function EntrenarDia({ atleta = null }) {
     navigate(base, { state: { rutinaCompletada: dia.nombre } })
   }
 
+  const cierreDelDia = (
+    <>
+      {resumen.terminada ? (
+        // Al cerrar la rutina completada, el día queda marcado como realizado esta semana
+        <>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="nota-dia" className="text-sm text-suave">Nota del entrenamiento (opcional)</label>
+            <textarea
+              id="nota-dia"
+              rows={3}
+              maxLength={NOTA_MAX}
+              value={notaDia}
+              onChange={(e) => { setNotaDia(e.target.value); setErrorTerminar('') }}
+              placeholder="Ej.: cómo te sentiste, molestias, energía, algo para tu entrenador..."
+              className={`${CAMPO} py-2`}
+            />
+            <p className="text-right text-xs text-suave">{notaDia.length} / {NOTA_MAX}</p>
+          </div>
+          {errorTerminar && <p role="alert" className="text-sm text-alerta">{errorTerminar}</p>}
+          <button type="button" onClick={terminarRutina} disabled={terminando} className={BOTON}>
+            {terminando ? 'Guardando...' : 'Terminar rutina'}
+          </button>
+        </>
+            ) : (
+        <>
+          {resumen.total > 0 && (
+            <p className="text-center text-sm text-suave">
+              {atleta ? 'Le' : 'Te'} {resumen.pendientes === 1 ? 'falta 1 ejercicio' : `faltan ${resumen.pendientes} ejercicios`} por completar o finalizar.
+            </p>
+          )}
+          <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
+            Terminar y volver a {atleta ? 'la rutina' : 'mi rutina'}
+          </Link>
+        </>
+      )}
+    </>
+  )
+
+  // Panel lateral (solo escritorio ancho): avance del día, salto a cada ejercicio y cierre del día.
+  const detalle = grupos.flatMap((g) => g.filas).map((fila) => {
+    const hechas = logsHoy.filter((l) => l.routine_exercise_id === fila.id).length
+    const objetivo = seriesObjetivoDe(fila, ultimaVez[fila.exercise_id], descarga)
+    return { id: fila.id, nombre: fila.exercises.nombre, hechas, objetivo, estado: estadoEjercicio(hechas, objetivo, cierresHoy.find((c) => c.routine_exercise_id === fila.id)) }
+  })
+  const avanzados = resumen.completos + resumen.cerrados
+  function irAEjercicio(id) {
+    const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(`ejercicio-${id}`)?.scrollIntoView({ behavior: reducir ? 'auto' : 'smooth', block: 'start' })
+  }
+  const panel = (
+    <>
+      <div className={TARJETA}>
+        <p className="text-xs font-semibold uppercase tracking-widest text-suave">{atleta ? 'Su día' : 'Tu día'}</p>
+        <p className="mt-1 text-lg font-bold">{resumen.soloCardio ? 'Día de cardio' : `${avanzados} de ${resumen.total} ejercicios`}</p>
+        {resumen.total > 0 && (
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-borde" role="progressbar" aria-label="Ejercicios del día" aria-valuemin={0} aria-valuemax={resumen.total} aria-valuenow={avanzados}>
+            <div className="h-full rounded-full bg-exito transition-[width] motion-reduce:transition-none" style={{ width: `${(avanzados / resumen.total) * 100}%` }} />
+          </div>
+        )}
+        <ul className="mt-3 flex flex-col gap-1">
+          {detalle.map((d) => (
+            <li key={d.id}>
+              <button type="button" onClick={() => irAEjercicio(d.id)} className="flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm hover:bg-elevada">
+                <span className="truncate">{d.nombre}</span>
+                <span className={`whitespace-nowrap font-semibold ${d.estado === 'completo' ? 'text-exito' : d.estado === 'cerrado' ? 'text-alerta' : 'text-suave'}`}>
+                  {d.estado === 'cerrado' ? 'Finalizado' : `${d.hechas}/${d.objetivo}`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {ancho && cierreDelDia}
+    </>
+  )
+
   return (
-    <div className="flex flex-col gap-4">
+    <DosZonas lado="derecha" etiqueta="Resumen del día" lateral={panel}>
       <div>
         <Link to={base} className="text-sm text-enlace">‹ {textoVolver}</Link>
         <h2 className="text-xl font-bold">{dia.nombre}</h2>
@@ -751,7 +830,7 @@ export default function EntrenarDia({ atleta = null }) {
               </span>
             </h3>
           )}
-          <ul className="grid items-start gap-4 lg:grid-cols-2">
+          <ul className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {grupo.filas.map((fila) => (
               <EjercicioEntrenamiento
                 key={fila.id}
@@ -774,39 +853,7 @@ export default function EntrenarDia({ atleta = null }) {
       {/* El cardio va aparte de los ejercicios de fuerza: solo se ve lo asignado y sus calorías estimadas. */}
       <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} userId={usuarioId} diaId={diaId} />
 
-      {resumen.terminada ? (
-        // Al cerrar la rutina completada, el día queda marcado como realizado esta semana
-        <>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nota-dia" className="text-sm text-suave">Nota del entrenamiento (opcional)</label>
-            <textarea
-              id="nota-dia"
-              rows={3}
-              maxLength={NOTA_MAX}
-              value={notaDia}
-              onChange={(e) => { setNotaDia(e.target.value); setErrorTerminar('') }}
-              placeholder="Ej.: cómo te sentiste, molestias, energía, algo para tu entrenador..."
-              className={`${CAMPO} py-2`}
-            />
-            <p className="text-right text-xs text-suave">{notaDia.length} / {NOTA_MAX}</p>
-          </div>
-          {errorTerminar && <p role="alert" className="text-sm text-alerta">{errorTerminar}</p>}
-          <button type="button" onClick={terminarRutina} disabled={terminando} className={BOTON}>
-            {terminando ? 'Guardando...' : 'Terminar rutina'}
-          </button>
-        </>
-      ) : (
-        <>
-          {resumen.total > 0 && (
-            <p className="text-center text-sm text-suave">
-              {atleta ? 'Le' : 'Te'} {resumen.pendientes === 1 ? 'falta 1 ejercicio' : `faltan ${resumen.pendientes} ejercicios`} por completar o finalizar.
-            </p>
-          )}
-          <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
-            Terminar y volver a {atleta ? 'la rutina' : 'mi rutina'}
-          </Link>
-        </>
-      )}
-    </div>
+      {!ancho && cierreDelDia}
+    </DosZonas>
   )
 }

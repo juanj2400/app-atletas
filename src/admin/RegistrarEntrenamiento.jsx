@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSincronizacion } from '../lib/useCola'
-import { CONTENIDO_ATLETA, TARJETA } from '../lib/estilos'
+import { CONTENIDO_ATLETA, CONTENIDO_ATLETA_AMPLIO, TARJETA } from '../lib/estilos'
 import Encabezado from '../components/Encabezado'
 import Entrenar from '../atleta/Entrenar'
 import EntrenarDia from '../atleta/EntrenarDia'
@@ -52,7 +52,7 @@ export default function RegistrarEntrenamiento() {
   return (
     <>
       <Encabezado titulo="Registrar entrenamiento" volverA={volverA} textoVolver="Ficha del atleta" />
-      <main className={CONTENIDO_ATLETA}>
+      <main className={diaId ? CONTENIDO_ATLETA_AMPLIO : CONTENIDO_ATLETA}>
         {estado === 'cargando' && <p className="text-suave">Cargando atleta...</p>}
         {estado === 'error' && <p role="alert" className="text-alerta">No se pudo cargar al atleta. Revisa tu conexión.</p>}
         {estado === 'no_encontrado' && <p role="alert" className="text-alerta">No se encontró a este atleta.</p>}

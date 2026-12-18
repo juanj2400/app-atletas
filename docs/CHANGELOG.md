@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Entrenar el día con panel lateral (escritorio)
+- `style`: desde 1280 px, `EntrenarDia` muestra a la derecha un panel fijo con el avance del día (barra y «n de total»), la lista de ejercicios con sus series (al tocar uno se baja a él) y el cierre del día (nota y «Terminar rutina»). Vale también para el entrenador que registra por el atleta. Los ejercicios van en una columna a 1280 px y en dos desde 1536 px.
+- `style`: esa pantalla usa el ancho amplio (`CONTENIDO_ATLETA_AMPLIO`); el resto de pantallas del atleta no cambia. En celular no cambia nada. Sin SQL.
+
 ## 2026-12-18 — Ficha del atleta en dos zonas (escritorio)
 - `style`: desde 1280 px la ficha tiene un panel fijo a la izquierda (datos, «Registrar entrenamiento» y navegación por pestañas y secciones) y a la derecha se ve UNA sección a la vez, abierta y sin bajar. En celular no cambia (pestañas y secciones apiladas).
 - `style`: el contenido de la ficha usa el ancho amplio (`CONTENIDO_ADMIN_AMPLIO`). El Resumen reparte sus dos columnas desde 1536 px.

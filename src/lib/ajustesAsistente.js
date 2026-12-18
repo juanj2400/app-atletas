@@ -1,3 +1,4 @@
+import { ESQUEMAS_FUERZA } from './motores/fuerza.js'
 // =====================================================================
 // src/lib/ajustesAsistente.js — cambios del entrenador sobre la propuesta del asistente, ANTES de crear la rutina.
 //
@@ -48,6 +49,8 @@ function leer(texto, { min, max, entero }, etiqueta, errores) {
   return n
 }
 
+const SERIES_ESQUEMA = (e) => (e === 'cinco_x_cinco' || e === 'pesado' ? 5 : 4)
+
 export function aplicarAjuste(fila, ajuste, porId) {
   if (!ajuste) return { fila, errores: [] }
   const errores = []
@@ -62,6 +65,13 @@ export function aplicarAjuste(fila, ajuste, porId) {
   const repsMax = leer(ajuste.reps_max, { min: 1, max: 100, entero: true }, `${nombre}, repeticiones máximas`, errores)
   if (repsMax !== undefined) f.reps_max = repsMax
   if (f.reps_min > f.reps_max) errores.push(`${nombre}: las repeticiones mínimas no pueden pasar de las máximas.`)
+
+  if (f.progresion_tipo === 'fuerza') {
+    if (ajuste.esquema !== undefined && ajuste.esquema in ESQUEMAS_FUERZA) f.fuerza_esquema = ajuste.esquema
+    if (ajuste.semana_inicial !== undefined && [1, 2, 3, 4].includes(Number(ajuste.semana_inicial))) f.fuerza_semana_inicial = Number(ajuste.semana_inicial)
+    // Igual que set_config_fuerza: las series suben al máximo del esquema.
+    f.series = Math.max(f.series, SERIES_ESQUEMA(f.fuerza_esquema ?? 'estandar'))
+  }
 
   if (f.porcentaje_rm != null) {
     const pct = leer(ajuste.porcentaje, { min: 1, max: 150 }, `${nombre}, % del RM`, errores)

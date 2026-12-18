@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { BOTON_SEC, CAMPO } from '../lib/estilos'
 import SelectorEjercicio from './SelectorEjercicio'
+import { ESQUEMAS_FUERZA, ORDEN_ESQUEMAS } from '../lib/motores/fuerza'
 
 function Campo({ id, etiqueta, valor, actual, onCambio }) {
   return (
@@ -41,6 +42,23 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
               actual={porcentual ? fila.rm_referencia_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
             {porcentual && <Campo id={`${id}-pct`} etiqueta="% del RM" valor={ajuste?.porcentaje} actual={fila.porcentaje_rm} onCambio={(v) => onCambiar({ porcentaje: v })} />}
           </div>
+          {fila.progresion_tipo === 'fuerza' && (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor={`${id}-esq`} className="text-xs text-suave">Esquema de fuerza</label>
+                <select id={`${id}-esq`} value={ajuste?.esquema ?? fila.fuerza_esquema ?? 'estandar'} onChange={(e) => onCambiar({ esquema: e.target.value })} className={CAMPO}>
+                  {ORDEN_ESQUEMAS.map((k) => <option key={k} value={k}>{ESQUEMAS_FUERZA[k].nombre}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-suave">{ESQUEMAS_FUERZA[ajuste?.esquema ?? fila.fuerza_esquema ?? 'estandar'].descripcion}</p>
+              </div>
+              <div>
+                <label htmlFor={`${id}-sem`} className="text-xs text-suave">Empieza en la semana</label>
+                <select id={`${id}-sem`} value={ajuste?.semana_inicial ?? fila.fuerza_semana_inicial ?? 1} onChange={(e) => onCambiar({ semana_inicial: e.target.value })} className={CAMPO}>
+                  {[1, 2, 3, 4].map((n) => <option key={n} value={n}>Semana {n}{n === 4 ? ' (descarga)' : ''}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
           {sugeridos.length > 0 && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-suave">Alternativas (mismo músculo principal)</p>

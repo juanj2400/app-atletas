@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-17 — Esquema de fuerza en «Ajustar» del asistente
+- Migración 69: `crear_rutina_guiada` guarda `fuerza_esquema` y `fuerza_semana_inicial`. En la vista previa se elige el esquema y la semana de inicio; la proyección cambia al instante.
+
 ## 2026-12-17 — Proyección semana a semana en el generador
 - `lib/proyeccion.js` y `components/ProyeccionRutina.jsx` (perezoso, Recharts): series, repeticiones e intensidad por semana (4, 8 o 12) y series por músculo. Solo lectura, sin SQL. Escenario «cumple todo».
 

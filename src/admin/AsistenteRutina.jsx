@@ -8,7 +8,7 @@
 // Nivel, articulaciones y cardio se precargan y se guardan por atleta (migración 57); si eso falla,
 // el asistente sigue funcionando.
 // =====================================================================
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
@@ -27,6 +27,7 @@ import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
 import { aplicarAjustes, clavesDeDia } from '../lib/ajustesAsistente'
 import { calcularVolumen } from '../lib/volumen'
+const ProyeccionRutina = lazy(() => import('../components/ProyeccionRutina'))
 import PlantillasRutina from './PlantillasRutina'
 import { usarPlantilla } from '../lib/plantillas'
 import { alternativas } from '../lib/alternativas'
@@ -570,6 +571,13 @@ export default function AsistenteRutina() {
             </ul>
             <p className="text-xs text-suave">Los compuestos reparten su volumen entre varios músculos. Es una guía de partida: tu criterio manda.</p>
           </section>
+          <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando proyección…</p>}>
+            <ProyeccionRutina
+              dias={rutina.dias}
+              musculos={datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m })))}
+              grupos={datos.grupos}
+            />
+          </Suspense>
           <button type="button" onClick={() => navigate(volverA)} className={BOTON_SEC}>Cancelar</button>
         </div>
       </main>

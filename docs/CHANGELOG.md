@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-17 — Proyección semana a semana en el generador
+- `lib/proyeccion.js` y `components/ProyeccionRutina.jsx` (perezoso, Recharts): series, repeticiones e intensidad por semana (4, 8 o 12) y series por músculo. Solo lectura, sin SQL. Escenario «cumple todo».
+
 ## 2026-12-18 — Editor de rutina en dos zonas en escritorio
 - `style`: desde 1280 px el editor muestra los días a la izquierda y un panel fijo a la derecha con configuración, objetivos, volumen semanal y copiar; en celular y tablet queda igual. Sin SQL.
 ## 2026-12-17 — Cardio por intervalos y registrado, estiramientos, rango visible y purga

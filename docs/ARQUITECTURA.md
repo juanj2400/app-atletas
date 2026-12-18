@@ -159,3 +159,6 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 ## Calibración (migración 68)
 `calibracion_ejercicios` (la activa el entrenador) y `calibraciones` (1 por atleta, ejercicio y día: `e1rm_kg`, `factor` 0,95–1,05, `inicial`). Lógica pura en `lib/calibracion.js`; `metaMotor` aplica el factor a la meta de ese día y a lo que exige el cierre del ciclo. Pantalla: `atleta/Calibracion.jsx`.
+
+## Proyección semana a semana
+`lib/proyeccion.js` (puro) calcula cada semana a partir de las filas de la rutina: fuerza y halterofilia con su plan, los demás motores como simulación. `ProyeccionRutina.jsx` la dibuja; se usa en el asistente y después en el editor.

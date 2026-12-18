@@ -155,3 +155,7 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 ## Cardio: intervalos y registro (migración 65)
 - `lib/intervalos.js` + `TemporizadorIntervalos.jsx`; `routine_cardio.intervalo_trabajo_seg/suave_seg/rondas`.
 - `RegistroCardio.jsx` + `lib/useRegistrosCardio.js` → `cardio_logs` (RLS: atleta lo propio, admin todo; cola sin conexión).
+- `scripts/importar_alimentos.mjs` (Node, sin dependencias): Open Food Facts → CSV de revisión → `supabase/sql/migracion_65_alimentos_tiendas.sql`.
+
+## Calibración (migración 68)
+`calibracion_ejercicios` (la activa el entrenador) y `calibraciones` (1 por atleta, ejercicio y día: `e1rm_kg`, `factor` 0,95–1,05, `inicial`). Lógica pura en `lib/calibracion.js`; `metaMotor` aplica el factor a la meta de ese día y a lo que exige el cierre del ciclo. Pantalla: `atleta/Calibracion.jsx`.

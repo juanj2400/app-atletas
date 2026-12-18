@@ -153,6 +153,7 @@ function metaHipertrofia(fila, sesiones, base, ultimaVez, incrementoKg) {
 // (el único o el pesado). `desfase` mueve la posición en el ciclo (semana inicial, migración 62): un ciclo
 // al que le faltan semanas de carga no se evalúa, así empezar a mitad de ciclo no premia ni castiga.
 function estadoFuerza(aut, sesiones, base, inicio, actual, desfase, planes, incrementoKg) {
+  const factores = new Map((aut.calibraciones ?? []).map((c) => [c.fecha, Number(c.factor)]))
   let estado = {
     estimado_1rm_kg: numero(base?.estimado_1rm_kg),
     training_max_kg: numero(base?.training_max_kg) ?? trainingMax(numero(base?.estimado_1rm_kg)),
@@ -162,7 +163,8 @@ function estadoFuerza(aut, sesiones, base, inicio, actual, desfase, planes, incr
     const delCiclo = planes.flatMap((plan, i) => {
       const pesoPrescritoKg = prescribirFuerza(estado, plan.semana, incrementoKg, planes).peso_kg
       const s = sesiones.find((x) => indiceSemana(inicio, x.fecha) + desfase === ciclo * planes.length + i && sesionValida(x, plan.series))
-      return s ? [{ ...s, semana: plan.semana, pesoPrescritoKg }] : []
+      // Un día calibrado se exige con la carga de ese día, no con la del plan.
+      return s ? [{ ...s, semana: plan.semana, pesoPrescritoKg: pesoPrescritoKg && redondearACarga(pesoPrescritoKg * (factores.get(s.fecha) ?? 1), incrementoKg) }] : []
     })
     // Sin 1RM de partida no hay porcentaje que exigir: no se evalúa el ciclo.
     if (estado.training_max_kg != null) estado = cerrarCicloFuerza(estado, delCiclo, region, planes).estado
@@ -180,13 +182,21 @@ function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
   const aut = propia ? fila : { ...frec.autoridad.fila, bloque_inicio: fila.bloque_inicio, progresion_tipo: 'fuerza', exercises: frec.autoridad.fila.exercises ?? fila.exercises }
   const { planes, desfase, esquema, semanaInicial } = configFuerza(aut)
   const sesionesAut = propia ? sesiones : sesionesDe(aut, frec.autoridad.historial, undefined, hoy)
-  const baseAut = propia ? base : frec.autoridad.base
+  const calibraciones = fila.calibraciones ?? []
+  const primera = calibraciones.find((c) => c.inicial)
+  let baseAut = propia ? base : frec.autoridad.base
+  // Sin 1RM base: la subida por escalones queda como referencia inicial.
+  if (primera && numero(baseAut?.estimado_1rm_kg) == null && numero(baseAut?.training_max_kg) == null) {
+    baseAut = { ...baseAut, estimado_1rm_kg: Number(primera.e1rm_kg) }
+  }
 
   const inicio = inicioDeCiclo(aut, sesionesAut, hoy)
   const actual = Math.max(0, indiceSemana(inicio, hoy)) + desfase
-  const estado = estadoFuerza(aut, sesionesAut, baseAut, inicio, actual, desfase, planes, incrementoKg)
+  const estado = estadoFuerza({ ...aut, calibraciones }, sesionesAut, baseAut, inicio, actual, desfase, planes, incrementoKg)
   const semana = (actual % planes.length) + 1
   const p = prescribirFuerza(estado, semana, incrementoKg, planes, ajusteDeRol(rol))
+  const deHoy = p.descarga ? null : calibraciones.find((c) => c.fecha === hoy)
+  if (deHoy && p.peso_kg != null) p.peso_kg = redondearACarga(p.peso_kg * Number(deHoy.factor), incrementoKg)
   const comun = { estado: { ...estado, exercise_id: fila.exercise_id }, esquema, semanaInicial, rol }
   const explicacion = explicarRolFuerza(frec)
   // Sin marca todavía: si el entrenador puso un peso inicial, se parte de ahí.

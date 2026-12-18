@@ -28,7 +28,7 @@ const pedirHistorial = (usuarioId, id, antes) => supabase.from('routine_logs').s
 
 // Devuelve el error de la base, o null. `antes` = ISO del inicio de hoy. `rutinaId` (opcional) activa el reparto de
 // papeles cuando un ejercicio de fuerza está en varios días.
-export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null, rutinaId = null) {
+async function cargarBaseMotores(usuarioId, filas, antes, bloqueInicio = null, rutinaId = null) {
   const conMotor = filas.filter(esFilaConMotor)
   if (conMotor.length === 0) return null
   const hayFuerza = conMotor.some((f) => f.progresion_tipo === 'fuerza')
@@ -96,4 +96,18 @@ export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio =
     }
   })
   return null
+}
+
+// Añade la calibración (migración 68). Si falla (sin conexión o sin migrar), se entrena sin ella.
+export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null, rutinaId = null) {
+  const error = await cargarBaseMotores(usuarioId, filas, antes, bloqueInicio, rutinaId)
+  const [activas, hechas] = await Promise.all([
+    supabase.from('calibracion_ejercicios').select('exercise_id').eq('user_id', usuarioId),
+    supabase.from('calibraciones').select('exercise_id, fecha, factor, e1rm_kg, inicial').eq('user_id', usuarioId).order('fecha').limit(1000),
+  ])
+  for (const fila of filas ?? []) {
+    fila.calibrar = (activas.data ?? []).some((a) => a.exercise_id === fila.exercise_id)
+    fila.calibraciones = (hechas.data ?? []).filter((c) => c.exercise_id === fila.exercise_id)
+  }
+  return error
 }

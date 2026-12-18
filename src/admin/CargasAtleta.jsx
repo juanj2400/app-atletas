@@ -28,13 +28,33 @@ import { SISTEMAS_PROGRESION_ISOMETRICO, esFilaIsometrica } from '../lib/isometr
 import RotarAccesorios from './RotarAccesorios'
 
 const NOMBRE_SISTEMA = { triple: 'Series → reps → peso', ninguna: 'Sin progresión', carga: 'Peso al completar el tiempo', hipertrofia: 'Motor hipertrofia', fuerza: 'Motor fuerza', halterofilia: 'Motor halterofilia' }
+// Activa la calibración para este atleta y ejercicio (vale en todos sus días).
+function InterruptorCalibracion({ atletaId, fila }) {
+  const [activa, setActiva] = useState(Boolean(fila.calibrar))
+  const [error, setError] = useState('')
+  async function cambiar(valor) {
+    const clave = { user_id: atletaId, exercise_id: fila.exercise_id }
+    const tabla = supabase.from('calibracion_ejercicios')
+    const res = await (valor ? tabla.upsert(clave) : tabla.delete().match(clave))
+    if (res.error) return setError('No se pudo guardar. ¿Aplicaste la migración 68?')
+    setError('')
+    setActiva(valor)
+  }
+  return (
+    <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+      <input type="checkbox" checked={activa} onChange={(e) => cambiar(e.target.checked)} />
+      Calibrar antes de la primera serie (solo principales){error && <span className="text-alerta">{error}</span>}
+    </label>
+  )
+}
+
 const claseToggle = (activo) =>
   `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
 
 // ---------------------------------------------------------------------
 // Un ejercicio: datos de carga + formulario para ajustarlos
 // ---------------------------------------------------------------------
-function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
+function FilaCarga({ atletaId, fila, rutinaId, ultimaVez, onGuardado }) {
   const [abierto, setAbierto] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -95,6 +115,8 @@ function FilaCarga({ fila, rutinaId, ultimaVez, onGuardado }) {
         <span className="shrink-0 text-sm font-semibold text-enlace">Detalle</span>
       </summary>
       <p className="mt-2 text-sm text-suave">{textoPrescripcion(fila, meta, { resumen: true })} · {NOMBRE_SISTEMA[tipoActual]}</p>
+
+      {fila.progresion_tipo === 'fuerza' && <InterruptorCalibracion atletaId={atletaId} fila={fila} />}
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
         <dt className="text-suave">Incremento</dt>
@@ -318,6 +340,7 @@ export default function CargasAtleta({ atletaId }) {
           <ul className="flex flex-col gap-3">
             {g.filas.map((fila) => (
               <FilaCarga
+                atletaId={atletaId}
                 key={fila.id}
                 fila={fila}
                 rutinaId={rutina.id}

@@ -6,9 +6,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ## 2026-12-17 — Cardio por intervalos y registrado, estiramientos, rango visible y purga
 - `feat`/`db`: cardio por intervalos (fuerte/suave/rondas) con cronómetro, y confirmación del atleta de cuántos minutos hizo (tabla `cardio_logs`, migración 65).
-- `db`: 15 ejercicios de estiramiento (segundos) y movilidad (repeticiones) sin músculos asignados (migración 66).
+- `db`: 15 ejercicios de estiramiento (segundos) y movilidad (repeticiones) sin músculos asignados (migración 68).
 - `feat`: el rango de repeticiones se ve siempre en el entrenamiento, aunque haya meta del día.
 - `db`/`chore`: planchas, colgados y similares pasan a segundos; se borran variantes «con pausa» sin uso (migración 67) y el editor ya no ofrece activar la pausa. Consulta de repetidos en `supabase/revisar_ejercicios_repetidos.sql`.
+## 2026-12-17 — Serie de calibración de 1RM (fuerza)
+- `feat`/`db` (migración 68): el entrenador activa la calibración por atleta y ejercicio (Cargas). Antes de la primera serie el atleta calienta, hace 2 reps al 87 % y responde 3 preguntas; las cargas del día se ajustan entre −5 % y +5 %. Sin 1RM base, una subida por escalones de 3 reps da la referencia inicial. El motor exige a ese día la carga calibrada.
 
 ## 2026-12-16 — Alternativas y plantillas en el asistente
 - `feat`: al ajustar un ejercicio se sugieren hasta 5 alternativas del mismo músculo principal, seguras y con el equipo del atleta.

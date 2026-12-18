@@ -84,3 +84,6 @@ Tras 6 semanas sin descarga (desde la última o desde el inicio del bloque) el e
 ## Informe de 4 semanas (entrenador)
 Semanas lunes–domingo ya cerradas, comparadas con las 4 anteriores. Estancado = 3 o más sesiones sin superar lo anterior.
 Conclusiones: revisar asistencia bajo 75 % de días y calorías bajo 70 % de días respondidos.
+
+## Serie de calibración (fuerza)
+Calentamiento 50/70/80 %, 2 reps al 87 %, preguntas (¿completaste?, ¿técnica?, ¿cuántas más?). Fallo o técnica perdida: −5 %. Solo ejercicios principales, no en descarga.

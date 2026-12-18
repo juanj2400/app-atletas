@@ -25,6 +25,7 @@ import { kgPorcentajeDe } from '../lib/porcentajeRm'
 import { textoMeta } from '../lib/progresion'
 import { esFilaIsometrica, validarTiempo } from '../lib/isometricos'
 import { metaDelDia, prescripcionDescarga, textoMetaDescarga } from '../lib/descarga'
+import Calibracion from './Calibracion'
 import { cargarDatosMotores } from '../lib/cargarMotores'
 import { cargarDescargaVigente } from '../lib/cargarDescarga'
 import { cargarConCache } from '../lib/cacheOffline'
@@ -62,7 +63,10 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   // Meta de hoy: la de la semana de descarga si hay una en curso; si no, la progresión
   // automática (null si el ejercicio no la tiene). Sale de las series del entrenamiento
   // anterior NORMAL (la base ignora las de descarga), que no cambian mientras entrenas hoy.
-  const meta = metaDelDia(fila, ultimaVez, descarga)
+  const [calibrada, setCalibrada] = useState(null) // { fila, aviso }
+  const hoy = fechaLocalISO()
+  const calibraciones = [...(fila.calibraciones ?? []).filter((c) => c.fecha !== calibrada?.fila.fecha), ...(calibrada ? [calibrada.fila] : [])]
+  const meta = metaDelDia({ ...fila, calibraciones }, ultimaVez, descarga)
   const textoDeMeta = meta ? (descarga ? textoMetaDescarga(meta) : textoMeta(meta)) : null
   const seriesObjetivo = meta?.series ?? fila.series
 
@@ -73,6 +77,9 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   const esIso = esFilaIsometrica(fila)
   const pesoInicial = seriesHoy.at(-1)?.peso_kg ?? meta?.peso_kg ?? kgPorcentajeDe(fila) ?? ultimaVez?.series[0]?.peso_kg ?? fila.peso_sugerido_kg ?? (esIso || ['Movilidad', 'Estiramiento'].includes(fila.exercises?.grupo_muscular) ? 0 : '')
   const [peso, setPeso] = useState(String(pesoInicial))
+  // Al calibrar, el peso propuesto pasa a ser el de la meta ajustada de hoy.
+  const pesoCalibrado = calibrada && meta?.peso_kg != null ? String(meta.peso_kg) : null
+  useEffect(() => { if (pesoCalibrado) setPeso(pesoCalibrado) }, [pesoCalibrado])
   const [reps, setReps] = useState(String(meta?.reps ?? fila.reps_max ?? fila.reps_min ?? ''))
   // Isométrico: se anota el TIEMPO en segundos, no repeticiones.
   const [tiempo, setTiempo] = useState(String(meta?.tiempo_seg ?? fila.tiempo_seg ?? ''))
@@ -244,6 +251,11 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       )}
       {/* Se oculta sin desmontar para no perder lo que ya se escribió */}
       <div className={desplegado ? 'flex flex-col gap-3' : 'hidden'}>
+      {fila.calibrar && fila.progresion_tipo === 'fuerza' && !descarga && meta && seriesHoy.length === 0 && !cierre && !calibraciones.some((c) => c.fecha === hoy) && (
+        <Calibracion userId={userId} exerciseId={fila.exercise_id} estado={meta.estado} incrementoKg={Number(fila.incremento_kg) || 2.5} fecha={hoy}
+          onLista={(nueva, aviso) => setCalibrada({ fila: nueva, aviso })} />
+      )}
+      {calibrada && <p role="status" className="text-sm text-enlace">{calibrada.aviso || 'Calibrado: las cargas de hoy ya están ajustadas.'}</p>}
       <div>
         {/* Rutina híbrida: etiqueta del bloque en cada ejercicio para no confundirlos al registrar */}
         {bloque && (

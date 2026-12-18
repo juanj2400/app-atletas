@@ -21,6 +21,7 @@ import { useSincronizacion } from '../lib/useCola'
 import { cargarConCache } from '../lib/cacheOffline'
 import { leerCola } from '../lib/colaOffline'
 import Encabezado from '../components/Encabezado'
+import AvisoResumenMensual from '../components/AvisoResumenMensual'
 import IndicadorConexion from '../components/IndicadorConexion'
 import MarcoApp from '../components/MarcoApp'
 import { CONTENIDO_ATLETA } from '../lib/estilos'
@@ -97,6 +98,9 @@ export default function PantallaAtleta() {
           <Outlet context={{ hoy, hecho, marcarHecho: () => setHecho(true) }} />
         )}
       </main>
+
+      {/* Una vez al mes, con el check-in ya hecho: resumen del mes anterior (se descarta y no vuelve hasta el mes siguiente). */}
+      <AvisoResumenMensual hoy={hoy} activo={hecho === true} />
 
       {hecho === true && (
         <nav

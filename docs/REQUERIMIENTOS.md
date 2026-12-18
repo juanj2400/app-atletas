@@ -9,7 +9,7 @@ PWA privada, mobile-first y solo oscura para un entrenador (`admin`) y 15–30 a
 ## 2. Funcionalidades Construidas
 
 ### 2.1 Comunes
-- **Interfaz adaptable:** en celular una columna con barra inferior (atleta); desde pantallas medianas/grandes (`md:`) barra lateral con logo, usuario/rol, navegación y «Cerrar sesión», en la zona del atleta y del entrenador. Marca MyProgress y login rediseñado (paso 37).
+- **Interfaz adaptable:** en celular una columna con barra inferior (atleta); desde pantallas medianas/grandes (`md:`) barra lateral PLEGABLE (solo iconos; se recuerda en el dispositivo) con logo, usuario/rol, navegación y «Cerrar sesión», en la zona del atleta y del entrenador. Marca MyProgress y login rediseñado (paso 37).
 - Login con redirección por rol (`/atleta` o `/admin`), recuperación de contraseña (`/recuperar` -> correo -> `/restablecer`, mín. 8 chars), rutas protegidas y PWA con aviso de actualización (`AvisoActualizacion`, `registerType: 'prompt'`) que busca versiones nuevas al abrir la app instalada, al volver a primer plano y cada hora, y que reaparece tras «Después».
 - **Uso sin internet (atleta):** la app abre sin señal. Sin conexión puede ver la última rutina, sus metas (se recalculan con las series guardadas), el plan nutricional y comidas, y registrar el check-in, las series, el cierre de ejercicios y *Terminar rutina*. Esos registros quedan en el teléfono con su fecha/hora real, sin duplicarse, y se suben solos en orden al volver el internet (o al reabrir la app). Una franja discreta arriba muestra "Sin conexión" y cuántos registros esperan subir; si la base rechaza alguno se avisa y se puede descartar. Borrar una serie o reabrir un ejercicio ya subido exige internet. Para el entrenador, las acciones de administración y la IA necesitan internet y muestran un aviso claro.
 
@@ -84,6 +84,9 @@ Tras 6 semanas sin descarga (desde la última o desde el inicio del bloque) el e
 ## Informe de 4 semanas (entrenador)
 Semanas lunes–domingo ya cerradas, comparadas con las 4 anteriores. Estancado = 3 o más sesiones sin superar lo anterior.
 Conclusiones: revisar asistencia bajo 75 % de días y calorías bajo 70 % de días respondidos.
+
+## Resumen mensual (atleta y entrenador)
+Mes calendario anterior, una vez por mes al entrar con el check-in hecho (ventana descartable; «ya visto» en el dispositivo). Contenido: sesiones frente a las planificadas por la rutina actual, peso (promedio de la 1.ª y la última semana), top 3 de mejoras de 1RM estimado frente al mes anterior (o frente a su primer día si es el primer mes), sueño promedio por semana, recuperado y ánimo; calorías solo con respuestas de plan nutricional (mín. 5 días). La conclusión usa reglas fijas y lenguaje prudente (relación, no causa). No se muestra con menos de 3 sesiones u 8 check-ins en el mes. «Descanso» = `horas_sueno`. Reabrible desde Mis datos; el entrenador lo ve de cualquier mes en la ficha.
 
 ## Serie de calibración (fuerza)
 Calentamiento 50/70/80 %, 2 reps al 87 %, preguntas (¿completaste?, ¿técnica?, ¿cuántas más?). Fallo o técnica perdida: −5 %. Solo ejercicios principales, no en descarga.

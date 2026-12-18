@@ -31,6 +31,7 @@ import PlanComidas from './PlanComidas'
 import RutinasAtleta from './RutinasAtleta'
 import DescargaAtleta from './DescargaAtleta'
 import InformeAtleta from './InformeAtleta'
+import ResumenMensualAtleta from './ResumenMensualAtleta'
 import CiclosAtleta from './CiclosAtleta'
 import ListaNegraAtleta from './ListaNegraAtleta'
 import InventarioAtleta from './InventarioAtleta'
@@ -76,6 +77,7 @@ const INDICE = {
     { id: 'seccion-ciclos', texto: 'Ciclos' },
   ],
   progreso: [
+    { id: 'seccion-resumen-mensual', texto: 'Resumen del mes' },
     { id: 'seccion-historial', texto: 'Historial' },
     { id: 'seccion-records', texto: 'Récords' },
     { id: 'seccion-mediciones', texto: 'Mediciones' },
@@ -348,6 +350,9 @@ export default function DetalleAtleta() {
                 <IndiceSecciones items={INDICE.progreso} onIr={irA} pestana="progreso" />
                 <SeccionPlegable id="seccion-informe" titulo="Informe de 4 semanas" resumen="Cumplimiento, fuerza, bienestar y notas" destino={destino}>
                   <InformeAtleta key={atleta.id} atletaId={atleta.id} />
+                </SeccionPlegable>
+                <SeccionPlegable id="seccion-resumen-mensual" titulo="Resumen mensual" resumen="Lo que ve el atleta cada mes" destino={destino}>
+                  <ResumenMensualAtleta key={atleta.id} atleta={atleta} />
                 </SeccionPlegable>
                 <div id="seccion-historial" className="scroll-mt-20"><HistorialEntrenamiento atletaId={atleta.id} /></div>
                 <SeccionPlegable id="seccion-records" titulo="Récords personales" resumen="Marcas por ejercicio" destino={destino} sinEncabezado>

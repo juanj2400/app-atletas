@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Resumen mensual del atleta y barra lateral plegable
+- `feat`: al entrar en un mes nuevo (con el check-in ya hecho) el atleta ve una vez el resumen del mes calendario anterior: sesiones, peso, mejoras de fuerza, sueño y, si tiene plan nutricional, calorías, con una conclusión y una meta. Sin SQL. Botón «Ver mi resumen de …» en Mis datos; el entrenador lo ve (cualquier mes) en la ficha › Progreso › Resumen mensual.
+- `feat`: sin al menos 3 sesiones y 8 check-ins en el mes no se muestra (atletas nuevos).
+- `feat`: la barra lateral de escritorio se pliega a solo iconos y recuerda la elección en el dispositivo.
+
 ## 2026-12-17 — Esquema de fuerza en «Ajustar» del asistente
 - Migración 69: `crear_rutina_guiada` guarda `fuerza_esquema` y `fuerza_semana_inicial`. En la vista previa se elige el esquema y la semana de inicio; la proyección cambia al instante.
 

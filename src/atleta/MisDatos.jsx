@@ -6,7 +6,8 @@
 // Es otra ruta anidada: este marco se queda fijo y <Outlet /> cambia la sección.
 // Cada sección tiene su propia URL, así el botón "atrás" y recargar funcionan.
 // =====================================================================
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useOutletContext } from 'react-router-dom'
+import BotonResumenMensual from '../components/BotonResumenMensual'
 
 const SECCIONES = [
   { a: '/atleta/datos', texto: 'Medidas', fin: true },   // fin: solo activa en la URL exacta
@@ -14,9 +15,11 @@ const SECCIONES = [
 ]
 
 export default function MisDatos() {
+  const { hoy } = useOutletContext()
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-xl font-bold md:text-2xl">Mis datos</h2>
+      <BotonResumenMensual hoy={hoy} />
 
       {/* Selector de sección: botones tipo "pestañas" */}
       <nav aria-label="Secciones de mis datos" className="flex gap-1 rounded-2xl border border-borde bg-superficie p-1 md:w-80">

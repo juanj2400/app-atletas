@@ -4,8 +4,8 @@ import { fechaLocalISO, inicioSemanaISO } from './fechas.js'
 
 export const DIAS_INFORME = 28
 export const SESIONES_PARA_ESTANCADO = 3 // criterio propio
-const SUBE = 1.005
-const BAJA = 0.975
+export const SUBE = 1.005
+export const BAJA = 0.975
 
 export function sumarDias(iso, n) {
   const [a, m, d] = iso.split('-').map(Number)

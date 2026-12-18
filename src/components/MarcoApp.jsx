@@ -3,9 +3,11 @@
 // En celular (< md) no dibuja nada extra: se ve igual que antes (la barra
 // inferior del atleta sigue en PantallaAtleta). Desde md: barra lateral
 // izquierda con logo, usuario/rol, navegación y "Cerrar sesión" al fondo;
-// a la derecha, el contenido.
+// a la derecha, el contenido. La barra se puede PLEGAR (solo iconos) con el botón de arriba;
+// la elección se recuerda en este dispositivo (localStorage, sin datos personales).
 // `items`: [{ a: ruta, texto, icono, prefijos?: [rutas que también lo activan], fin? }]
 // =====================================================================
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import Logo from './Logo'
@@ -19,7 +21,14 @@ const TRAZOS = {
   usuarios: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
   ejercicios: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10',
   alimentos: 'M5 11h14a7 7 0 01-14 0zM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4',
+  salir: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9',
+  plegar: 'M15 6l-6 6 6 6',
+  desplegar: 'M9 6l6 6-6 6',
 }
+
+const CLAVE_BARRA = 'myprogress-barra-plegada'
+const leerPlegada = () => { try { return localStorage.getItem(CLAVE_BARRA) === '1' } catch { return false } }
+const guardarPlegada = (v) => { try { localStorage.setItem(CLAVE_BARRA, v ? '1' : '0') } catch { /* sin almacenamiento: solo dura esta sesión */ } }
 
 function Icono({ nombre }) {
   return (
@@ -34,6 +43,8 @@ export default function MarcoApp({ items = [], children }) {
   const { pathname } = useLocation()
   const ruta = pathname.replace(/\/+$/, '') || '/'
   const etiquetaRol = perfil?.rol === 'admin' ? 'Entrenador' : 'Atleta'
+  const [plegada, setPlegada] = useState(leerPlegada)
+  const alternar = () => setPlegada((p) => { guardarPlegada(!p); return !p })
 
   function activo(i) {
     if (i.fin) return ruta === i.a
@@ -42,13 +53,31 @@ export default function MarcoApp({ items = [], children }) {
 
   return (
     <div className="md:flex">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-borde bg-superficie p-4 md:flex lg:w-64">
-        <div className="px-2 py-2"><Logo /></div>
-
-        <div className="mt-6 rounded-xl border border-borde-suave bg-hundido p-3">
-          <p className="truncate text-sm font-semibold">{perfil?.nombre_completo || perfil?.email}</p>
-          <p className="text-xs text-suave">{etiquetaRol}</p>
+      <aside
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-borde bg-superficie transition-[width] duration-200 motion-reduce:transition-none md:flex ${
+          plegada ? 'w-16 p-2' : 'w-60 p-4 lg:w-64'
+        }`}
+      >
+        <div className={`flex items-center ${plegada ? 'justify-center' : 'justify-between gap-2 px-2 py-2'}`}>
+          {!plegada && <Logo />}
+          <button
+            type="button"
+            onClick={alternar}
+            aria-expanded={!plegada}
+            aria-label={plegada ? 'Desplegar barra lateral' : 'Plegar barra lateral'}
+            title={plegada ? 'Desplegar barra lateral' : 'Plegar barra lateral'}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-suave transition-colors hover:bg-elevada hover:text-texto"
+          >
+            <Icono nombre={plegada ? 'desplegar' : 'plegar'} />
+          </button>
         </div>
+
+        {!plegada && (
+          <div className="mt-6 rounded-xl border border-borde-suave bg-hundido p-3">
+            <p className="truncate text-sm font-semibold">{perfil?.nombre_completo || perfil?.email}</p>
+            <p className="text-xs text-suave">{etiquetaRol}</p>
+          </div>
+        )}
 
         <nav aria-label="Navegación principal" className="mt-6 flex flex-1 flex-col gap-1">
           {items.map((i) => {
@@ -58,12 +87,14 @@ export default function MarcoApp({ items = [], children }) {
                 key={i.a}
                 to={i.a}
                 aria-current={on ? 'page' : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
-                  on ? 'bg-elevada text-enlace' : 'text-suave hover:bg-elevada hover:text-texto'
-                }`}
+                aria-label={plegada ? i.texto : undefined}
+                title={plegada ? i.texto : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-xl text-sm font-semibold transition-colors ${
+                  plegada ? 'justify-center' : 'px-3'
+                } ${on ? 'bg-elevada text-enlace' : 'text-suave hover:bg-elevada hover:text-texto'}`}
               >
                 <Icono nombre={i.icono} />
-                {i.texto}
+                {!plegada && i.texto}
               </Link>
             )
           })}
@@ -72,9 +103,14 @@ export default function MarcoApp({ items = [], children }) {
         <button
           type="button"
           onClick={cerrarSesion}
-          className="mt-4 min-h-11 rounded-xl border border-borde px-3 text-left text-sm font-semibold text-suave transition-colors hover:bg-elevada hover:text-texto"
+          aria-label={plegada ? 'Cerrar sesión' : undefined}
+          title={plegada ? 'Cerrar sesión' : undefined}
+          className={`mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-borde text-sm font-semibold text-suave transition-colors hover:bg-elevada hover:text-texto ${
+            plegada ? 'justify-center' : 'px-3 text-left'
+          }`}
         >
-          Cerrar sesión
+          <Icono nombre="salir" />
+          {!plegada && 'Cerrar sesión'}
         </button>
       </aside>
 

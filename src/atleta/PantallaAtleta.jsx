@@ -83,7 +83,7 @@ export default function PantallaAtleta() {
     // Escritorio: barra lateral (MarcoApp). Con el check-in pendiente no hay navegación, solo logo y usuario.
     <MarcoApp items={hecho === true ? pestanas : []}>
       <Encabezado titulo="Mi entrenamiento" />
-      <main className={`${/^\/atleta\/entrenar\/[^/]+/.test(pathname) ? CONTENIDO_ATLETA_AMPLIO : CONTENIDO_ATLETA} pb-28 md:pb-8`}>
+      <main className={`${/^\/atleta\/(entrenar\/[^/]+|datos)/.test(pathname) ? CONTENIDO_ATLETA_AMPLIO : CONTENIDO_ATLETA} pb-28 md:pb-8`}>
         {hecho === false && (
           <p role="status" className="mb-4 rounded-2xl border border-borde bg-superficie p-4 text-sm text-suave">
             Completa el check-in de hoy para entrar a tu entrenamiento, tu nutrición y tus datos.

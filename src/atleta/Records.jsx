@@ -9,7 +9,7 @@ export default function Records() {
       <p className="text-sm text-suave">
         Tus mejores marcas por ejercicio y cuántas repeticiones has logrado con cada peso.
       </p>
-      <RecordsAtleta userId={perfil.id} />
+      <RecordsAtleta userId={perfil.id} dosColumnas />
     </div>
   )
 }

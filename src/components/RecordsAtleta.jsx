@@ -208,7 +208,9 @@ function BuscadorEjercicio({ records, onElegir }) {
 // ---------------------------------------------------------------------
 // Récords: ranking + buscador; las gráficas solo se piden del ejercicio elegido
 // ---------------------------------------------------------------------
-export default function RecordsAtleta({ userId }) {
+// dosColumnas: el ranking a la izquierda y el detalle a la derecha desde 1280 px (para anchos grandes, como Mis datos del atleta);
+// sin esa prop (ficha del entrenador, donde el contenido es más angosto) se reparte así solo desde 1536 px.
+export default function RecordsAtleta({ userId, dosColumnas = false }) {
   const [records, setRecords] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -269,8 +271,13 @@ export default function RecordsAtleta({ userId }) {
 
   const r = records.find((x) => x.clave === elegido) ?? null
 
+  const hayRanking = records.some((x) => x.aplica_1rm && x.e1rm_kg !== null)
+  const reparto = !hayRanking ? '' : dosColumnas
+    ? 'xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start'
+    : '2xl:grid 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] 2xl:items-start'
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`flex flex-col gap-4 ${reparto}`}>
       <RankingRecords records={records} />
 
       {!r && (

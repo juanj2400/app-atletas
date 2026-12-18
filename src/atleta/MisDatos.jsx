@@ -18,8 +18,9 @@ export default function MisDatos() {
   const { hoy } = useOutletContext()
   return (
     <div className="flex flex-col gap-4">
+      {/* Escritorio: título, secciones y botón del resumen en UNA sola fila (menos altura antes del contenido) */}
+      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-3">
       <h2 className="text-xl font-bold md:text-2xl">Mis datos</h2>
-      <BotonResumenMensual hoy={hoy} />
 
       {/* Selector de sección: botones tipo "pestañas" */}
       <nav aria-label="Secciones de mis datos" className="flex gap-1 rounded-2xl border border-borde bg-superficie p-1 md:w-80">
@@ -38,6 +39,8 @@ export default function MisDatos() {
           </NavLink>
         ))}
       </nav>
+      <div className="md:ml-auto"><BotonResumenMensual hoy={hoy} /></div>
+      </div>
 
       <Outlet />
     </div>

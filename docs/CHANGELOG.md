@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Mis datos más compacto en escritorio
+- `style`: título, secciones (Medidas / Récords) y el botón «Ver mi resumen…» van en una sola fila en escritorio. Mis datos usa el ancho amplio desde 1280 px.
+- `style`: en Récords del atleta, el ranking de 1RM queda a la izquierda y el detalle del ejercicio a la derecha desde 1280 px (en la ficha del entrenador, desde 1536 px; prop `dosColumnas` de `RecordsAtleta`). Sin SQL.
+
 ## 2026-12-18 — Entrenar el día con panel lateral (escritorio)
 - `style`: desde 1280 px, `EntrenarDia` muestra a la derecha un panel fijo con el avance del día (barra y «n de total»), la lista de ejercicios con sus series (al tocar uno se baja a él) y el cierre del día (nota y «Terminar rutina»). Vale también para el entrenador que registra por el atleta. Los ejercicios van en una columna a 1280 px y en dos desde 1536 px.
 - `style`: esa pantalla usa el ancho amplio (`CONTENIDO_ATLETA_AMPLIO`); el resto de pantallas del atleta no cambia. En celular no cambia nada. Sin SQL.

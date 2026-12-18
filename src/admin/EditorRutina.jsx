@@ -36,7 +36,7 @@ import ListaOrdenable from './ListaOrdenable'
 import { esVariantePausa, filaConPausa } from '../lib/variantes'
 import { MAX_LARGO_NOMBRE_OPCION, OPCIONES, conteoOpcion, etiquetaOpcion, filasDeOpcion, textoConteo, usaOpciones } from '../lib/opcionesRutina'
 import { SALTOS_PESO, formatearKg } from '../lib/progresion'
-import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
+import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN, CONTENIDO_ADMIN_AMPLIO } from '../lib/estilos'
 import { DESCANSOS_RAPIDOS, textoDescanso, textoPrescripcion } from '../lib/rutinas'
 import { SISTEMAS_PROGRESION_ISOMETRICO, TIEMPOS_RAPIDOS, textoTiempo, validarTiempo } from '../lib/isometricos'
 import { MAX_LARGO_NOMBRE_DIA, NOMBRES_DIA_PREDEFINIDOS, esNombreGenerico, nombreConNumero, nombreParaCopia, sugerirTituloDia } from '../lib/nombresDia'
@@ -1481,92 +1481,105 @@ export default function EditorRutina() {
   return (
     <MarcoAdmin>
       <Encabezado titulo={rutina.nombre} volverA={`/admin/atletas/${rutina.user_id}?pestana=entrenamiento`} textoVolver="Atleta" />
-      <main className={`${CONTENIDO_ADMIN} flex flex-col gap-4`}>
+      <main className={CONTENIDO_ADMIN_AMPLIO}>
         {/* Aviso fijo arriba: así se ve aunque estés editando más abajo en la página. */}
         {mensaje && (
           <p role={mensaje.tipo === 'error' ? 'alert' : 'status'}
-             className={`sticky top-2 z-10 rounded-xl border border-borde bg-superficie p-3 ${colorMensaje}`}>
+             className={`sticky top-2 z-10 mb-4 rounded-xl border border-borde bg-superficie p-3 ${colorMensaje}`}>
             {mensaje.texto}
           </p>
         )}
 
-        <div className={`${TARJETA} flex flex-col gap-3`}>
-          <p>
-            Estado: <span className="font-semibold">{textoEstadoRutina(rutina.estado)}</span>
-            {rutina.origen === 'ia' && <span className="text-suave"> · propuesta por la IA</span>}
-          </p>
-          <p className="text-sm text-suave">
-            {rutina.estado === 'activa'
-              ? 'El atleta ve esta rutina.'
-              : 'El atleta NO ve esta rutina hasta que la actives.'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {rutina.estado !== 'activa' && <button type="button" onClick={activar} className={BOTON}>Activar rutina</button>}
-            {rutina.estado === 'activa' && (
-              <>
-                <button type="button" onClick={() => cambiarEstado('archivada', 'Rutina archivada.')} className={BOTON_SEC}>Archivar</button>
-                <button type="button" onClick={() => cambiarEstado('borrador', 'La rutina volvió a borrador.')} className={BOTON_SEC}>Volver a borrador</button>
-              </>
-            )}
-            {rutina.estado === 'archivada' && (
-              <button type="button" onClick={() => cambiarEstado('borrador', 'La rutina volvió a borrador.')} className={BOTON_SEC}>Volver a borrador</button>
-            )}
+        {/* Celular y tablet: una columna en el orden de siempre (config → días → volumen/copiar) usando `order`.
+            Desde xl (1280 px): días a la izquierda y, a la derecha, un panel fijo con la configuración, el volumen y copiar. */}
+        <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-6">
+          <div className="order-2 flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1">
+            <h3 className="text-lg font-bold">Días y ejercicios</h3>
+            {rutina.routine_days.length === 0 && <p className="text-suave">Empieza agregando el primer día.</p>}
+            {rutina.routine_days.map((dia, i) => (
+              <DiaRutina
+                key={dia.id}
+                dia={dia}
+                numero={i + 1}
+                objetivo={rutina.objetivo}
+                listaNegra={listaNegra}
+                aplicar={aplicar}
+                hibrido={Boolean(rutina.modo_hibrido)}
+                rutina={rutina}
+                alDuplicar={() => duplicarDia(dia)}
+                datosCardio={datosCardio}
+                cargandoDatosCardio={cargandoDatosCardio}
+                mover={{
+                  puedeSubir: i > 0,
+                  puedeBajar: i < rutina.routine_days.length - 1,
+                  ocupado: moviendoDia,
+                  subir: () => moverDia(i, -1),
+                  bajar: () => moverDia(i, 1),
+                }}
+              />
+            ))}
+
+            <form onSubmit={agregarDia} className={`${TARJETA} flex flex-col gap-3`}>
+              <label htmlFor="nuevo-dia" className="text-sm text-suave">Agregar día</label>
+              <SelectorNombreDia id="nuevo-dia-predefinido" alElegir={(texto) => setNuevoDia(nombreConNumero(rutina.routine_days.length + 1, texto))} />
+              <input id="nuevo-dia" value={nuevoDia} maxLength={MAX_LARGO_NOMBRE_DIA} onChange={(e) => setNuevoDia(e.target.value)} placeholder="Ej: Día 1 · Pierna" className={CAMPO} />
+              <p className="text-xs text-suave">Cuando agregues ejercicios, el nombre se sugiere solo según su enfoque (podrás editarlo).</p>
+              <button type="submit" className={BOTON}>Agregar día</button>
+            </form>
+
           </div>
-        </div>
 
-        <FormDatos rutina={rutina} aplicar={aplicar} />
+          <aside aria-label="Configuración y volumen de la rutina" className="contents xl:col-start-2 xl:row-start-1 xl:sticky xl:top-4 xl:flex xl:max-h-[calc(100dvh-2rem)] xl:flex-col xl:gap-4 xl:overflow-y-auto xl:pr-1">
+            <div className="order-1 flex min-w-0 flex-col gap-4">
+              <div className={`${TARJETA} flex flex-col gap-3`}>
+                <p>
+                  Estado: <span className="font-semibold">{textoEstadoRutina(rutina.estado)}</span>
+                  {rutina.origen === 'ia' && <span className="text-suave"> · propuesta por la IA</span>}
+                </p>
+                <p className="text-sm text-suave">
+                  {rutina.estado === 'activa'
+                    ? 'El atleta ve esta rutina.'
+                    : 'El atleta NO ve esta rutina hasta que la actives.'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {rutina.estado !== 'activa' && <button type="button" onClick={activar} className={BOTON}>Activar rutina</button>}
+                  {rutina.estado === 'activa' && (
+                    <>
+                      <button type="button" onClick={() => cambiarEstado('archivada', 'Rutina archivada.')} className={BOTON_SEC}>Archivar</button>
+                      <button type="button" onClick={() => cambiarEstado('borrador', 'La rutina volvió a borrador.')} className={BOTON_SEC}>Volver a borrador</button>
+                    </>
+                  )}
+                  {rutina.estado === 'archivada' && (
+                    <button type="button" onClick={() => cambiarEstado('borrador', 'La rutina volvió a borrador.')} className={BOTON_SEC}>Volver a borrador</button>
+                  )}
+                </div>
+              </div>
 
-        <ModoHibrido rutina={rutina} aplicar={aplicar} />
+              <FormDatos rutina={rutina} aplicar={aplicar} />
 
-        <OpcionesAB rutina={rutina} aplicar={aplicar} />
+              <ModoHibrido rutina={rutina} aplicar={aplicar} />
 
-        <ObjetivosVolumen rutina={rutina} />
+              <OpcionesAB rutina={rutina} aplicar={aplicar} />
 
-        <h3 className="text-lg font-bold">Días y ejercicios</h3>
-        {rutina.routine_days.length === 0 && <p className="text-suave">Empieza agregando el primer día.</p>}
-        {rutina.routine_days.map((dia, i) => (
-          <DiaRutina
-            key={dia.id}
-            dia={dia}
-            numero={i + 1}
-            objetivo={rutina.objetivo}
-            listaNegra={listaNegra}
-            aplicar={aplicar}
-            hibrido={Boolean(rutina.modo_hibrido)}
-            rutina={rutina}
-            alDuplicar={() => duplicarDia(dia)}
-            datosCardio={datosCardio}
-            cargandoDatosCardio={cargandoDatosCardio}
-            mover={{
-              puedeSubir: i > 0,
-              puedeBajar: i < rutina.routine_days.length - 1,
-              ocupado: moviendoDia,
-              subir: () => moverDia(i, -1),
-              bajar: () => moverDia(i, 1),
-            }}
-          />
-        ))}
+              <ObjetivosVolumen rutina={rutina} />
 
-        <form onSubmit={agregarDia} className={`${TARJETA} flex flex-col gap-3`}>
-          <label htmlFor="nuevo-dia" className="text-sm text-suave">Agregar día</label>
-          <SelectorNombreDia id="nuevo-dia-predefinido" alElegir={(texto) => setNuevoDia(nombreConNumero(rutina.routine_days.length + 1, texto))} />
-          <input id="nuevo-dia" value={nuevoDia} maxLength={MAX_LARGO_NOMBRE_DIA} onChange={(e) => setNuevoDia(e.target.value)} placeholder="Ej: Día 1 · Pierna" className={CAMPO} />
-          <p className="text-xs text-suave">Cuando agregues ejercicios, el nombre se sugiere solo según su enfoque (podrás editarlo).</p>
-          <button type="submit" className={BOTON}>Agregar día</button>
-        </form>
+            </div>
+            <div className="order-3 flex min-w-0 flex-col gap-4">
+              {/* Se recalcula solo cada vez que cambias algo en la rutina (version) */}
+              <VolumenMuscular rutinaId={rutina.id} version={version} titulo={usaOpciones(rutina) ? 'Volumen semanal de esta rutina (opción A)' : 'Volumen semanal de esta rutina'} />
 
-        {/* Se recalcula solo cada vez que cambias algo en la rutina (version) */}
-        <VolumenMuscular rutinaId={rutina.id} version={version} titulo={usaOpciones(rutina) ? 'Volumen semanal de esta rutina (opción A)' : 'Volumen semanal de esta rutina'} />
-
-        <div className={`${TARJETA} flex flex-col gap-3`}>
-          <p className="font-semibold">Copiar a un atleta</p>
-          <p className="text-sm text-suave">Crea una copia como borrador (sin los pesos sugeridos).</p>
-          <select value={destino} onChange={(e) => setDestino(e.target.value)} aria-label="Atleta destino" className={CAMPO}>
-            <option value="">Elige un atleta...</option>
-            {atletas.map((a) => <option key={a.id} value={a.id}>{a.nombre_completo || a.email}</option>)}
-          </select>
-          <button type="button" onClick={copiar} className={BOTON_SEC}>Copiar rutina</button>
-          <button type="button" onClick={eliminar} className={`${BOTON_SEC} text-alerta`}>Eliminar esta rutina</button>
+              <div className={`${TARJETA} flex flex-col gap-3`}>
+                <p className="font-semibold">Copiar a un atleta</p>
+                <p className="text-sm text-suave">Crea una copia como borrador (sin los pesos sugeridos).</p>
+                <select value={destino} onChange={(e) => setDestino(e.target.value)} aria-label="Atleta destino" className={CAMPO}>
+                  <option value="">Elige un atleta...</option>
+                  {atletas.map((a) => <option key={a.id} value={a.id}>{a.nombre_completo || a.email}</option>)}
+                </select>
+                <button type="button" onClick={copiar} className={BOTON_SEC}>Copiar rutina</button>
+                <button type="button" onClick={eliminar} className={`${BOTON_SEC} text-alerta`}>Eliminar esta rutina</button>
+              </div>
+            </div>
+          </aside>
         </div>
       </main>
     </MarcoAdmin>

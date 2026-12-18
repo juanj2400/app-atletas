@@ -4,6 +4,8 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Editor de rutina en dos zonas en escritorio
+- `style`: desde 1280 px el editor muestra los días a la izquierda y un panel fijo a la derecha con configuración, objetivos, volumen semanal y copiar; en celular y tablet queda igual. Sin SQL.
 ## 2026-12-17 — Cardio por intervalos y registrado, estiramientos, rango visible y purga
 - `feat`/`db`: cardio por intervalos (fuerte/suave/rondas) con cronómetro, y confirmación del atleta de cuántos minutos hizo (tabla `cardio_logs`, migración 65).
 - `db`: 15 ejercicios de estiramiento (segundos) y movilidad (repeticiones) sin músculos asignados (migración 68).

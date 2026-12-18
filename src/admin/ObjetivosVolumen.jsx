@@ -141,7 +141,7 @@ export default function ObjetivosVolumen({ rutina }) {
           a la mitad, y supone que cada día se entrena una vez por semana.
         </p>
 
-        <div role="group" aria-label="Grupos musculares prioritarios" className="grid grid-cols-2 gap-2 md:grid-cols-3">
+        <div role="group" aria-label="Grupos musculares prioritarios" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-2">
           {grupos.map((g) => (
             <button key={g.codigo} type="button" aria-pressed={g.codigo in borrador} onClick={() => alternar(g.codigo)} className={claseToggle(g.codigo in borrador)}>
               {g.nombre}

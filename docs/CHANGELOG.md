@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Ficha del atleta en dos zonas (escritorio)
+- `style`: desde 1280 px la ficha tiene un panel fijo a la izquierda (datos, «Registrar entrenamiento» y navegación por pestañas y secciones) y a la derecha se ve UNA sección a la vez, abierta y sin bajar. En celular no cambia (pestañas y secciones apiladas).
+- `style`: el contenido de la ficha usa el ancho amplio (`CONTENIDO_ADMIN_AMPLIO`). El Resumen reparte sus dos columnas desde 1536 px.
+- `feat`: «Informe de 4 semanas» entra en el índice de Progreso. Nuevos `components/DosZonas.jsx` (reutilizable) y `lib/useMediaQuery.js`. Sin SQL.
+
 ## 2026-12-18 — Resumen mensual del atleta y barra lateral plegable
 - `feat`: al entrar en un mes nuevo (con el check-in ya hecho) el atleta ve una vez el resumen del mes calendario anterior: sesiones, peso, mejoras de fuerza, sueño y, si tiene plan nutricional, calorías, con una conclusión y una meta. Sin SQL. Botón «Ver mi resumen de …» en Mis datos; el entrenador lo ve (cualquier mes) en la ficha › Progreso › Resumen mensual.
 - `feat`: sin al menos 3 sesiones y 8 check-ins en el mes no se muestra (atletas nuevos).

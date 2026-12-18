@@ -13,16 +13,21 @@
 // (`irA`). La barra de pestañas queda fija arriba para volver al panel en cualquier momento.
 // La pestaña activa vive en la URL (`?pestana=entrenamiento|progreso|nutricion|ficha`; sin parámetro = Resumen):
 // al recargar o al volver de otra pantalla se queda donde estabas. El antiguo `?pestana=cuerpo` abre Nutrición.
+// ESCRITORIO (>= 1280 px): marco de dos zonas (`DosZonas`). A la izquierda un panel fijo con los datos del atleta y la
+// navegación (pestañas y, dentro de la activa, sus secciones); a la derecha se ve UNA sección a la vez (las demás
+// quedan montadas pero ocultas, así no se pierde lo escrito). En celular todo sigue como antes: pestañas arriba y secciones apiladas.
 // Si el editor de comidas tiene cambios sin guardar, `irA` pregunta antes de cambiar de
 // pestaña (al cambiar de pestaña esa sección se cierra y el borrador se perdería).
 // =====================================================================
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
+import DosZonas from '../components/DosZonas'
 import Plegable from '../components/Plegable'
-import { BOTON, BOTON_SEC, CONTENIDO_ADMIN, TARJETA } from '../lib/estilos'
+import { BOTON, BOTON_SEC, CONTENIDO_ADMIN_AMPLIO, TARJETA } from '../lib/estilos'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { useHoy } from '../lib/useHoy'
 import { edadEnFecha } from '../lib/cumpleanos'
 import Mediciones from './Mediciones'
@@ -77,6 +82,7 @@ const INDICE = {
     { id: 'seccion-ciclos', texto: 'Ciclos' },
   ],
   progreso: [
+    { id: 'seccion-informe', texto: 'Informe 4 semanas' },
     { id: 'seccion-resumen-mensual', texto: 'Resumen del mes' },
     { id: 'seccion-historial', texto: 'Historial' },
     { id: 'seccion-records', texto: 'Récords' },
@@ -97,9 +103,31 @@ const INDICE = {
   ],
 }
 
+// Escritorio ancho: { ancho, vista }. `ancho` = marco de dos zonas activo; `vista` = id de la ÚNICA sección que se ve.
+// En celular (ancho = false) todo se dibuja como siempre.
+const VistaFicha = createContext({ ancho: false, vista: null })
+const ocultaEnAncho = ({ ancho, vista }, id) => ancho && vista != null && vista !== id
+
+// Sección que no es plegable (ya trae su propio título): solo se oculta si en escritorio hay otra a la vista.
+function SeccionVisible({ id, className = '', children }) {
+  const oculta = ocultaEnAncho(useContext(VistaFicha), id)
+  return <div id={id} className={`scroll-mt-20 ${oculta ? 'hidden' : ''} ${className}`}>{children}</div>
+}
+
 // Sección ocasional: nace plegada y se abre sola cuando se llega a ella desde un enlace.
 // El contenido no se desmonta al plegar, así que carga sus datos igual y puede avisar en el encabezado.
-function SeccionPlegable({ id, titulo, resumen, aviso, destino, sinEncabezado = false, children }) {
+// En escritorio ancho se muestra abierta, con su título, y solo la elegida en el panel (`plegable` la deja plegable también allí).
+function SeccionPlegable({ id, titulo, resumen, aviso, destino, sinEncabezado = false, plegable = false, children }) {
+  const vista = useContext(VistaFicha)
+  if (vista.ancho && !plegable) {
+    return (
+      <div id={id} className={`scroll-mt-4 ${ocultaEnAncho(vista, id) ? 'hidden' : ''}`}>
+        {!sinEncabezado && <h3 className="mb-3 text-lg font-bold">{titulo}</h3>}
+        {aviso && <p role="status" className="mb-3 text-sm text-suave">{aviso}</p>}
+        {children}
+      </div>
+    )
+  }
   return (
     <div id={id} className="scroll-mt-20">
       <Plegable
@@ -121,7 +149,7 @@ function SeccionPlegable({ id, titulo, resumen, aviso, destino, sinEncabezado = 
 function IndiceSecciones({ items, onIr, pestana }) {
   const chip = 'min-h-11 whitespace-nowrap rounded-full border border-borde bg-superficie px-4 text-sm font-semibold'
   return (
-    <nav aria-label="Ir a una sección" className="-mx-4 flex gap-2 overflow-x-auto px-4">
+    <nav aria-label="Ir a una sección" className="-mx-4 flex gap-2 overflow-x-auto px-4 xl:hidden">
       <button type="button" onClick={() => onIr('resumen', 'panel-atleta')} className={`${chip} text-enlace`}>‹ Panel</button>
       {items.map((i) => (
         <button key={i.id} type="button" onClick={() => onIr(pestana, i.id)} className={chip}>{i.texto}</button>
@@ -151,6 +179,8 @@ export default function DetalleAtleta() {
   const setPestana = useCallback((nueva) => setParams(nueva === 'resumen' ? {} : { pestana: nueva }, { replace: true }), [setParams])
   // Sección a la que hay que bajar tras cambiar de pestaña (objeto nuevo en cada salto)
   const [destino, setDestino] = useState(null)
+  const ancho = useMediaQuery('(min-width: 1280px)')
+  const [vistaElegida, setVistaElegida] = useState(null) // sección elegida en el panel (solo escritorio)
   const saltos = useRef(0) // numera los saltos: así una sección plegada se vuelve a abrir cada vez
   const nuevoDestino = useCallback((seccion) => ({ seccion, n: (saltos.current += 1) }), [])
   const [verTodosDe, setVerTodosDe] = useState(null) // id del atleta con todos sus check-ins a la vista
@@ -208,6 +238,7 @@ export default function DetalleAtleta() {
       !window.confirm('Tienes cambios sin guardar en las comidas del día. Si cambias de pestaña se perderán. ¿Salir de todos modos?')
     ) return
     setPestana(nuevaPestana)
+    setVistaElegida(seccion)
     setDestino(seccion ? nuevoDestino(seccion) : null)
   }
 
@@ -217,6 +248,7 @@ export default function DetalleAtleta() {
   useEffect(() => {
     if (location.state?.abrir !== 'comidas') return
     setPestana('nutricion')
+    setVistaElegida('seccion-comidas')
     setDestino(nuevoDestino('seccion-comidas'))
   }, [location.key, location.state, setPestana, nuevoDestino])
 
@@ -229,13 +261,16 @@ export default function DetalleAtleta() {
     return () => clearTimeout(t)
   }, [destino])
 
+  // Sección visible en escritorio: la elegida si es de esta pestaña; si no, la primera. (El Resumen no tiene secciones.)
+  const seccionesPestana = INDICE[pestana] ?? []
+  const vista = seccionesPestana.some((i) => i.id === vistaElegida) ? vistaElegida : (seccionesPestana[0]?.id ?? null)
   const edad = atleta?.fecha_nacimiento ? edadEnFecha(atleta.fecha_nacimiento, hoy) : null
   const checkInsVisibles = verTodosDe === id ? checkIns : checkIns.slice(0, CHECKINS_VISIBLES)
 
   return (
     <MarcoAdmin>
       <Encabezado titulo="Atleta" volverA="/admin" textoVolver="Atletas" />
-      <main className={CONTENIDO_ADMIN}>
+      <main className={CONTENIDO_ADMIN_AMPLIO}>
         {cargando && <p className="text-suave">Cargando...</p>}
         {error && <p role="alert" className="text-alerta">{error}</p>}
         {!cargando && !error && !atleta && (
@@ -243,14 +278,55 @@ export default function DetalleAtleta() {
         )}
 
         {atleta && (
-          <div className="flex flex-col gap-4">
-            <div>
+          <VistaFicha.Provider value={{ ancho, vista }}>
+          <DosZonas etiqueta="Navegación de la ficha" lateral={
+            <>
+              <div>
+                <h2 className="text-xl font-bold">{atleta.nombre_completo || 'Sin nombre'}</h2>
+                <p className="break-words text-sm text-suave">{atleta.email}{edad === null ? '' : ` · ${edad} años`}</p>
+              </div>
+              <Link to={`/admin/atletas/${atleta.id}/entrenar`} className={`${BOTON} flex items-center justify-center text-center text-sm`}>
+                Registrar entrenamiento
+              </Link>
+              <nav aria-label="Secciones de la ficha" className="flex flex-col gap-1">
+                {PESTANAS.map((p) => (
+                  <div key={p.id}>
+                    <button
+                      type="button"
+                      aria-current={pestana === p.id ? 'page' : undefined}
+                      onClick={() => irA(p.id)}
+                      className={`flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm font-semibold ${pestana === p.id ? 'bg-primario text-white' : 'text-suave hover:bg-elevada hover:text-texto'}`}
+                    >
+                      {p.texto}
+                    </button>
+                    {pestana === p.id && INDICE[p.id] && (
+                      <ul className="mb-1 ml-3 mt-1 flex flex-col gap-0.5 border-l border-borde-suave pl-2">
+                        {INDICE[p.id].map((i) => (
+                          <li key={i.id}>
+                            <button
+                              type="button"
+                              aria-current={vista === i.id ? 'true' : undefined}
+                              onClick={() => irA(p.id, i.id)}
+                              className={`flex min-h-9 w-full items-center rounded-lg px-2 text-left text-sm ${vista === i.id ? 'bg-elevada font-semibold text-enlace' : 'text-suave hover:bg-elevada hover:text-texto'}`}
+                            >
+                              {i.texto}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </nav>
+            </>
+          }>
+            <div className="xl:hidden">
               <h2 className="text-2xl font-bold">{atleta.nombre_completo || 'Sin nombre'}</h2>
               <p className="text-suave">{atleta.email}{edad === null ? '' : ` · ${edad} años`}</p>
             </div>
 
             {/* Selector de pestaña (botones tipo "segmentos") */}
-            <div role="group" aria-label="Secciones de la ficha" className="sticky top-0 z-10 flex gap-1 overflow-x-auto rounded-2xl border border-borde bg-superficie p-1">
+            <div role="group" aria-label="Secciones de la ficha" className="sticky top-0 z-10 flex gap-1 overflow-x-auto rounded-2xl border border-borde bg-superficie p-1 xl:hidden">
               {PESTANAS.map((p) => (
                 <button
                   key={p.id}
@@ -268,7 +344,7 @@ export default function DetalleAtleta() {
 
             {pestana === 'resumen' && (
               /* Escritorio ancho: avisos e indicadores a la izquierda, check-ins a la derecha */
-              <div className="flex flex-col gap-4 xl:grid xl:grid-cols-2 xl:items-start">
+              <div className="flex flex-col gap-4 2xl:grid 2xl:grid-cols-2 2xl:items-start">
                 <div className="flex min-w-0 flex-col gap-4">
                 <NovedadesAtleta estado={novedades} onIr={irA} />
                 <PanelAtleta atletaId={atleta.id} checkIns={checkIns} onIr={irA} />
@@ -279,7 +355,7 @@ export default function DetalleAtleta() {
                   {checkIns.length === 0 ? (
                     <p className="text-suave">Este atleta aún no ha enviado check-ins.</p>
                   ) : (
-                    <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+                    <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-1">
                       {checkInsVisibles.map((c) => (
                         <li key={c.fecha} className="rounded-2xl border border-borde bg-superficie p-4">
                           <details>
@@ -325,11 +401,11 @@ export default function DetalleAtleta() {
               <>
                 <IndiceSecciones items={INDICE.entrenamiento} onIr={irA} pestana="entrenamiento" />
                 {/* Sesión presencial: el entrenador anota las series por el atleta (admin/RegistrarEntrenamiento) */}
-                <Link to={`/admin/atletas/${atleta.id}/entrenar`} className={`${BOTON} flex items-center justify-center`}>
+                <Link to={`/admin/atletas/${atleta.id}/entrenar`} className={`${BOTON} flex items-center justify-center xl:hidden`}>
                   Registrar entrenamiento por el atleta
                 </Link>
-                <div id="seccion-rutinas" className="scroll-mt-20"><RutinasAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-cargas" className="scroll-mt-20"><CargasAtleta atletaId={atleta.id} /></div>
+                <SeccionVisible id="seccion-rutinas"><RutinasAtleta atletaId={atleta.id} /></SeccionVisible>
+                <SeccionVisible id="seccion-cargas"><CargasAtleta atletaId={atleta.id} /></SeccionVisible>
                 <SeccionPlegable id="seccion-volumen" titulo="Volumen semanal" resumen="Series por músculo de la rutina activa" destino={destino}>
                   <VolumenMuscular atletaId={atleta.id} titulo="Por músculo" />
                 </SeccionPlegable>
@@ -354,12 +430,12 @@ export default function DetalleAtleta() {
                 <SeccionPlegable id="seccion-resumen-mensual" titulo="Resumen mensual" resumen="Lo que ve el atleta cada mes" destino={destino}>
                   <ResumenMensualAtleta key={atleta.id} atleta={atleta} />
                 </SeccionPlegable>
-                <div id="seccion-historial" className="scroll-mt-20"><HistorialEntrenamiento atletaId={atleta.id} /></div>
+                <SeccionVisible id="seccion-historial"><HistorialEntrenamiento atletaId={atleta.id} /></SeccionVisible>
                 <SeccionPlegable id="seccion-records" titulo="Récords personales" resumen="Marcas por ejercicio" destino={destino} sinEncabezado>
                 <section className="flex flex-col gap-3">
                   <h3 className="text-lg font-bold">Récords personales</h3>
                   <RecordsAtleta key={versionRecords} userId={atleta.id} />
-                  <SeccionPlegable id="seccion-gestion-records" titulo="Administrar récords" resumen="Anotar un récord o quitar una serie de los récords" destino={destino}>
+                  <SeccionPlegable id="seccion-gestion-records" plegable titulo="Administrar récords" resumen="Anotar un récord o quitar una serie de los récords" destino={destino}>
                     <GestionRecordsAtleta atletaId={atleta.id} onCambio={() => setVersionRecords((v) => v + 1)} />
                   </SeccionPlegable>
                 </section>
@@ -403,7 +479,7 @@ export default function DetalleAtleta() {
             {pestana === 'ficha' && (
               <>
                 <IndiceSecciones items={INDICE.ficha} onIr={irA} pestana="ficha" />
-                <section id="seccion-datos" className={`${TARJETA} scroll-mt-20`}>
+                <SeccionVisible id="seccion-datos" className={TARJETA}>
                   <h3 className="text-lg font-bold">Datos personales</h3>
                   <FechaNacimientoAtleta
                     atletaId={atleta.id}
@@ -416,13 +492,14 @@ export default function DetalleAtleta() {
                     estaturaCm={atleta.estatura_cm}
                     onGuardado={(cm) => setAtleta((anterior) => ({ ...anterior, estatura_cm: cm }))}
                   />
-                </section>
-                <div id="seccion-lesiones" className="scroll-mt-20"><LesionesAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-equipo" className="scroll-mt-20"><InventarioAtleta atletaId={atleta.id} /></div>
-                <div id="seccion-listanegra" className="scroll-mt-20"><ListaNegraAtleta atletaId={atleta.id} /></div>
+                </SeccionVisible>
+                <SeccionVisible id="seccion-lesiones"><LesionesAtleta atletaId={atleta.id} /></SeccionVisible>
+                <SeccionVisible id="seccion-equipo"><InventarioAtleta atletaId={atleta.id} /></SeccionVisible>
+                <SeccionVisible id="seccion-listanegra"><ListaNegraAtleta atletaId={atleta.id} /></SeccionVisible>
               </>
             )}
-          </div>
+          </DosZonas>
+          </VistaFicha.Provider>
         )}
       </main>
     </MarcoAdmin>

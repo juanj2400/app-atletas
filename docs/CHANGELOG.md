@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Check-in en dos columnas (escritorio)
+- `style`: desde `md`, el check-in reparte las preguntas en dos columnas (calorías, título y botón a todo el ancho; horas y peso, y ánimo y recuperación, lado a lado). En celular no cambia. Sin SQL.
+
 ## 2026-12-18 — Calibración de 1RM también en halterofilia
 - `feat`: la serie de calibración previa a la primera serie vale ahora para ejercicios de **fuerza y halterofilia** (no para musculación). El entrenador la activa en «Cargas» del atleta para ambos tipos; `metaHalterofilia` aplica el factor a la carga del día calibrado y usa el 1RM de la primera calibración si no hay otro RM. La progresión de halterofilia se evalúa por fallos técnicos, así que el ajuste no altera el cierre del bloque. Sin SQL (la migración 68 ya sirve para ambos). Los ejercicios ya activados en halterofilia no existían: hay que activarlos.
 

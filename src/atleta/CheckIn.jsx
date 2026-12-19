@@ -139,8 +139,9 @@ export default function CheckIn() {
   }
 
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-4">
-      <div>
+    <form onSubmit={guardar} className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
+      {/* Escritorio: en dos columnas (título, calorías y botón a todo el ancho) para no tener que bajar. */}
+      <div className="md:col-span-2">
         <h2 className="text-xl font-bold">Check-in de hoy</h2>
         <p className="mt-1 text-sm text-suave">
           Respóndelo antes de entrenar. Solo se llena una vez al día y no se puede cambiar después.
@@ -148,7 +149,7 @@ export default function CheckIn() {
       </div>
 
       {tienePlan && (
-      <fieldset className="rounded-2xl border border-borde bg-superficie p-4">
+      <fieldset className="rounded-2xl border border-borde bg-superficie p-4 md:col-span-2">
         <legend className="sr-only">Calorías de ayer</legend>
         <p className="font-semibold">¿Cómo fueron tus calorías de ayer?</p>
         <Selector opciones={OPCIONES_CALORIAS} valor={form.caloriasAyer} onChange={(v) => actualizar('caloriasAyer', v)} vertical />
@@ -201,12 +202,12 @@ export default function CheckIn() {
         <Selector opciones={SI_NO} valor={form.recuperado} onChange={(v) => actualizar('recuperado', v)} />
       </fieldset>
 
-      {error && <p role="alert" className="text-alerta">{error}</p>}
+      {error && <p role="alert" className="text-alerta md:col-span-2">{error}</p>}
 
       <button
         type="submit"
         disabled={guardando}
-        className="min-h-11 rounded-xl bg-primario px-4 font-semibold text-white disabled:opacity-60"
+        className="min-h-11 rounded-xl bg-primario px-4 font-semibold text-white disabled:opacity-60 md:col-span-2"
       >
         {guardando ? 'Guardando...' : 'Guardar check-in'}
       </button>

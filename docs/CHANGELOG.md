@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Aviso cuando la calibración no se puede leer
+- `fix`: si la lectura de `calibracion_ejercicios` / `calibraciones` falla (sin conexión o migración 68 sin aplicar), `cargarDatosMotores` marca las filas con `calibracionFalla` y «Cargas» del atleta lo avisa junto al interruptor. Antes se entrenaba sin calibración sin ningún aviso. El atleta no ve este aviso (no puede actuar sobre él). Sin SQL.
+
 ## 2026-12-18 — Check-in en dos columnas (escritorio)
 - `style`: desde `md`, el check-in reparte las preguntas en dos columnas (calorías, título y botón a todo el ancho; horas y peso, y ánimo y recuperación, lado a lado). En celular no cambia. Sin SQL.
 

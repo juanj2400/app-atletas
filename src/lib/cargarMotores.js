@@ -105,7 +105,11 @@ export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio =
     supabase.from('calibracion_ejercicios').select('exercise_id').eq('user_id', usuarioId),
     supabase.from('calibraciones').select('exercise_id, fecha, factor, e1rm_kg, inicial').eq('user_id', usuarioId).order('fecha').limit(1000),
   ])
+  // Si estas lecturas fallan (sin conexión o migración 68 sin aplicar) se entrena sin calibración; la marca
+  // `calibracionFalla` deja que la pantalla del entrenador lo avise en vez de ocultarlo.
+  const falla = Boolean(activas.error || hechas.error)
   for (const fila of filas ?? []) {
+    fila.calibracionFalla = falla
     fila.calibrar = (activas.data ?? []).some((a) => a.exercise_id === fila.exercise_id)
     fila.calibraciones = (hechas.data ?? []).filter((c) => c.exercise_id === fila.exercise_id)
   }

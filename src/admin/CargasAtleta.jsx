@@ -41,10 +41,17 @@ function InterruptorCalibracion({ atletaId, fila }) {
     setActiva(valor)
   }
   return (
-    <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
-      <input type="checkbox" checked={activa} onChange={(e) => cambiar(e.target.checked)} />
-      Calibrar antes de la primera serie (solo principales){error && <span className="text-alerta">{error}</span>}
-    </label>
+    <div className="mt-2">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={activa} onChange={(e) => cambiar(e.target.checked)} />
+        Calibrar antes de la primera serie (solo principales){error && <span className="text-alerta">{error}</span>}
+      </label>
+      {fila.calibracionFalla && (
+        <p role="alert" className="text-xs text-alerta">
+          No se pudo leer si la calibración está activa (¿falta aplicar la migración 68?). El interruptor puede no reflejar lo guardado y el atleta entrenaría sin calibrar.
+        </p>
+      )}
+    </div>
   )
 }
 

@@ -10,7 +10,7 @@ import { formatearKg, mejoraDeLaSemana } from '../progresion.js'
 import { redondearACarga, sesionValida, trainingMax } from './comun.js'
 import { REPS_MAX_REGISTRO, progresarHipertrofia } from './hipertrofia.js'
 import { progresarTriple } from './triple.js'
-import { SEMANAS, cerrarCicloFuerza, configFuerza, prescribirFuerza } from './fuerza.js'
+import { SEMANAS, cerrarCicloFuerza, configFuerza, planDeFila, prescribirFuerza } from './fuerza.js'
 import { ajusteDeRol, explicarRolFuerza } from './frecuenciaFuerza.js'
 import { cerrarBloqueHalterofilia, prescribirHalterofilia, progresarSesionHalterofilia } from './halterofilia.js'
 
@@ -175,7 +175,8 @@ function estadoFuerza(aut, sesiones, base, inicio, actual, desfase, planes, incr
 // fila.fuerzaFrecuencia (lo pone cargarMotores) = { rol, posicion, total, autoridad: { fila, historial, base } }.
 // Sin él, el ejercicio está en un solo día y la fila manda sobre sí misma.
 function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
-  const frec = fila.fuerzaFrecuencia ?? null
+  // Con plan propio cada día lleva su ciclo: no depende del día «autoridad» de la frecuencia.
+  const frec = planDeFila(fila) ? null : fila.fuerzaFrecuencia ?? null
   const rol = frec?.rol ?? 'unico'
   const propia = !frec || frec.autoridad.fila.id === fila.id
   // Configuración (esquema y semana inicial) y series que cuentan: las del día que manda
@@ -211,22 +212,27 @@ function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
 }
 
 function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
-  const porcentaje = numero(fila.porcentaje_rm)
+  let porcentaje = numero(fila.porcentaje_rm)
   if (porcentaje == null) return null
-  const prescripcion = { series: fila.series, porcentaje }
+  const plan = planDeFila(fila)
   const inicio = inicioDeCiclo(fila, sesiones, hoy)
+  const entrada = (fecha) => plan?.[Math.max(0, indiceSemana(inicio, fecha)) % SEMANAS.length]
+  const prescDe = (fecha) => ({ series: entrada(fecha)?.series ?? fila.series, porcentaje: entrada(fecha)?.pct ?? porcentaje })
+  const hoyPlan = entrada(hoy)
+  if (hoyPlan) porcentaje = hoyPlan.pct
+  const seriesHoy = hoyPlan?.series ?? fila.series
   const bloqueActual = Math.floor(Math.max(0, indiceSemana(inicio, hoy)) / SEMANAS.length)
   let estado = { estimado_1rm_kg: numero(fila.rm_referencia_kg) ?? numero(base?.estimado_1rm_kg) }
   let decision = null
   for (let bloque = 0; bloque <= bloqueActual; bloque++) {
     const delBloque = sesiones.filter((s) => Math.floor(indiceSemana(inicio, s.fecha) / SEMANAS.length) === bloque)
     for (const s of delBloque) {
-      const r = progresarSesionHalterofilia(estado, prescripcion, s)
+      const r = progresarSesionHalterofilia(estado, prescDe(s.fecha), s)
       if (r.decision !== 'sin_cambio') { estado = r.estado; decision = r.decision }
     }
     // Las sesiones incompletas no cuentan para cerrar el bloque
     if (bloque < bloqueActual) {
-      const completas = delBloque.filter((s) => sesionValida(s, fila.series)).map((s) => ({ ...s, seriesPrescritas: fila.series }))
+      const completas = delBloque.filter((s) => sesionValida(s, prescDe(s.fecha).series)).map((s) => ({ ...s, seriesPrescritas: prescDe(s.fecha).series }))
       estado = cerrarBloqueHalterofilia(estado, completas).estado
     }
   }
@@ -236,7 +242,7 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
     : decision === 'bajar_carga'
       ? 'Hubo fallos técnicos: hoy la carga baja un 5 %.'
       : `Semana ${(Math.max(0, indiceSemana(inicio, hoy)) % SEMANAS.length) + 1} de 4. ${formatearKg(porcentaje)} % de tu RM (${formatearKg(redondearACarga(estado.estimado_1rm_kg, 0.5))} kg). Prioriza la técnica y anota los fallos.`
-  return meta(fila, { series: fila.series, reps: fila.reps_max ?? fila.reps_min, peso_kg: peso, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
+  return meta(fila, { series: seriesHoy, reps: hoyPlan?.reps ?? fila.reps_max ?? fila.reps_min, peso_kg: peso, nota, estado: { ...estado, exercise_id: fila.exercise_id } })
 }
 
 // fila.motorDatos = { historial, base, pesoMaxKg } (lo carga lib/cargarMotores.js)

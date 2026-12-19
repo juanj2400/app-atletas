@@ -40,6 +40,19 @@ export const ESQUEMAS_FUERZA = {
     ],
   },
 }
+// «Plan propio»: lo escribe el entrenador por ejercicio y día (escalera = { plan: [4 semanas] }). Nunca se elige en el
+// selector de esquemas; los datos reales vienen de planDeFila.
+ESQUEMAS_FUERZA.personalizado = { nombre: 'Plan propio', descripcion: 'Porcentajes, series y repeticiones escritos por el entrenador', semanas: ESQUEMAS_FUERZA.estandar.semanas }
+
+export const SEMANAS_PLAN = 4 // los ciclos de la app son de 4 semanas
+// Plan manual de una fila (fuerza u halterofilia): 4 semanas { pct (% del 1RM), series, reps, descarga } o null.
+export function planDeFila(fila) {
+  const plan = fila?.escalera?.plan
+  if (!['fuerza', 'halterofilia'].includes(fila?.progresion_tipo) || !Array.isArray(plan) || plan.length !== SEMANAS_PLAN) return null
+  const ok = plan.every((p) => Number(p?.pct) > 0 && Number(p?.series) >= 1 && Number(p?.reps) >= 1)
+  return ok ? plan.map((p) => ({ pct: Number(p.pct), series: Number(p.series), reps: Number(p.reps), descarga: Boolean(p.descarga) })) : null
+}
+
 export const ESQUEMA_POR_DEFECTO = 'estandar'
 export const SEMANA_INICIAL_POR_DEFECTO = 1
 export const ORDEN_ESQUEMAS = ['estandar', 'cinco_x_cinco', 'pesado']
@@ -55,6 +68,14 @@ export const seriesMaxEsquema = (esquema) => Math.max(...semanasDeEsquema(esquem
 
 // Configuración de una fila: esquema, desfase de semanas y planes. La semana inicial es 1–4 (null = 1).
 export function configFuerza(fila) {
+  const propio = planDeFila(fila)
+  if (propio && fila.progresion_tipo === 'fuerza') {
+    const tm = trainingMax(100) / 100 // el plan se escribe en % del 1RM; el motor trabaja en % del Training Max
+    const planes = propio.map((p, i) => ({ semana: i + 1, pct: Math.round((p.pct / tm) * 10) / 10, series: p.series, reps: p.reps, descarga: p.descarga }))
+    const inicial = Number(fila?.fuerza_semana_inicial)
+    const semanaInicial = Number.isInteger(inicial) && inicial >= 1 && inicial <= 4 ? inicial : SEMANA_INICIAL_POR_DEFECTO
+    return { esquema: 'personalizado', semanaInicial, desfase: semanaInicial - 1, planes }
+  }
   const esquema = Object.hasOwn(ESQUEMAS_FUERZA, fila?.fuerza_esquema ?? '') ? fila.fuerza_esquema : ESQUEMA_POR_DEFECTO
   const inicial = Number(fila?.fuerza_semana_inicial)
   const semanaInicial = Number.isInteger(inicial) && inicial >= 1 && inicial <= 4 ? inicial : SEMANA_INICIAL_POR_DEFECTO

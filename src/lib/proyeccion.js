@@ -1,7 +1,7 @@
 // Proyección semana a semana de una rutina (solo lectura, se calcula al vuelo, sin SQL).
 // Escenario «cumple todo lo programado»: en fuerza y halterofilia es exacto (el plan fija la carga);
 // en hipertrofia, series→reps→peso, carga o sin progresión es una simulación sin rendimiento real.
-import { ESQUEMAS_FUERZA, ESQUEMA_POR_DEFECTO } from './motores/fuerza.js'
+import { ESQUEMAS_FUERZA, ESQUEMA_POR_DEFECTO, planDeFila } from './motores/fuerza.js'
 import { calcularVolumen } from './volumen.js'
 import { opcionDe } from './opcionesRutina.js'
 
@@ -13,6 +13,8 @@ function repsBase(f) { return Number(f.reps_min ?? f.reps_max) || 0 }
 // w: semana 0-based. pct = % del 1RM estimado (null si no hay referencia).
 export function proyectarFila(f, w) {
   const series = Number(f.series) || 0
+  const propio = planDeFila(f)
+  if (propio) { const p = propio[(w + (f.progresion_tipo === 'fuerza' ? (Number(f.fuerza_semana_inicial) || 1) - 1 : 0)) % propio.length]; return { series: p.series, reps: p.reps, pct: p.pct } }
   if (f.progresion_tipo === 'fuerza') {
     const esquema = ESQUEMAS_FUERZA[f.fuerza_esquema ?? ESQUEMA_POR_DEFECTO] ?? ESQUEMAS_FUERZA[ESQUEMA_POR_DEFECTO]
     const s = esquema.semanas[((Number(f.fuerza_semana_inicial) || 1) - 1 + w) % esquema.semanas.length]

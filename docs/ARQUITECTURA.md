@@ -164,3 +164,6 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 ## Proyección semana a semana
 `lib/proyeccion.js` (puro) calcula cada semana a partir de las filas de la rutina: fuerza y halterofilia con su plan, los demás motores como simulación. `ProyeccionRutina.jsx` la dibuja; se usa en el asistente y después en el editor.
+
+## Plan manual por semanas (migración 70)
+Se guarda en `escalera` (objeto con `plan`), que ya copian duplicar y versionar. `planDeFila` (motores/fuerza.js) lo valida; fuerza lo convierte de % del 1RM a % del Training Max; halterofilia toma el % de cada semana. Solo 4 semanas por ahora.

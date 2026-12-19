@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-19 — La ficha recuerda la sección elegida
+- `fix`: en escritorio, la sección elegida en el panel de la ficha se guarda en la URL (`&seccion=...`) junto con la pestaña; al recargar o volver se queda en la misma sección en vez de la primera de la pestaña. Sin SQL.
+
 ## 2026-12-18 — Aviso cuando la calibración no se puede leer
 - `fix`: si la lectura de `calibracion_ejercicios` / `calibraciones` falla (sin conexión o migración 68 sin aplicar), `cargarDatosMotores` marca las filas con `calibracionFalla` y «Cargas» del atleta lo avisa junto al interruptor. Antes se entrenaba sin calibración sin ningún aviso. El atleta no ve este aviso (no puede actuar sobre él). Sin SQL.
 

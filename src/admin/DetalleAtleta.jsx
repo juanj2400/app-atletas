@@ -11,7 +11,8 @@
 // Al abrir la ficha siempre se ve el panel. Cada tarjeta del panel (y cada "chip" del índice
 // de las otras pestañas) lleva directo a su sección: cambia de pestaña y baja hasta ella
 // (`irA`). La barra de pestañas queda fija arriba para volver al panel en cualquier momento.
-// La pestaña activa vive en la URL (`?pestana=entrenamiento|progreso|nutricion|ficha`; sin parámetro = Resumen):
+// La pestaña activa vive en la URL (`?pestana=entrenamiento|progreso|nutricion|ficha`; sin parámetro = Resumen) y, en
+// escritorio ancho, también la sección elegida (`&seccion=records`, el id sin el prefijo «seccion-»):
 // al recargar o al volver de otra pantalla se queda donde estabas. El antiguo `?pestana=cuerpo` abre Nutrición.
 // ESCRITORIO (>= 1280 px): marco de dos zonas (`DosZonas`). A la izquierda un panel fijo con los datos del atleta y la
 // navegación (pestañas y, dentro de la activa, sus secciones); a la derecha se ve UNA sección a la vez (las demás
@@ -176,11 +177,19 @@ export default function DetalleAtleta() {
   const buscada = PESTANAS_ANTIGUAS[pedida] ?? pedida
   const pestana = PESTANAS.some((p) => p.id === buscada) ? buscada : 'resumen'
   // `replace`: cambiar de pestaña no llena el historial (el botón Atrás sale de la ficha, no recorre pestañas).
-  const setPestana = useCallback((nueva) => setParams(nueva === 'resumen' ? {} : { pestana: nueva }, { replace: true }), [setParams])
+  const setPestana = useCallback((nueva, seccion = null) => {
+    const nuevos = {}
+    if (nueva !== 'resumen') {
+      nuevos.pestana = nueva
+      if (seccion) nuevos.seccion = seccion.replace(/^seccion-/, '')
+    }
+    setParams(nuevos, { replace: true })
+  }, [setParams])
   // Sección a la que hay que bajar tras cambiar de pestaña (objeto nuevo en cada salto)
   const [destino, setDestino] = useState(null)
   const ancho = useMediaQuery('(min-width: 1280px)')
-  const [vistaElegida, setVistaElegida] = useState(null) // sección elegida en el panel (solo escritorio)
+  const seccionUrl = params.get('seccion')
+  const vistaElegida = seccionUrl ? `seccion-${seccionUrl}` : null // sección elegida en el panel (solo escritorio)
   const saltos = useRef(0) // numera los saltos: así una sección plegada se vuelve a abrir cada vez
   const nuevoDestino = useCallback((seccion) => ({ seccion, n: (saltos.current += 1) }), [])
   const [verTodosDe, setVerTodosDe] = useState(null) // id del atleta con todos sus check-ins a la vista
@@ -237,8 +246,7 @@ export default function DetalleAtleta() {
       nuevaPestana !== pestana && comidasSinGuardar.current &&
       !window.confirm('Tienes cambios sin guardar en las comidas del día. Si cambias de pestaña se perderán. ¿Salir de todos modos?')
     ) return
-    setPestana(nuevaPestana)
-    setVistaElegida(seccion)
+    setPestana(nuevaPestana, seccion)
     setDestino(seccion ? nuevoDestino(seccion) : null)
   }
 
@@ -247,8 +255,7 @@ export default function DetalleAtleta() {
   // funciona si ya se estaba viendo la ficha de otro atleta.
   useEffect(() => {
     if (location.state?.abrir !== 'comidas') return
-    setPestana('nutricion')
-    setVistaElegida('seccion-comidas')
+    setPestana('nutricion', 'seccion-comidas')
     setDestino(nuevoDestino('seccion-comidas'))
   }, [location.key, location.state, setPestana, nuevoDestino])
 

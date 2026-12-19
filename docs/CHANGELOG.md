@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Plan por semanas: zonas por día e INOL
+- Cada día muestra sus repeticiones, intensidad media y reparto por zonas (<70, 70–80, 80–90, 90+). La semana muestra el INOL (reps / (100 − %)) frente al guardado.
+
 ## 2026-12-18 — Plan por semanas en el editor de rutina
 - `admin/PlanSemanas.jsx` (perezoso, Recharts): semana a semana, porcentaje/series/repeticiones editables por día para fuerza y halterofilia, curvas «guardado» frente a «modificado», avisos (salto > 10 puntos, zona de Prilepin, descarga que no baja) y guardado con `set_plan_semanas` (migración 70). Sin SQL nuevo.
 

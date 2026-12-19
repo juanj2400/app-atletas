@@ -14,6 +14,18 @@ import { opcionDe } from '../lib/opcionesRutina'
 const EDITABLES = ['fuerza', 'halterofilia']
 const ZONAS = [{ n: '<70', max: 30 }, { n: '70–80', max: 24 }, { n: '80–90', max: 20 }, { n: '90+', max: 10 }]
 const zona = (p) => (p < 70 ? 0 : p < 80 ? 1 : p < 90 ? 2 : 3)
+const COLOR_ZONA = ['#B5D4F4', '#85B7EB', '#378ADD', '#185FA5']
+// Reparto de un conjunto de filas en la semana w: repeticiones por zona, intensidad media e INOL (reps / (100 − %)).
+function resumen(filas, w) {
+  const z = [0, 0, 0, 0]
+  let nl = 0, suma = 0, conPct = 0, inol = 0
+  for (const f of filas) {
+    const p = proyectarFila(f, w), rep = p.series * p.reps
+    nl += rep
+    if (p.pct != null && rep > 0) { z[zona(p.pct)] += rep; suma += p.pct * rep; conPct += rep; inol += rep / (100 - Math.min(p.pct, 99)) }
+  }
+  return { nl, z, conPct, inol: Math.round(inol * 10) / 10, media: conPct ? Math.round(suma / conPct) : null }
+}
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v))
 const planInicial = (f) => planDeFila(f) ?? Array.from({ length: SEMANAS_PLAN }, (_, w) => {
   const p = proyectarFila(f, w)
@@ -75,6 +87,9 @@ export default function PlanSemanas({ rutina, aplicar }) {
     <div style={CAJA}><p style={{ fontWeight: 600 }}>Semana {payload[0].payload.semana}</p>{payload.map((p) => <p key={p.dataKey}>{p.name}: {p.value ?? '—'}</p>)}</div>
   ) : null
   const k = despues[W]
+  const todasEditadas = dias.flatMap((d) => d.routine_exercises).filter((f) => opcionDe(f) === 'A').map((f) => (edits[f.id] ? { ...f, escalera: { plan: edits[f.id] } } : f))
+  const semana = resumen(todasEditadas, W)
+  const semanaAntes = resumen(dias.flatMap((d) => d.routine_exercises).filter((f) => opcionDe(f) === 'A'), W)
 
   return (
     <div className="flex flex-col gap-3">
@@ -107,9 +122,10 @@ export default function PlanSemanas({ rutina, aplicar }) {
         </ResponsiveContainer>
       </CajaGrafico>
 
-      <div className="grid grid-cols-2 gap-2 text-sm">
+      <div className="grid grid-cols-3 gap-2 text-sm">
         <div className={TARJETA}><p className="text-suave">Repeticiones S{W + 1}</p><p className="text-xl font-bold">{k.reps}</p><p className="text-suave">Guardado: {antes[W].reps}</p></div>
         <div className={TARJETA}><p className="text-suave">Intensidad media</p><p className="text-xl font-bold">{k.intensidad ?? '—'}{k.intensidad != null && ' %'}</p><p className="text-suave">Guardado: {antes[W].intensidad ?? '—'}</p></div>
+        <div className={TARJETA}><p className="text-suave">INOL</p><p className="text-xl font-bold">{semana.inol}</p><p className="text-suave">Guardado: {semanaAntes.inol}</p></div>
       </div>
 
       {avisos.length > 0 ? (
@@ -126,7 +142,23 @@ export default function PlanSemanas({ rutina, aplicar }) {
         if (!edit.length) return null
         return (
           <div key={d.id} className={`${TARJETA} flex flex-col gap-2`}>
-            <p className="font-semibold">{d.nombre || `Día ${di + 1}`} <span className="text-sm font-normal text-suave">· opción {opcionDe(edit[0])}</span></p>
+            {(() => {
+              const dia = resumen(d.routine_exercises.filter((f) => opcionDe(f) === 'A').map((f) => (edits[f.id] ? { ...f, escalera: { plan: edits[f.id] } } : f)), W)
+              return (
+                <>
+                  <p className="flex items-baseline justify-between gap-2 font-semibold">
+                    <span>{d.nombre || `Día ${di + 1}`}</span>
+                    <span className="text-sm font-normal text-suave">{dia.nl} reps{dia.media != null ? ` · ${dia.media} %` : ''}</span>
+                  </p>
+                  {dia.conPct > 0 && (
+                    <div role="img" aria-label={`Repeticiones por zona de intensidad: ${ZONAS.map((zz, i) => `${zz.n} % ${dia.z[i]}`).join(', ')}`}>
+                      <div className="flex h-2 gap-0.5">{dia.z.map((v, i) => v > 0 && <span key={i} style={{ flex: v, background: COLOR_ZONA[i], borderRadius: 2 }} />)}</div>
+                      <div className="mt-1 flex gap-3 text-xs text-suave">{ZONAS.map((zz, i) => <span key={zz.n}><span style={{ background: COLOR_ZONA[i] }} className="mr-1 inline-block h-2 w-2 rounded-sm" />{zz.n}</span>)}</div>
+                    </div>
+                  )}
+                </>
+              )
+            })()}
             {edit.map((f) => {
               const p = planDe(f)[W]
               const paso = (campo, v, a, b) => cambiar(f, W, campo, limitar(v, a, b))

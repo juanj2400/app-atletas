@@ -222,7 +222,10 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
   if (hoyPlan) porcentaje = hoyPlan.pct
   const seriesHoy = hoyPlan?.series ?? fila.series
   const bloqueActual = Math.floor(Math.max(0, indiceSemana(inicio, hoy)) / SEMANAS.length)
-  let estado = { estimado_1rm_kg: numero(fila.rm_referencia_kg) ?? numero(base?.estimado_1rm_kg) }
+  // Calibración (fuerza y halterofilia): si no hay otra marca, el 1RM de la primera calibración es el punto de partida.
+  const calibraciones = fila.calibraciones ?? []
+  const primera = calibraciones.find((c) => c.inicial)
+  let estado = { estimado_1rm_kg: numero(fila.rm_referencia_kg) ?? numero(base?.estimado_1rm_kg) ?? (primera ? Number(primera.e1rm_kg) : null) }
   let decision = null
   for (let bloque = 0; bloque <= bloqueActual; bloque++) {
     const delBloque = sesiones.filter((s) => Math.floor(indiceSemana(inicio, s.fecha) / SEMANAS.length) === bloque)
@@ -236,7 +239,11 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
       estado = cerrarBloqueHalterofilia(estado, completas).estado
     }
   }
-  const peso = prescribirHalterofilia(estado, porcentaje, incrementoKg)
+  let peso = prescribirHalterofilia(estado, porcentaje, incrementoKg)
+  // Un día calibrado se exige con la carga ajustada de ese día. La progresión de halterofilia se evalúa por fallos
+  // técnicos (no por el peso prescrito), así que este ajuste no altera cómo se cierra el bloque.
+  const deHoy = calibraciones.find((c) => c.fecha === hoy)
+  if (deHoy && peso != null) peso = redondearACarga(peso * Number(deHoy.factor), incrementoKg)
   const nota = peso == null
     ? 'Aún no hay marca: usa un peso que domines y anótalo, o pide tu RM al entrenador.'
     : decision === 'bajar_carga'

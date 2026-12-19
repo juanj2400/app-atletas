@@ -253,7 +253,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       )}
       {/* Se oculta sin desmontar para no perder lo que ya se escribió */}
       <div className={desplegado ? 'flex flex-col gap-3' : 'hidden'}>
-      {fila.calibrar && fila.progresion_tipo === 'fuerza' && !descarga && meta && seriesHoy.length === 0 && !cierre && !calibraciones.some((c) => c.fecha === hoy) && (
+      {fila.calibrar && (fila.progresion_tipo === 'fuerza' || fila.progresion_tipo === 'halterofilia') && !descarga && meta && seriesHoy.length === 0 && !cierre && !calibraciones.some((c) => c.fecha === hoy) && (
         <Calibracion userId={userId} exerciseId={fila.exercise_id} estado={meta.estado} incrementoKg={Number(fila.incremento_kg) || 2.5} fecha={hoy}
           onLista={(nueva, aviso) => setCalibrada({ fila: nueva, aviso })} />
       )}

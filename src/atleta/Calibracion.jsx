@@ -1,4 +1,4 @@
-// Panel de calibración antes de la primera serie de un ejercicio de fuerza.
+// Panel de calibración antes de la primera serie de un ejercicio de fuerza o halterofilia (no de musculación).
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { redondearACarga, trainingMax } from '../lib/motores/comun'

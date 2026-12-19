@@ -88,5 +88,5 @@ Conclusiones: revisar asistencia bajo 75 % de días y calorías bajo 70 % de dí
 ## Resumen mensual (atleta y entrenador)
 Mes calendario anterior, una vez por mes al entrar con el check-in hecho (ventana descartable; «ya visto» en el dispositivo). Contenido: sesiones frente a las planificadas por la rutina actual, peso (promedio de la 1.ª y la última semana), top 3 de mejoras de 1RM estimado frente al mes anterior (o frente a su primer día si es el primer mes), sueño promedio por semana, recuperado y ánimo; calorías solo con respuestas de plan nutricional (mín. 5 días). La conclusión usa reglas fijas y lenguaje prudente (relación, no causa). No se muestra con menos de 3 sesiones u 8 check-ins en el mes. «Descanso» = `horas_sueno`. Reabrible desde Mis datos; el entrenador lo ve de cualquier mes en la ficha.
 
-## Serie de calibración (fuerza)
-Calentamiento 50/70/80 %, 2 reps al 87 %, preguntas (¿completaste?, ¿técnica?, ¿cuántas más?). Fallo o técnica perdida: −5 %. Solo ejercicios principales, no en descarga.
+## Serie de calibración (fuerza y halterofilia)
+Calentamiento 50/70/80 %, 2 reps al 87 %, preguntas (¿completaste?, ¿técnica?, ¿cuántas más?). Fallo o técnica perdida: −5 %. Solo ejercicios principales de fuerza o halterofilia (nunca musculación), no en descarga. En halterofilia el factor ajusta la carga del día calibrado y, sin otro RM, el 1RM de la primera calibración sirve de punto de partida (el RM escrito por el entrenador sigue mandando).

@@ -116,7 +116,7 @@ function FilaCarga({ atletaId, fila, rutinaId, ultimaVez, onGuardado }) {
       </summary>
       <p className="mt-2 text-sm text-suave">{textoPrescripcion(fila, meta, { resumen: true })} · {NOMBRE_SISTEMA[tipoActual]}</p>
 
-      {fila.progresion_tipo === 'fuerza' && <InterruptorCalibracion atletaId={atletaId} fila={fila} />}
+      {(fila.progresion_tipo === 'fuerza' || fila.progresion_tipo === 'halterofilia') && <InterruptorCalibracion atletaId={atletaId} fila={fila} />}
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
         <dt className="text-suave">Incremento</dt>

@@ -6,7 +6,7 @@
 // en Supabase y después RECARGA la rutina completa. Es simple y siempre muestra
 // lo que de verdad quedó guardado en la base de datos.
 // =====================================================================
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
@@ -18,6 +18,7 @@ import ConfigFuerza from './ConfigFuerza'
 import BasicosRapidos from './BasicosRapidos'
 import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
+const PlanSemanas = lazy(() => import('./PlanSemanas'))
 import ObjetivosVolumen from './ObjetivosVolumen'
 import BloqueCardio from './BloqueCardio'
 import SelectorOpcion from '../components/SelectorOpcion'
@@ -1567,6 +1568,14 @@ export default function EditorRutina() {
             <div className="order-3 flex min-w-0 flex-col gap-4">
               {/* Se recalcula solo cada vez que cambias algo en la rutina (version) */}
               <VolumenMuscular rutinaId={rutina.id} version={version} titulo={usaOpciones(rutina) ? 'Volumen semanal de esta rutina (opción A)' : 'Volumen semanal de esta rutina'} />
+
+              {rutina.routine_days.some((d) => d.routine_exercises.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
+                <Plegable titulo="Plan por semanas" resumen="Porcentajes, series y repeticiones por semana (fuerza y halterofilia)">
+                  <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
+                    <PlanSemanas key={`${rutina.id}-${version}`} rutina={rutina} aplicar={aplicar} />
+                  </Suspense>
+                </Plegable>
+              )}
 
               <div className={`${TARJETA} flex flex-col gap-3`}>
                 <p className="font-semibold">Copiar a un atleta</p>

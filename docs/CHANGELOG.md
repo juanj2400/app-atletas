@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Plan por semanas en el editor de rutina
+- `admin/PlanSemanas.jsx` (perezoso, Recharts): semana a semana, porcentaje/series/repeticiones editables por día para fuerza y halterofilia, curvas «guardado» frente a «modificado», avisos (salto > 10 puntos, zona de Prilepin, descarga que no baja) y guardado con `set_plan_semanas` (migración 70). Sin SQL nuevo.
+
 ## 2026-12-18 — Mis datos más compacto en escritorio
 - `style`: título, secciones (Medidas / Récords) y el botón «Ver mi resumen…» van en una sola fila en escritorio. Mis datos usa el ancho amplio desde 1280 px.
 - `style`: en Récords del atleta, el ranking de 1RM queda a la izquierda y el detalle del ejercicio a la derecha desde 1280 px (en la ficha del entrenador, desde 1536 px; prop `dosColumnas` de `RecordsAtleta`). Sin SQL.

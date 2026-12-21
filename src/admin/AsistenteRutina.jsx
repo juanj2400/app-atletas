@@ -25,9 +25,10 @@ import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_D
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
-import { aplicarAjustes, clavesDeDia } from '../lib/ajustesAsistente'
+import { aplicarAjustes, claveExtra } from '../lib/ajustesAsistente'
 import { calcularVolumen } from '../lib/volumen'
 const ProyeccionRutina = lazy(() => import('../components/ProyeccionRutina'))
+const PlanSemanas = lazy(() => import('./PlanSemanas'))
 import PlantillasRutina from './PlantillasRutina'
 import { usarPlantilla } from '../lib/plantillas'
 import { alternativas } from '../lib/alternativas'
@@ -205,19 +206,41 @@ export default function AsistenteRutina() {
   // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
   const ajustada = (() => {
     if (!propuesta) return null
-    const { rutina, errores } = aplicarAjustes(propuesta.rutina, ajustes, datos.biblioteca)
+    const { rutina, errores, claves } = aplicarAjustes(propuesta.rutina, ajustes, datos.biblioteca)
     const volumen = calcularVolumen({
       dias: rutina.dias.map((d) => ({ routine_exercises: d.ejercicios })),
       musculos: datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m }))),
       grupos: datos.grupos,
     }).filas
-    return { rutina, errores, volumen }
+    return { rutina, errores, volumen, claves }
   })()
 
   const usar = (p) => { setPlantilla(p); setAjustes({}); setError('') }
   const quitarPlantilla = () => { setPlantilla(null); setAjustes({}); setError('') }
 
   const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
+  const [agregando, setAgregando] = useState(null) // `${día}|${opción}` mientras se elige un ejercicio para añadir
+  const quitarFila = (clave) => {
+    setAjustes((x) => {
+      const extra = (x.__extra ?? []).some((e) => e.clave === clave)
+      return extra ? { ...x, __extra: x.__extra.filter((e) => e.clave !== clave) } : { ...x, __quitar: { ...x.__quitar, [clave]: true } }
+    })
+    setError('')
+  }
+  const restaurarDia = (i) => { setAjustes((x) => ({ ...x, __quitar: Object.fromEntries(Object.entries(x.__quitar ?? {}).filter(([c]) => !c.startsWith(`${i}|`))) })); setError('') }
+  const moverFila = (i, clave, vecina) => {
+    setAjustes((x) => {
+      const orden = [...(ajustada?.claves[i] ?? [])]
+      const a = orden.indexOf(clave), b = orden.indexOf(vecina)
+      if (a < 0 || b < 0) return x
+      ;[orden[a], orden[b]] = [orden[b], orden[a]]
+      return { ...x, __orden: { ...x.__orden, [i]: orden } }
+    })
+  }
+  const anadirFila = (i, op, ej) => {
+    setAjustes((x) => ({ ...x, __extra: [...(x.__extra ?? []), { clave: claveExtra(i, op, ej.id, x.__extra ?? []), dia: i, opcion: op, exercise_id: ej.id }] }))
+    setAgregando(null); setError('')
+  }
   const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
 
   const nombreGrupo = (codigo) => datos?.grupos.find((g) => g.codigo === codigo)?.nombre ?? codigo
@@ -523,16 +546,18 @@ export default function AsistenteRutina() {
                   <p className="font-semibold">{d.nombre}</p>
                   {(conOpciones ? OPCIONES : ['A']).map((op) => {
                     // Las claves salen de la propuesta original, así no cambian al reemplazar.
-                    const originales = propuesta.rutina.dias[i].ejercicios
-                    const claves = clavesDeDia(originales, i)
+                    const claves = ajustada.claves[i]
+                    const quitados = Object.keys(ajustes.__quitar ?? {}).filter((c) => c.startsWith(`${i}|`)).length
                     const filas = d.ejercicios.map((x, k) => ({ x, clave: claves[k] })).filter(({ x }) => (x.opcion ?? 'A') === op)
                     const cardio = d.cardio.filter((c) => (c.opcion ?? 'A') === op)
                     return (
                       <div key={op} className="mt-2">
                         {conOpciones && <p className="text-xs font-semibold text-suave">{etiquetaOpcion(rutina, op)}</p>}
                         <ul className="mt-1 flex flex-col gap-1 text-sm">
-                          {filas.map(({ x, clave }) => (
-                            <FilaPropuesta key={clave} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
+                          {filas.map(({ x, clave }, pos) => (
+                            <FilaPropuesta key={clave} esExtra={clave.includes('|extra|')}
+                              puedeSubir={pos > 0} puedeBajar={pos < filas.length - 1}
+                              onQuitar={() => quitarFila(clave)} onMover={(dir) => moverFila(i, clave, filas[pos + dir].clave)} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
                               listaNegra={new Set(datos.listaNegra)}
                               sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id) })}
                               onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
@@ -540,6 +565,18 @@ export default function AsistenteRutina() {
                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
                           {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}
                         </ul>
+                        {agregando === `${i}|${op}` ? (
+                          <SelectorEjercicio
+                            listaNegra={new Set(datos.listaNegra)} esIsometrico={false} avisarRestringidos={false}
+                            titulo="Añadir ejercicio" textoBoton="Añadir"
+                            onElegir={(ej) => anadirFila(i, op, ej)} onCerrar={() => setAgregando(null)}
+                          />
+                        ) : (
+                          <div className="mt-2 flex flex-wrap items-center gap-3">
+                            <button type="button" onClick={() => setAgregando(`${i}|${op}`)} className={BOTON_SEC}>Añadir ejercicio</button>
+                            {op === 'A' && quitados > 0 && <button type="button" onClick={() => restaurarDia(i)} className="min-h-11 text-sm font-semibold text-enlace">Restaurar {quitados} quitado{quitados > 1 ? 's' : ''}</button>}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -571,6 +608,28 @@ export default function AsistenteRutina() {
             </ul>
             <p className="text-xs text-suave">Los compuestos reparten su volumen entre varios músculos. Es una guía de partida: tu criterio manda.</p>
           </section>
+          {rutina.dias.some((d) => d.ejercicios.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
+            <details className="rounded-xl border border-borde p-3">
+              <summary className="min-h-11 cursor-pointer font-semibold">Plan por semanas (fuerza y halterofilia)</summary>
+              <div className="mt-3">
+                <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
+                  <PlanSemanas
+                    rutina={{
+                      id: 'propuesta',
+                      routine_days: rutina.dias.map((d, i) => ({
+                        id: `d${i}`, nombre: d.nombre,
+                        routine_exercises: d.ejercicios.map((f, k) => ({ ...f, id: ajustada.claves[i][k], exercises: { nombre: nombres.get(f.exercise_id) ?? 'Ejercicio' } })),
+                      })),
+                    }}
+                    onLocal={({ planes, meta }) => setAjustes((x) => ({
+                      ...x, ...(meta ? { __meta: meta } : {}),
+                      ...Object.fromEntries(Object.entries(planes).map(([clave, plan]) => [clave, { ...x[clave], plan }])),
+                    }))}
+                  />
+                </Suspense>
+              </div>
+            </details>
+          )}
           <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando proyección…</p>}>
             <ProyeccionRutina
               dias={rutina.dias}

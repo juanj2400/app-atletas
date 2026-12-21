@@ -17,7 +17,7 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onDeshacer }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onDeshacer, onQuitar, onMover, puedeSubir = false, puedeBajar = false, esExtra = false }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
@@ -28,12 +28,17 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
     <li className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className={fila.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>
-          {texto}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
+          {texto}{esExtra && <span className="text-xs text-enlace"> · añadido</span>}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
         </span>
         <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={BOTON_SEC}>{abierto ? 'Cerrar' : 'Ajustar'}</button>
       </div>
       {abierto && (
         <div className="flex flex-col gap-2 rounded-xl bg-hundido p-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={BOTON_SEC} disabled={!puedeSubir} onClick={() => onMover(-1)} aria-label="Subir ejercicio">↑ Subir</button>
+            <button type="button" className={BOTON_SEC} disabled={!puedeBajar} onClick={() => onMover(1)} aria-label="Bajar ejercicio">↓ Bajar</button>
+            <button type="button" className={`${BOTON_SEC} text-alerta`} onClick={onQuitar}>Quitar ejercicio</button>
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Campo id={`${id}-s`} etiqueta="Series" valor={ajuste?.series} actual={fila.series} onCambio={(v) => onCambiar({ series: v })} />
             <Campo id={`${id}-min`} etiqueta="Reps mín." valor={ajuste?.reps_min} actual={fila.reps_min} onCambio={(v) => onCambiar({ reps_min: v })} />

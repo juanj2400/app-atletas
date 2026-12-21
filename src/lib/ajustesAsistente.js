@@ -89,23 +89,77 @@ export function aplicarAjuste(fila, ajuste, porId) {
 }
 
 // Devuelve la rutina con los ajustes aplicados y la lista de errores (con errores no se debe crear).
+// Claves especiales dentro de `ajustes` (no son filas): quitar, orden, extras y meta del plan por semanas.
+//   __quitar: { [clave]: true }                 filas de la propuesta que el entrenador quitó
+//   __orden:  { [indiceDia]: [clave, ...] }      orden elegido del día (las claves nuevas van al final)
+//   __extra:  [{ clave, dia, opcion, exercise_id }]   ejercicios que el entrenador añadió
+//   __meta:   { fases, objetivo }                fases y objetivo del plan por semanas
+const SERIES_NUEVO = 3, REPS_NUEVO = [8, 12], DESCANSO_NUEVO = 90
+
+function filaNueva(ej, opcion) {
+  const sinCarga = ej.implemento == null || ej.implemento === 'peso_corporal'
+  return {
+    exercise_id: ej.id, bloque: 'musculacion', opcion, series: SERIES_NUEVO, reps_min: REPS_NUEVO[0], reps_max: REPS_NUEVO[1],
+    rpe_objetivo: null, pide_rpe: false, descanso_seg: DESCANSO_NUEVO,
+    progresion_tipo: sinCarga ? 'ninguna' : 'hipertrofia', incremento_kg: saltoDeImplemento(ej.implemento), peso_inicial_kg: null,
+  }
+}
+
+export function claveExtra(dia, opcion, exerciseId, existentes) {
+  const base = `${dia}|${opcion}|extra|${exerciseId}`
+  const n = existentes.filter((x) => x.clave.startsWith(`${base}|`)).length
+  return `${base}|${n}`
+}
+
+// Plan por semanas guardado en la propuesta: se vuelve parte de la fila (escalera) y sube las series al máximo del plan.
+function conPlan(fila, ajuste, meta) {
+  if (!Array.isArray(ajuste?.plan) || !['fuerza', 'halterofilia'].includes(fila.progresion_tipo)) return fila
+  const maxSeries = Math.max(...ajuste.plan.map((p) => Number(p.series) || 0))
+  return {
+    ...fila,
+    escalera: { plan: ajuste.plan, ...(meta ? { meta } : {}) },
+    series: Math.max(fila.series, maxSeries),
+    ...(fila.progresion_tipo === 'halterofilia' ? { porcentaje_rm: ajuste.plan[0].pct } : {}),
+  }
+}
+
 export function aplicarAjustes(rutina, ajustes, biblioteca) {
   const porId = new Map(biblioteca.map((e) => [e.id, e]))
   const errores = []
+  const quitar = ajustes.__quitar ?? {}
+  const extras = ajustes.__extra ?? []
+  const claves = []
   const dias = rutina.dias.map((d, i) => {
-    const claves = clavesDeDia(d.ejercicios, i)
-    const ejercicios = d.ejercicios.map((x, k) => {
-      const r = aplicarAjuste(x, ajustes[claves[k]], porId)
+    const clavesBase = clavesDeDia(d.ejercicios, i)
+    const filas = []
+    d.ejercicios.forEach((x, k) => {
+      if (quitar[clavesBase[k]]) return
+      const r = aplicarAjuste(x, ajustes[clavesBase[k]], porId)
       errores.push(...r.errores)
-      return r.fila
+      filas.push({ clave: clavesBase[k], fila: conPlan(r.fila, ajustes[clavesBase[k]], ajustes.__meta) })
     })
+    for (const ex of extras.filter((e) => e.dia === i)) {
+      const ej = porId.get(ex.exercise_id)
+      if (!ej) continue
+      const r = aplicarAjuste(filaNueva(ej, ex.opcion), ajustes[ex.clave], porId)
+      errores.push(...r.errores)
+      filas.push({ clave: ex.clave, fila: conPlan(r.fila, ajustes[ex.clave], ajustes.__meta) })
+    }
+    const orden = ajustes.__orden?.[i]
+    if (orden) {
+      const pos = (c) => { const p = orden.indexOf(c); return p === -1 ? orden.length : p }
+      filas.sort((a, b) => pos(a.clave) - pos(b.clave)) // estable: lo no ordenado conserva su lugar relativo
+    }
+    claves.push(filas.map((f) => f.clave))
+    const ejercicios = filas.map((f) => f.fila)
     const vistos = new Set()
     for (const x of ejercicios) {
       const clave = `${x.opcion ?? 'A'}|${x.exercise_id}`
       if (vistos.has(clave)) errores.push(`«${porId.get(x.exercise_id)?.nombre ?? 'Ejercicio'}» está dos veces en ${d.nombre}.`)
       vistos.add(clave)
     }
+    if (ejercicios.length === 0 && (d.cardio ?? []).length === 0) errores.push(`${d.nombre} se quedó sin ejercicios: añade uno o restaura los quitados.`)
     return { ...d, ejercicios }
   })
-  return { rutina: { ...rutina, dias }, errores }
+  return { rutina: { ...rutina, dias }, errores, claves }
 }

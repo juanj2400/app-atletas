@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-18 — Asistente: quitar, añadir y reordenar ejercicios; plan por semanas al crear (migración 72)
+- Vista previa del asistente: «Quitar ejercicio», «↑ Subir»/«↓ Bajar» (dentro de «Ajustar») y «Añadir ejercicio» por día y opción, con «Restaurar quitados». Un día sin ejercicios impide crear.
+- Sección «Plan por semanas» en la vista previa (fuerza y halterofilia): se aplica a la propuesta y viaja en `escalera` dentro de `crear_rutina_guiada`.
+- Migración 72: `validar_plan_escalera` y `crear_rutina_guiada` aceptan `escalera = {plan, meta}`. **Aplicarla antes del código**; sin ella el plan se ignora sin avisar.
+
 ## 2026-12-19 — La ficha recuerda la sección elegida
 - `fix`: en escritorio, la sección elegida en el panel de la ficha se guarda en la URL (`&seccion=...`) junto con la pestaña; al recargar o volver se queda en la misma sección en vez de la primera de la pestaña. Sin SQL.
 

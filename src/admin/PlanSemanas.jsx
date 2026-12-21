@@ -34,7 +34,9 @@ const planInicial = (f) => planDeFila(f) ?? Array.from({ length: SEMANAS_PLAN },
   return { pct: p.pct ?? 70, series: p.series || 3, reps: p.reps || 1, descarga: false }
 })
 
-export default function PlanSemanas({ rutina, aplicar }) {
+// Con `onLocal` (generador, la rutina aún no existe) no se llama a la base: el plan queda en la propuesta y viaja
+// dentro de crear_rutina_guiada. Con `aplicar` (editor) se guarda con set_plan_semanas.
+export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
   const dias = rutina.routine_days
   const filas = dias.flatMap((d) => d.routine_exercises).filter((f) => EDITABLES.includes(f.progresion_tipo))
   const [edits, setEdits] = useState({}) // idFila -> plan editado (solo las filas tocadas)
@@ -84,6 +86,13 @@ export default function PlanSemanas({ rutina, aplicar }) {
 
   async function guardar() {
     setGuardando(true)
+    if (onLocal) {
+      // Meta sin plan se perdería al crear: en la propuesta, un cambio de fases u objetivo fija el plan actual de cada ejercicio.
+      const planes = Object.fromEntries(filas.filter((f) => edits[f.id] || metaSucia).map((f) => [f.id, planDe(f)]))
+      onLocal({ planes, meta: metaSucia ? meta : null })
+      setEdits({}); setMetaSucia(false); setGuardando(false)
+      return
+    }
     const aGuardar = filas.filter((f) => edits[f.id] || metaSucia)
     const res = await Promise.all(aGuardar.map((f) => supabase.rpc('set_plan_semanas', { p_routine_exercise_id: f.id, p_plan: edits[f.id] ?? null, p_meta: metaSucia ? meta : null })))
     const fallo = res.find((r) => r.error)
@@ -209,7 +218,7 @@ export default function PlanSemanas({ rutina, aplicar }) {
 
       <p className="text-xs text-suave">Porcentajes sobre el 1RM. Cada día de fuerza con plan propio lleva su propio ciclo. Los ejercicios con otros sistemas de progresión no se editan aquí pero cuentan en las curvas.</p>
       <div className="flex gap-2">
-        <button type="button" className={BOTON} disabled={!hayCambios || guardando} onClick={guardar}>{guardando ? 'Guardando…' : `Guardar plan${hayCambios ? ` (${sucias.length + (metaSucia ? 1 : 0)})` : ''}`}</button>
+        <button type="button" className={BOTON} disabled={!hayCambios || guardando} onClick={guardar}>{guardando ? 'Guardando…' : `${onLocal ? 'Aplicar a la propuesta' : 'Guardar plan'}${hayCambios ? ` (${sucias.length + (metaSucia ? 1 : 0)})` : ''}`}</button>
         <button type="button" className={BOTON_SEC} disabled={!hayCambios || guardando} onClick={() => { setEdits({}); setMeta(guardada); setMetaSucia(false) }}>Deshacer cambios</button>
       </div>
     </div>

@@ -167,3 +167,6 @@ Migraciones en orden: `schema_supabase.sql`, `02`–`09`, `11`–`25` (10 omitid
 
 ## Plan manual por semanas (migración 70)
 Se guarda en `escalera` (objeto con `plan`), que ya copian duplicar y versionar. `planDeFila` (motores/fuerza.js) lo valida; fuerza lo convierte de % del 1RM a % del Training Max; halterofilia toma el % de cada semana. Solo 4 semanas por ahora.
+
+## Ajustes del asistente (quitar, orden, extras)
+`ajustes` guarda, además de un cambio por fila, las claves `__quitar`, `__orden`, `__extra` y `__meta` (ver `lib/ajustesAsistente.js`). `aplicarAjustes` devuelve también `claves[día]` en el orden final; la pantalla las usa para identificar cada fila.

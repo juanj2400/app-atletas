@@ -11,6 +11,8 @@ import { planDeFila, SEMANAS_PLAN } from '../lib/motores/fuerza'
 import { proyectarFila, proyectarRutina } from '../lib/proyeccion'
 import { opcionDe } from '../lib/opcionesRutina'
 
+const FASES = ['Acumulación', 'Intensificación', 'Descarga', 'Pico']
+const META_VACIA = { fases: [null, null, null, null], objetivo: { reps: [null, null, null, null], intensidad: [null, null, null, null] } }
 const EDITABLES = ['fuerza', 'halterofilia']
 const ZONAS = [{ n: '<70', max: 30 }, { n: '70–80', max: 24 }, { n: '80–90', max: 20 }, { n: '90+', max: 10 }]
 const zona = (p) => (p < 70 ? 0 : p < 80 ? 1 : p < 90 ? 2 : 3)
@@ -38,15 +40,21 @@ export default function PlanSemanas({ rutina, aplicar }) {
   const [edits, setEdits] = useState({}) // idFila -> plan editado (solo las filas tocadas)
   const [W, setW] = useState(0)
   const [guardando, setGuardando] = useState(false)
+  const guardada = filas.map((f) => f.escalera?.meta).find(Boolean) ?? META_VACIA
+  const [meta, setMeta] = useState(guardada)
+  const [metaSucia, setMetaSucia] = useState(false)
+  const cambiarMeta = (fn) => { setMeta((m) => fn(m)); setMetaSucia(true) }
+  const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v))
   const planDe = (f) => edits[f.id] ?? planInicial(f)
   const sucias = Object.keys(edits)
+  const hayCambios = sucias.length > 0 || metaSucia
 
   const versiones = (conEdicion) => dias.map((d) => ({
     ejercicios: d.routine_exercises.map((f) => (conEdicion && edits[f.id] ? { ...f, escalera: { plan: edits[f.id] } } : f)),
   }))
   const antes = useMemo(() => proyectarRutina({ dias: versiones(false), semanas: SEMANAS_PLAN, musculos: [], grupos: [] }), [rutina])
   const despues = useMemo(() => proyectarRutina({ dias: versiones(true), semanas: SEMANAS_PLAN, musculos: [], grupos: [] }), [rutina, edits])
-  const datos = despues.map((s, i) => ({ semana: s.semana, reps: s.reps, repsAntes: antes[i].reps, intensidad: s.intensidad, intensidadAntes: antes[i].intensidad }))
+  const datos = despues.map((s, i) => ({ semana: s.semana, reps: s.reps, repsAntes: antes[i].reps, intensidad: s.intensidad, intensidadAntes: antes[i].intensidad, objReps: meta.objetivo.reps[i], objInt: meta.objetivo.intensidad[i] }))
 
   function cambiar(f, w, campo, valor) {
     const plan = planDe(f).map((p, i) => (i === w ? { ...p, [campo]: valor } : p))
@@ -76,10 +84,11 @@ export default function PlanSemanas({ rutina, aplicar }) {
 
   async function guardar() {
     setGuardando(true)
-    const res = await Promise.all(sucias.map((id) => supabase.rpc('set_plan_semanas', { p_routine_exercise_id: id, p_plan: edits[id] })))
+    const aGuardar = filas.filter((f) => edits[f.id] || metaSucia)
+    const res = await Promise.all(aGuardar.map((f) => supabase.rpc('set_plan_semanas', { p_routine_exercise_id: f.id, p_plan: edits[f.id] ?? null, p_meta: metaSucia ? meta : null })))
     const fallo = res.find((r) => r.error)
     const ok = await aplicar(Promise.resolve(fallo ?? { error: null }), 'Plan por semanas guardado.')
-    if (ok) setEdits({})
+    if (ok) { setEdits({}); setMetaSucia(false) }
     setGuardando(false)
   }
 
@@ -96,7 +105,8 @@ export default function PlanSemanas({ rutina, aplicar }) {
       <div role="group" aria-label="Semana del plan" className="grid grid-cols-4 gap-2">
         {despues.map((s, i) => (
           <button key={i} type="button" aria-pressed={W === i} onClick={() => setW(i)} className={W === i ? BOTON : BOTON_SEC}>
-            S{s.semana}{filas.length > 0 && filas.every((f) => planDe(f)[i].descarga) ? ' · desc.' : ''}
+            <span className="block">S{s.semana}</span>
+            <span className="block truncate text-xs font-normal opacity-80">{meta.fases[i] ?? (filas.length > 0 && filas.every((f) => planDe(f)[i].descarga) ? 'Descarga' : '—')}</span>
           </button>
         ))}
       </div>
@@ -108,6 +118,7 @@ export default function PlanSemanas({ rutina, aplicar }) {
             <Tooltip cursor={CURSOR} content={tip} />
             <Bar dataKey="reps" name="Modificado" fill="var(--color-enlace)" radius={[3, 3, 0, 0]} />
             <Line dataKey="repsAntes" name="Guardado" stroke="var(--color-texto)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} />
+            <Line dataKey="objReps" name="Objetivo" stroke="#f47230" strokeDasharray="2 3" strokeWidth={2} dot connectNulls />
           </ComposedChart>
         </ResponsiveContainer>
       </CajaGrafico>
@@ -117,14 +128,15 @@ export default function PlanSemanas({ rutina, aplicar }) {
             <CartesianGrid {...REJILLA} /><XAxis dataKey="semana" tick={TICK} stroke={COLOR.rejilla} /><YAxis width={46} tick={TICK} stroke={COLOR.rejilla} domain={[50, 100]} unit="%" />
             <Tooltip cursor={CURSOR} content={tip} />
             <Line dataKey="intensidadAntes" name="Guardado" stroke="var(--color-texto)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} connectNulls />
+ <Line dataKey="objInt" name="Objetivo" stroke="#f47230" strokeDasharray="2 3" strokeWidth={2} dot connectNulls />
             <Line dataKey="intensidad" name="Modificado" stroke="var(--color-enlace)" strokeWidth={2} dot connectNulls />
           </ComposedChart>
         </ResponsiveContainer>
       </CajaGrafico>
 
       <div className="grid grid-cols-3 gap-2 text-sm">
-        <div className={TARJETA}><p className="text-suave">Repeticiones S{W + 1}</p><p className="text-xl font-bold">{k.reps}</p><p className="text-suave">Guardado: {antes[W].reps}</p></div>
-        <div className={TARJETA}><p className="text-suave">Intensidad media</p><p className="text-xl font-bold">{k.intensidad ?? '—'}{k.intensidad != null && ' %'}</p><p className="text-suave">Guardado: {antes[W].intensidad ?? '—'}</p></div>
+        <div className={TARJETA}><p className="text-suave">Repeticiones S{W + 1}</p><p className="text-xl font-bold">{k.reps}</p><p className="text-suave">Guardado: {antes[W].reps}</p>{meta.objetivo.reps[W] != null && <p className={Math.abs(k.reps - meta.objetivo.reps[W]) <= meta.objetivo.reps[W] * 0.1 ? 'text-exito' : 'text-alerta'}>Objetivo {meta.objetivo.reps[W]} ({k.reps - meta.objetivo.reps[W] > 0 ? '+' : ''}{k.reps - meta.objetivo.reps[W]})</p>}</div>
+        <div className={TARJETA}><p className="text-suave">Intensidad media</p><p className="text-xl font-bold">{k.intensidad ?? '—'}{k.intensidad != null && ' %'}</p><p className="text-suave">Guardado: {antes[W].intensidad ?? '—'}</p>{meta.objetivo.intensidad[W] != null && k.intensidad != null && <p className={Math.abs(k.intensidad - meta.objetivo.intensidad[W]) <= 3 ? 'text-exito' : 'text-alerta'}>Objetivo {meta.objetivo.intensidad[W]} % ({k.intensidad - meta.objetivo.intensidad[W] > 0 ? '+' : ''}{k.intensidad - meta.objetivo.intensidad[W]})</p>}</div>
         <div className={TARJETA}><p className="text-suave">INOL</p><p className="text-xl font-bold">{semana.inol}</p><p className="text-suave">Guardado: {semanaAntes.inol}</p></div>
       </div>
 
@@ -132,10 +144,27 @@ export default function PlanSemanas({ rutina, aplicar }) {
         <ul className="flex flex-col gap-1">{avisos.slice(0, 4).map((a) => <li key={a} role="status" className="rounded-xl bg-alerta/10 px-3 py-2 text-sm text-alerta">{a}</li>)}</ul>
       ) : <p className="text-sm text-suave">Sin avisos en la semana {W + 1}.</p>}
 
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={marcada} onChange={(e) => marcarDescarga(e.target.checked)} />
-        La semana {W + 1} es de descarga
-      </label>
+      <div className={`${TARJETA} grid grid-cols-3 gap-2`}>
+        <div>
+          <label htmlFor="plan-fase" className="text-xs text-suave">Fase de la S{W + 1}</label>
+          <select id="plan-fase" className={CAMPO} value={meta.fases[W] ?? ''} onChange={(e) => {
+            const v = e.target.value || null
+            cambiarMeta((m) => ({ ...m, fases: m.fases.map((x, i) => (i === W ? v : x)) }))
+            if ((v === 'Descarga') !== marcada) marcarDescarga(v === 'Descarga')
+          }}>
+            <option value="">Sin fase</option>
+            {FASES.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="plan-obj-reps" className="text-xs text-suave">Objetivo reps</label>
+          <input id="plan-obj-reps" inputMode="numeric" className={CAMPO} value={meta.objetivo.reps[W] ?? ''} onChange={(e) => cambiarMeta((m) => ({ ...m, objetivo: { ...m.objetivo, reps: m.objetivo.reps.map((x, i) => (i === W ? num(e.target.value) : x)) } }))} />
+        </div>
+        <div>
+          <label htmlFor="plan-obj-int" className="text-xs text-suave">Objetivo %</label>
+          <input id="plan-obj-int" inputMode="numeric" className={CAMPO} value={meta.objetivo.intensidad[W] ?? ''} onChange={(e) => cambiarMeta((m) => ({ ...m, objetivo: { ...m.objetivo, intensidad: m.objetivo.intensidad.map((x, i) => (i === W ? num(e.target.value) : x)) } }))} />
+        </div>
+      </div>
 
       {dias.map((d, di) => {
         const edit = d.routine_exercises.filter((f) => EDITABLES.includes(f.progresion_tipo))
@@ -180,8 +209,8 @@ export default function PlanSemanas({ rutina, aplicar }) {
 
       <p className="text-xs text-suave">Porcentajes sobre el 1RM. Cada día de fuerza con plan propio lleva su propio ciclo. Los ejercicios con otros sistemas de progresión no se editan aquí pero cuentan en las curvas.</p>
       <div className="flex gap-2">
-        <button type="button" className={BOTON} disabled={!sucias.length || guardando} onClick={guardar}>{guardando ? 'Guardando…' : `Guardar plan${sucias.length ? ` (${sucias.length})` : ''}`}</button>
-        <button type="button" className={BOTON_SEC} disabled={!sucias.length || guardando} onClick={() => setEdits({})}>Deshacer cambios</button>
+        <button type="button" className={BOTON} disabled={!hayCambios || guardando} onClick={guardar}>{guardando ? 'Guardando…' : `Guardar plan${hayCambios ? ` (${sucias.length + (metaSucia ? 1 : 0)})` : ''}`}</button>
+        <button type="button" className={BOTON_SEC} disabled={!hayCambios || guardando} onClick={() => { setEdits({}); setMeta(guardada); setMetaSucia(false) }}>Deshacer cambios</button>
       </div>
     </div>
   )

@@ -18,6 +18,8 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ## 2026-12-18 — Lista de atletas con panel lateral (escritorio)
 - `style`: desde 1280 px, la búsqueda, los filtros («solo con novedades / alertas»), el contador y los cumpleaños van en un panel fijo a la izquierda y la lista de atletas empieza arriba, sin quedar empujada. En celular no cambia. Sin SQL.
+## 2026-12-18 — Plan por semanas: fases y curva objetivo (migración 71)
+- `set_plan_semanas(id, plan, meta, quitar)`: guarda fases por semana y objetivo de repeticiones e intensidad en `escalera.meta`; `set_progresion` los conserva. En la pantalla: fase por semana, objetivo editable y diferencia frente al plan.
 
 ## 2026-12-18 — Plan por semanas: zonas por día e INOL
 - Cada día muestra sus repeticiones, intensidad media y reparto por zonas (<70, 70–80, 80–90, 90+). La semana muestra el INOL (reps / (100 − %)) frente al guardado.

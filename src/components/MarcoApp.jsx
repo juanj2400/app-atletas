@@ -124,6 +124,7 @@ export const ITEMS_ADMIN = [
   { a: '/admin', texto: 'Atletas', icono: 'atletas', fin: true, prefijos: ['/admin/atletas', '/admin/rutinas'] },
   { a: '/admin/bases', texto: 'Rutinas base', icono: 'ejercicios' },
   { a: '/admin/dietas', texto: 'Dietas base', icono: 'alimentos' },
+  { a: '/admin/notas', texto: 'Notas a atletas', icono: 'alimentos' },
   { a: '/admin/usuarios', texto: 'Usuarios', icono: 'usuarios' },
   { a: '/admin/ejercicios', texto: 'Ejercicios', icono: 'ejercicios' },
   { a: '/admin/alimentos', texto: 'Alimentos', icono: 'alimentos' },

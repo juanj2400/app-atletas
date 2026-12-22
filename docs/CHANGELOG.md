@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Notas del entrenador a un atleta (migración 76)
+- `feat`: nueva pantalla «Notas a atletas» (`/admin/notas`, en el menú): eliges un atleta, escribes una nota o recomendación (hasta 600 caracteres) y se envía. Al atleta le aparece como ventana emergente en «Entrenar» solo el día que se envió (fecha local); al cerrarla no vuelve a salir en ese dispositivo. En la pantalla queda el historial reciente con «Borrar».
+- `db`: **migración 76** `athlete_notes` (RLS: admin todo; el atleta solo lee las suyas). Aplícala antes del código.
+
 ## 2026-12-22 — La ficha del atleta ya no crea: solo modifica lo asignado
 - `refactor`: se quitaron de la ficha del atleta las opciones de crear. **Rutinas:** «Crear con el asistente» y «Nueva rutina en blanco» (ahora un aviso y un acceso a «Rutinas base»); en el editor, «Copiar a un atleta». El asistente con atleta (`/admin/atletas/:id/asistente-rutina`) solo funciona con `?plantilla=` (asignar una base) y, sin ella, vuelve a «Rutinas base»; ahí ya no se contestan preguntas ni se guardan plantillas. **Comidas:** el generador «Armar comidas» (con mi lista / por cantidades), «Guardar como base» y «Copiar este borrador a otro atleta». El generador de comidas sigue en la dieta base del Dashboard.
 - Siguen en la ficha: modificar rutinas y menús ya asignados (ejercicios, series, gramos, agregar o quitar comidas y alimentos), cargas y progresión, descargas, ciclos, Plan nutricional (calorías de cada atleta), registro de entrenamiento y mediciones. Sin SQL.

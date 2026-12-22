@@ -111,6 +111,9 @@ export default function ListaAtletas() {
             <Link to="/admin/dietas" className="flex min-h-11 items-center justify-center rounded-xl border border-borde bg-superficie px-4 text-sm font-semibold">
               Dietas base
             </Link>
+            <Link to="/admin/notas" className="flex min-h-11 items-center justify-center rounded-xl border border-borde bg-superficie px-4 text-sm font-semibold">
+              Notas a atletas
+            </Link>
             <Link to="/admin/usuarios" className="flex min-h-11 items-center justify-center rounded-xl border border-borde bg-superficie px-4 text-sm font-semibold">
               Usuarios: crear y editar atletas
             </Link>

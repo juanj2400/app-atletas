@@ -26,6 +26,7 @@ import { useConexion } from '../lib/useConexion'
 import { useCola } from '../lib/useCola'
 import AvisoDescarga from '../components/AvisoDescarga'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
+import AvisoNotaEntrenador from '../components/AvisoNotaEntrenador'
 import CicloActual from './CicloActual'
 
 export default function Entrenar({ atleta = null }) {
@@ -111,6 +112,7 @@ export default function Entrenar({ atleta = null }) {
         {!atleta && <CicloActual />}
       <AvisoDescarga descarga={descarga} hoy={hoy} />
       <NotaDatosGuardados guardadoEn={guardadoEn} />
+      {!atleta && <AvisoNotaEntrenador usuarioId={usuarioId} hoy={hoy} />}
         <div className={TARJETA}>
           <h2 className="text-xl font-bold">Entrenar</h2>
           <p className="mt-1 text-suave">
@@ -130,6 +132,7 @@ export default function Entrenar({ atleta = null }) {
       {!atleta && <CicloActual />}
       <AvisoDescarga descarga={descarga} hoy={hoy} />
       <NotaDatosGuardados guardadoEn={guardadoEn} />
+      {!atleta && <AvisoNotaEntrenador usuarioId={usuarioId} hoy={hoy} />}
       <div className={`${TARJETA} flex flex-col gap-3`}>
         <div>
           <h2 className="text-xl font-bold md:text-2xl">{rutina.nombre}</h2>

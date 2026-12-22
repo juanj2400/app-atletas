@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-21 — Rutinas base globales y asignación a atletas (migración 73)
+- `feat`: nueva pantalla «Rutinas base» (`/admin/bases`, en el menú del entrenador): lista tus plantillas, a qué atletas se asignó cada una (con estado de su rutina y enlace) y permite **asignarla**. «Nueva rutina base» abre el asistente sin atleta (`/admin/bases/nueva`) para armarla y guardarla en «Mis plantillas».
+- Asignar abre el asistente del atleta con la base cargada: se ajusta a su lista negra, lesiones y equipo y se puede retocar (descanso, progresión, fijar/regenerar) antes de «Crear rutina», que la deja en **borrador** y guarda el vínculo en `routine_assignments`. Editar la rutina del atleta no cambia la base ni a los demás.
+- Migración 73: tabla `routine_assignments` (solo admin, RLS). **Aplicarla antes del código**; sin ella la lista de bases funciona pero no muestra asignados ni guarda el vínculo (se avisa).
+
 ## 2026-12-21 — Asistente: descanso, progresión y calibración por ejercicio; fijar y regenerar
 - `feat`: en la vista previa del asistente, «Ajustar» ahora edita el **descanso** y la **progresión** (hipertrofia, fuerza, halterofilia o ninguna, con las mismas reglas del editor) y, en fuerza y halterofilia, la casilla **«Calibrar antes de la primera serie»**. Al reemplazar un ejercicio se conservan series, repeticiones y descanso (y el motor de fuerza si el nuevo admite carga).
 - «Fijar» protege un ejercicio; «Regenerar lo no fijado» pide otra propuesta al generador evitando lo que ya salió. Lo fijado se conserva con todos sus ajustes en el espacio equivalente del día (o como ejercicio añadido). Halterofilia, fuerza base y lo añadido a mano no se regeneran.

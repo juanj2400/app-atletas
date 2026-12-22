@@ -105,6 +105,9 @@ export default function ListaAtletas() {
         <DosZonas etiqueta="Filtros de atletas" lateral={<>{filtros}{cumple}</>}>
           {/* En escritorio estos accesos están en la barra lateral. */}
           <div className="mb-4 flex flex-col gap-2 md:hidden">
+            <Link to="/admin/bases" className="flex min-h-11 items-center justify-center rounded-xl border border-borde bg-superficie px-4 text-sm font-semibold">
+              Rutinas base
+            </Link>
             <Link to="/admin/usuarios" className="flex min-h-11 items-center justify-center rounded-xl border border-borde bg-superficie px-4 text-sm font-semibold">
               Usuarios: crear y editar atletas
             </Link>

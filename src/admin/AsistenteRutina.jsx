@@ -9,7 +9,7 @@
 // el asistente sigue funcionando.
 // =====================================================================
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
@@ -119,7 +119,7 @@ function entradaGenerador(f, datos, variacion) {
       prioridad: f.prioridad,
       musculosPrioritarios: f.prioritarios,
       cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
-      edad: datos.atleta.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
+      edad: datos.atleta?.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
       halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
@@ -137,6 +137,9 @@ function entradaGenerador(f, datos, variacion) {
 
 export default function AsistenteRutina() {
   const { id: atletaId } = useParams()
+  const modoBase = !atletaId // sin atleta: se arma una RUTINA BASE (plantilla) desde el Dashboard
+  const [params] = useSearchParams()
+  const plantillaId = params.get('plantilla') // asignar una base a este atleta: se precarga y se ajusta a él
   const navigate = useNavigate()
   const [datos, setDatos] = useState(null) // { atleta, biblioteca, grupos, listaNegra }
   const [errorCarga, setErrorCarga] = useState('')
@@ -162,6 +165,18 @@ export default function AsistenteRutina() {
     let cancelado = false
     async function cargar() {
       try {
+        if (modoBase) {
+          const [ejercicios, musculos, grupos] = await Promise.all([
+            traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico, variante_de_id').order('nombre')),
+            traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
+            supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
+          ])
+          if (grupos.error) throw new Error('carga')
+          const porEj = new Map()
+          for (const m of musculos) porEj.set(m.exercise_id, [...(porEj.get(m.exercise_id) ?? []), { muscle: m.muscle, factor: Number(m.factor) }])
+          if (!cancelado) setDatos({ estadoPreferencias: 'error', atleta: null, biblioteca: ejercicios.map((e) => ({ ...e, musculos: porEj.get(e.id) ?? [] })), grupos: grupos.data, listaNegra: [], inventario: [], lesiones: [] })
+          return
+        }
         const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones, preferencias] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
           traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, es_isometrico, variante_de_id').order('nombre')),
@@ -197,7 +212,19 @@ export default function AsistenteRutina() {
     }
     cargar()
     return () => { cancelado = true }
-  }, [atletaId])
+  }, [atletaId, modoBase])
+
+  // Asignar una base: se precarga la plantilla elegida y la vista previa ya la ajusta a este atleta.
+  useEffect(() => {
+    if (!plantillaId || !datos || modoBase) return
+    let cancelado = false
+    supabase.from('routine_templates').select('id, nombre, rutina').eq('id', plantillaId).maybeSingle().then(({ data, error: e }) => {
+      if (cancelado) return
+      if (e || !data) return setError('No se encontró la rutina base elegida.')
+      setPlantilla(data)
+    })
+    return () => { cancelado = true }
+  }, [plantillaId, datos, modoBase])
 
   const resultado = useMemo(() => {
     if (!datos) return null
@@ -311,7 +338,7 @@ export default function AsistenteRutina() {
   const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
 
   async function crear() {
-    if (!ajustada || ajustada.errores.length > 0 || creando || sinGuardar) return
+    if (modoBase || !ajustada || ajustada.errores.length > 0 || creando || sinGuardar) return
     setCreando(true)
     setError('')
     const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: ajustada.rutina })
@@ -320,6 +347,10 @@ export default function AsistenteRutina() {
       return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
     }
     const fallos = []
+    if (plantilla) {
+      const vinculo = await supabase.from('routine_assignments').insert({ template_id: plantilla.id, user_id: atletaId, routine_id: data }).select('id')
+      if (vinculo.error || !vinculo.data?.length) fallos.push('el vínculo con la rutina base (la rutina sí se creó; no aparecerá en la lista de asignados)')
+    }
     // Calibración (tabla `calibracion_ejercicios`, migración 68): por atleta y ejercicio.
     if (ajustada.calibrar.length > 0) {
       const cal = await supabase.from('calibracion_ejercicios')
@@ -342,12 +373,13 @@ export default function AsistenteRutina() {
     navigate(`/admin/rutinas/${data}`) // se abre el editor para ajustar la base
   }
 
-  const volverA = `/admin/atletas/${atletaId}`
+  const volverA = modoBase ? '/admin/bases' : `/admin/atletas/${atletaId}`
+  const textoVolverA = modoBase ? 'Rutinas base' : 'Atleta'
   if (errorCarga) {
-    return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver="Atleta" /><main className={`${CONTENIDO_ADMIN} text-alerta`}>{errorCarga}</main></MarcoAdmin>
+    return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver={textoVolverA} /><main className={`${CONTENIDO_ADMIN} text-alerta`}>{errorCarga}</main></MarcoAdmin>
   }
   if (!datos) {
-    return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver="Atleta" /><main className={`${CONTENIDO_ADMIN} text-suave`}>Cargando biblioteca...</main></MarcoAdmin>
+    return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver={textoVolverA} /><main className={`${CONTENIDO_ADMIN} text-suave`}>Cargando biblioteca...</main></MarcoAdmin>
   }
 
   const { rutina, errores, volumen } = ajustada
@@ -357,7 +389,7 @@ export default function AsistenteRutina() {
 
   return (
     <MarcoAdmin>
-      <Encabezado titulo={`Asistente de rutina · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver="Atleta" />
+      <Encabezado titulo={modoBase ? 'Nueva rutina base' : `Asistente de rutina · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver={textoVolverA} />
       <main className={`${CONTENIDO_ADMIN} grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]`}>
         {/* ------------------ Zona 1: respuestas ------------------ */}
         <div className="flex flex-col gap-4">
@@ -571,11 +603,11 @@ export default function AsistenteRutina() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-bold">{rutina.nombre}</h2>
-                <p className="text-sm text-suave">{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
+                <p className="text-sm text-suave">{modoBase && 'Rutina base (sin atleta): guárdala abajo en «Mis plantillas». '}{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {!plantilla && <button type="button" onClick={regenerar} className={BOTON_SEC}>{hayFijados ? 'Regenerar lo no fijado' : 'Regenerar propuesta'}</button>}
-                <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
+                {!modoBase && <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>}
               </div>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}

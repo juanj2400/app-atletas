@@ -122,6 +122,7 @@ export default function MarcoApp({ items = [], children }) {
 // Menú del entrenador (en celular se sigue entrando por los botones de la lista de atletas).
 export const ITEMS_ADMIN = [
   { a: '/admin', texto: 'Atletas', icono: 'atletas', fin: true, prefijos: ['/admin/atletas', '/admin/rutinas'] },
+  { a: '/admin/bases', texto: 'Rutinas base', icono: 'ejercicios' },
   { a: '/admin/usuarios', texto: 'Usuarios', icono: 'usuarios' },
   { a: '/admin/ejercicios', texto: 'Ejercicios', icono: 'ejercicios' },
   { a: '/admin/alimentos', texto: 'Alimentos', icono: 'alimentos' },

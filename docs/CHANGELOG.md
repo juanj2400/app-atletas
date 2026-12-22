@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Dietas base globales que se ajustan a cada atleta (migración 75)
+- `feat`: nueva pantalla «Dietas base» (`/admin/dietas`, en el menú): crea una dieta con el editor de comidas de siempre pero sin atleta (`/admin/dietas/nueva`, con un objetivo de referencia de proteína, carbohidratos y grasas), o guarda el menú de un atleta con «Guardar como base». La lista muestra a qué atletas se asignó cada una.
+- «Asignar y ajustar» deja la dieta como **borrador** en la ficha del atleta con los gramos **recalculados con su Plan nutricional** (misma cuenta de `ajustarAlPlan`); su menú solo cambia al pulsar «Guardar comidas» y ahí queda registrada la asignación. Sin Plan nutricional con macros se avisa y quedan los gramos de la base.
+- Migración 75: tablas `meal_templates` y `meal_template_assignments` (solo admin, RLS). **Aplicarla antes del código.** Sin `drop` ni `delete`. `set_meal_plan` no cambia.
+
 ## 2026-12-21 — Plan largo: duración, mesociclos y descargas programadas (migración 74)
 - `feat`: en el asistente, sección «Duración y curvas»: objetivo (musculación, fuerza base, halterofilia, bajada de peso), inicio y duración en **semanas, mesociclos o fecha final**. `lib/planLargo.js` genera el plan semana a semana (volumen, intensidad de referencia, descargas, mesociclos; con fecha final, pico y competencia) y se edita en una tabla antes de crear.
 - Al «Crear rutina» la RPC `aplicar_plan_largo` (todo o nada) crea el macrociclo y los mesociclos del atleta (`training_cycles`), **programa sus semanas de descarga** (`deload_weeks` con fechas futuras) y guarda el plan en `routine_assignments`. «Rutinas base» muestra el plan de cada asignado. Las cargas siguen saliendo de los motores: el plan es guía; lo automático son los ciclos visibles y las descargas.

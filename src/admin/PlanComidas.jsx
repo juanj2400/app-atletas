@@ -30,7 +30,7 @@ import { cargarComidas } from '../lib/cargarComidas'
 import { buscarVariante } from '../lib/buscarAlimentos'
 import {
   COMIDAS_SUGERIDAS, MAX_ALIMENTOS, MAX_COMIDAS, UNIDADES,
-  aBorrador, aPayload, alimentoNuevo, aplicarAlimentoCatalogo, comidaNueva,
+  aBorrador, aPayload, alimentoNuevo, aplicarAlimentoCatalogo, comidaNueva, conClavesNuevas,
   filaDeCatalogo, huellaBorrador, moverComida, resumenComidas,
   ultimaActualizacion, validarComidas,
 } from '../lib/comidas'
@@ -326,7 +326,9 @@ function TarjetaComida({
   )
 }
 
-export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan = 0, onCambiosSinGuardar }) {
+// Modo dieta base (migración 75, `modoBase`): sin atleta. `base` = { comidas } guardadas, `planReferencia` = objetivo con
+// el que se calculan los gramos y `onGuardarBase(borrador)` -> { error? } guarda en `meal_templates` (no usa set_meal_plan).
+export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan = 0, onCambiosSinGuardar, modoBase = false, base = null, planReferencia = null, onGuardarBase }) {
   const [borrador, setBorrador] = useState([])
   const [huellaGuardada, setHuellaGuardada] = useState(huellaBorrador([]))
   const [actualizado, setActualizado] = useState(null)
@@ -342,9 +344,23 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
   const [copiando, setCopiando] = useState(false) // panel «Copiar a otro atleta» abierto
   const [copiadoA, setCopiadoA] = useState(null)   // { id, nombre } del último destino, para ofrecer abrirlo
   const navigate = useNavigate()
-  const { plan, cargando: cargandoPlan, error: errorPlan } = usePlanVigente(atletaId, versionPlan)
+  const [plantillaOrigen, setPlantillaOrigen] = useState(null) // id de la dieta base de la que viene el borrador copiado
+  const [pendienteAjuste, setPendienteAjuste] = useState(false) // recalcular con el plan de este atleta al terminar de cargar
+  const [nombreBase, setNombreBase] = useState('')              // «Guardar como dieta base»
+  const vigente = usePlanVigente(atletaId, versionPlan, modoBase)
+  const plan = modoBase ? planReferencia : vigente.plan
+  const cargandoPlan = vigente.cargando
+  const errorPlan = vigente.error
 
   useEffect(() => {
+    if (modoBase) {
+      const inicial = base?.comidas ? conClavesNuevas(base.comidas) : []
+      setBorrador(inicial)
+      setHuellaGuardada(huellaBorrador(inicial))
+      setErrorCarga('')
+      setCargando(false)
+      return
+    }
     let cancelado = false
     cargarComidas(atletaId).then(({ comidas, error }) => {
       if (cancelado) return
@@ -358,6 +374,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
         if (copia && !hayCopiaUtil) borrarBorradorCopiado(atletaId) // idéntica a lo guardado: no hay nada que revisar
         setBorrador(hayCopiaUtil ? copia.borrador : inicial)
         setCopiadoDe(hayCopiaUtil ? copia.origenNombre : null)
+        setPlantillaOrigen(hayCopiaUtil ? copia.plantillaId : null)
+        setPendienteAjuste(Boolean(hayCopiaUtil && copia.ajustar))
         setHuellaGuardada(huellaBorrador(inicial))
         setActualizado(ultimaActualizacion(comidas))
         setErrorCarga('')
@@ -366,7 +384,7 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
       setCargando(false)
     })
     return () => { cancelado = true }
-  }, [atletaId, version])
+  }, [atletaId, version, modoBase]) // eslint-disable-line react-hooks/exhaustive-deps -- `base` solo se lee al montar
 
   // ¿Hay cambios sin guardar? Se compara el contenido con el del último guardado (así, si
   // el entrenador deshace un cambio a mano, el aviso desaparece solo).
@@ -489,10 +507,49 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
   const liberarFijados = () =>
     aplicar(borrador.map((c) => ({ ...c, alimentos: c.alimentos.map((a) => (a.fijo ? { ...a, fijo: false } : a)) })), true)
 
+  // Dieta base asignada: al terminar de cargar (menú y plan) se recalculan los gramos con el plan de ESTE atleta.
+  // Sigue siendo un borrador: no se guarda nada hasta «Guardar comidas».
+  useEffect(() => {
+    if (!pendienteAjuste || cargando || cargandoPlan || errorCarga) return
+    setPendienteAjuste(false)
+    if (objetivoDePlan(plan)) aplicar(borrador, true)
+    else setMensaje({ tipo: 'error', texto: 'Este atleta no tiene Plan nutricional con proteína, carbohidratos y grasas: los gramos son los de la dieta base. Define su plan y usa «Reajustar al plan».' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando termina de cargar
+  }, [pendienteAjuste, cargando, cargandoPlan, errorCarga])
+
+  // Guarda lo que ves como dieta base (con el objetivo del plan de este atleta como referencia de los gramos).
+  async function guardarComoBase() {
+    setMensaje(null)
+    const problema = validarComidas(borrador)
+    if (problema) return setMensaje({ tipo: 'error', texto: problema })
+    const nombre = nombreBase.trim()
+    if (nombre.length < 2) return setMensaje({ tipo: 'error', texto: 'Ponle un nombre de al menos 2 letras a la dieta base.' })
+    const obj = objetivoDePlan(plan)
+    if (!obj) return setMensaje({ tipo: 'error', texto: 'Para guardarla como base hace falta un Plan nutricional con proteína, carbohidratos y grasas (es su referencia).' })
+    setGuardando(true)
+    const { data, error } = await supabase.from('meal_templates')
+      .insert({ nombre, comidas: borrador, referencia: { proteina_g: obj.proteina, carbohidratos_g: obj.carbohidratos, grasas_g: obj.grasas } }).select('id')
+    setGuardando(false)
+    if (error || !data?.length) {
+      return setMensaje({ tipo: 'error', texto: error?.code === '23505' ? 'Ya tienes una dieta base con ese nombre.' : 'No se pudo guardar la dieta base. ¿Aplicaste la migración 75?' })
+    }
+    setNombreBase('')
+    setMensaje({ tipo: 'ok', texto: 'Dieta base guardada. La verás en «Dietas base» del menú.' })
+  }
+
   async function guardar() {
     setMensaje(null)
     const problema = validarComidas(borrador)
     if (problema) return setMensaje({ tipo: 'error', texto: problema })
+
+    if (modoBase) {
+      setGuardando(true)
+      const r = await onGuardarBase(borrador)
+      setGuardando(false)
+      if (r?.error) return setMensaje({ tipo: 'error', texto: r.error })
+      setHuellaGuardada(huellaBorrador(borrador))
+      return setMensaje({ tipo: 'ok', texto: 'Dieta base guardada.' })
+    }
 
     // Un borrador copiado reemplaza el menú vigente de ESTE atleta: se pide confirmación si ya tenía uno.
     if (copiadoDe && actualizado && !window.confirm(`Vas a reemplazar el menú actual de este atleta por el borrador copiado de ${copiadoDe}. El atleta verá el nuevo al instante. ¿Guardar?`)) return
@@ -513,7 +570,15 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
     }
     borrarBorradorCopiado(atletaId) // la copia ya cumplió su función
     setCopiadoDe(null)
-    setMensaje({ tipo: 'ok', texto: 'Comidas guardadas. El atleta ya las ve.' })
+    let textoOk = 'Comidas guardadas. El atleta ya las ve.'
+    if (plantillaOrigen) {
+      // Queda registrado a quién se asignó la dieta base (si falla, el menú ya está guardado).
+      const v = await supabase.from('meal_template_assignments')
+        .upsert({ template_id: plantillaOrigen, user_id: atletaId, created_at: new Date().toISOString() }, { onConflict: 'template_id,user_id' }).select('id')
+      if (v.error || !v.data?.length) textoOk += ' No se pudo registrar la asignación de la dieta base en tu lista.'
+      setPlantillaOrigen(null)
+    }
+    setMensaje({ tipo: 'ok', texto: textoOk })
     setVersion((v) => v + 1) // vuelve a leer lo guardado: así se ve exactamente lo que verá el atleta
   }
 
@@ -540,6 +605,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
       : '¿Descartar los cambios y volver a lo último que guardaste?')) return
     borrarBorradorCopiado(atletaId)
     setCopiadoDe(null)
+    setPlantillaOrigen(null)
+    setPendienteAjuste(false)
     setMensaje(null)
     setVersion((v) => v + 1)
   }
@@ -635,9 +702,9 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
 
           {copiadoDe && (
             <p role="status" className="rounded-xl border border-borde bg-hundido p-3 text-sm text-alerta">
-              Borrador copiado de {copiadoDe}. Aún NO está guardado: el atleta sigue viendo su menú actual hasta que
-              pulses «Guardar comidas». Los gramos vienen del otro atleta: revisa el objetivo y usa «Reajustar al plan»
-              para recalcularlos con el plan de este atleta.
+              {plantillaOrigen
+                ? `Dieta base «${copiadoDe}». Los gramos se recalcularon con el Plan nutricional de este atleta. Aún NO está guardada: el atleta sigue viendo su menú actual hasta que pulses «Guardar comidas». Revisa y ajusta lo que quieras.`
+                : `Borrador copiado de ${copiadoDe}. Aún NO está guardado: el atleta sigue viendo su menú actual hasta que pulses «Guardar comidas». Los gramos vienen del otro atleta: revisa el objetivo y usa «Reajustar al plan» para recalcularlos con el plan de este atleta.`}
             </p>
           )}
 
@@ -650,13 +717,21 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
 
           <div className="flex gap-2">
             <button type="button" onClick={guardar} disabled={guardando || !sucio} className={`${BOTON} flex-1`}>
-              {guardando ? 'Guardando...' : 'Guardar comidas'}
+              {guardando ? 'Guardando...' : modoBase ? 'Guardar dieta base' : 'Guardar comidas'}
             </button>
             {sucio && !guardando && (
               <button type="button" onClick={descartar} className={BOTON_SEC}>Descartar</button>
             )}
           </div>
+          {!modoBase && (
           <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="nombre-dieta-base" className="text-sm text-suave">Guardar lo que ves como dieta base (para asignarla a otros atletas)</label>
+                <input id="nombre-dieta-base" value={nombreBase} maxLength={80} onChange={(e) => setNombreBase(e.target.value)} placeholder="Nombre de la dieta base" className={CAMPO} />
+              </div>
+              <button type="button" onClick={guardarComoBase} disabled={guardando || borrador.length === 0} className={BOTON_SEC}>Guardar como base</button>
+            </div>
             <button type="button" onClick={() => setCopiando((c) => !c)} disabled={borrador.length === 0}
               aria-pressed={copiando} className={BOTON_SEC}>
               Copiar este borrador a otro atleta
@@ -672,12 +747,13 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
               </div>
             )}
           </div>
-          <ReemplazosAtleta atletaId={atletaId} version={version} />
+          )}
+          {!modoBase && <ReemplazosAtleta atletaId={atletaId} version={version} />}
 
-          <p className="text-xs text-suave">
+          {!modoBase && <p className="text-xs text-suave">
             Al guardar, el menú anterior se reemplaza por este y el atleta ve el nuevo al instante. Se guardan los macros
             de cada alimento tal como están ahora: si luego cambias el catálogo, este menú no se modifica.
-          </p>
+          </p>}
         </>
       )}
     </section>

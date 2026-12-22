@@ -21,6 +21,8 @@ import DetalleAtleta from './admin/DetalleAtleta'
 import EditorRutina from './admin/EditorRutina'
 import AsistenteRutina from './admin/AsistenteRutina'
 import RutinasBase from './admin/RutinasBase'
+import DietasBase from './admin/DietasBase'
+import DietaBase from './admin/DietaBase'
 import RegistrarEntrenamiento from './admin/RegistrarEntrenamiento'
 import Ejercicios from './admin/Ejercicios'
 import Alimentos from './admin/Alimentos'
@@ -85,6 +87,18 @@ export default function App() {
       <Route
         path="/admin/atletas/:id/asistente-rutina"
         element={<RutaProtegida rol="admin"><AsistenteRutina /></RutaProtegida>}
+      />
+      <Route
+        path="/admin/dietas"
+        element={<RutaProtegida rol="admin"><DietasBase /></RutaProtegida>}
+      />
+      <Route
+        path="/admin/dietas/nueva"
+        element={<RutaProtegida rol="admin"><DietaBase /></RutaProtegida>}
+      />
+      <Route
+        path="/admin/dietas/:id"
+        element={<RutaProtegida rol="admin"><DietaBase /></RutaProtegida>}
       />
       <Route
         path="/admin/bases"

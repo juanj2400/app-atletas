@@ -14,10 +14,11 @@ import { supabase } from './supabase'
 export const COLUMNAS_PLAN_VIGENTE =
   'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, objetivo_fisico, intensidad, tipo_dieta, vigente_desde, dias_entrena, dias_trabaja, reduccion_dias_libres_pct'
 
-export function usePlanVigente(atletaId, version = 0) {
+export function usePlanVigente(atletaId, version = 0, omitir = false) { // omitir: modo dieta base (sin atleta)
   const [estado, setEstado] = useState({ plan: null, cargando: true, error: '' })
 
   useEffect(() => {
+    if (omitir) return
     let cancelado = false
     supabase
       .from('nutrition_plans')
@@ -31,7 +32,7 @@ export function usePlanVigente(atletaId, version = 0) {
         else setEstado({ plan: data, cargando: false, error: '' })
       })
     return () => { cancelado = true }
-  }, [atletaId, version])
+  }, [atletaId, version, omitir])
 
-  return estado
+  return omitir ? { plan: null, cargando: false, error: '' } : estado
 }

@@ -13,11 +13,12 @@ import { MAX_COMIDAS, conClavesNuevas } from './comidas'
 const PREFIJO = 'myprogress:menu-copiado:'
 
 // Deja el borrador listo para el atleta destino. Devuelve true si se pudo guardar.
-export function guardarBorradorCopiado(destinoId, { origenNombre, borrador }) {
+// `plantillaId` (dieta base, migración 75) y `ajustar` (recalcular los gramos con el plan del destino al abrirlo) son opcionales.
+export function guardarBorradorCopiado(destinoId, { origenNombre, borrador, plantillaId = null, ajustar = false }) {
   try {
     sessionStorage.setItem(
       PREFIJO + destinoId,
-      JSON.stringify({ origenNombre: origenNombre || 'otro atleta', copiadoEn: Date.now(), borrador })
+      JSON.stringify({ origenNombre: origenNombre || 'otro atleta', copiadoEn: Date.now(), borrador, plantillaId, ajustar })
     )
     return true
   } catch {
@@ -37,7 +38,10 @@ export function leerBorradorCopiado(destinoId) {
       dato.borrador.length <= MAX_COMIDAS &&
       dato.borrador.every((c) => c && typeof c.nombre === 'string' && Array.isArray(c.alimentos))
     if (!valido) return null
-    return { origenNombre: String(dato.origenNombre || 'otro atleta'), borrador: conClavesNuevas(dato.borrador) }
+    return {
+      origenNombre: String(dato.origenNombre || 'otro atleta'), borrador: conClavesNuevas(dato.borrador),
+      plantillaId: typeof dato.plantillaId === 'string' ? dato.plantillaId : null, ajustar: dato.ajustar === true,
+    }
   } catch {
     return null
   }

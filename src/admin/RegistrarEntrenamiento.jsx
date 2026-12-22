@@ -17,6 +17,7 @@ import { supabase } from '../lib/supabase'
 import { useSincronizacion } from '../lib/useCola'
 import { CONTENIDO_ATLETA, CONTENIDO_ATLETA_AMPLIO, TARJETA } from '../lib/estilos'
 import Encabezado from '../components/Encabezado'
+import IndicadorConexion from '../components/IndicadorConexion'
 import Entrenar from '../atleta/Entrenar'
 import EntrenarDia from '../atleta/EntrenarDia'
 
@@ -62,6 +63,8 @@ export default function RegistrarEntrenamiento() {
               <span className="font-semibold">Estás registrando por {nombre}.</span>{' '}
               Lo que anotes queda en su historial como si lo hubiera hecho él.
             </p>
+            {/* Pendientes y RECHAZOS de lo anotado por el atleta: sin esto un registro rechazado por la base pasaba en silencio */}
+            <IndicadorConexion userId={id} />
             {diaId ? <EntrenarDia atleta={atleta} /> : <Entrenar atleta={atleta} />}
           </div>
         )}

@@ -38,8 +38,14 @@ function sesionesDe(fila, historial, ultimaVez, hoy) {
   ]
   const vistas = new Set()
   const dias = new Map()
+  // Hipertrofia y triple siguen al EJERCICIO (misma variante con/sin pausa), no a la fila: si el entrenador cambia
+  // o reasigna la rutina, el historial de la fila anterior sigue contando (igual que user_exercise_state y «Última vez»).
+  const porEjercicio = ['hipertrofia', 'triple'].includes(fila.progresion_tipo)
+  const pausa = fila.pausa_estiramiento === true
+  const esDeLaFila = (s) => s.routine_exercise_id === fila.id
+    || (porEjercicio && s.exercise_id === fila.exercise_id && (s.con_pausa === undefined || s.con_pausa === pausa))
   for (const s of [...(historial ?? []), ...extra]) {
-    if (s.routine_exercise_id !== fila.id || s.en_descarga) continue
+    if (!esDeLaFila(s) || s.en_descarga) continue
     const clave = s.id ?? `${s.realizado_en}-${s.numero_serie}`
     if (vistas.has(clave)) continue
     vistas.add(clave)

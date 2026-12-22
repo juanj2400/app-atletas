@@ -21,10 +21,16 @@ async function cargarHermanasFuerza(rutinaId) {
   return res.data.map(({ routine_days: dia, ...f }) => ({ ...f, diaOrden: dia?.orden ?? 0 }))
 }
 
-const SELECT_LOGS = 'id, routine_exercise_id, numero_serie, repeticiones, peso_kg, fallos, en_descarga, realizado_en'
-const pedirHistorial = (usuarioId, id, antes) => supabase.from('routine_logs').select(SELECT_LOGS)
-  .eq('user_id', usuarioId).eq('routine_exercise_id', id).lt('realizado_en', antes)
-  .order('realizado_en', { ascending: false }).limit(500)
+const SELECT_LOGS = 'id, exercise_id, con_pausa, routine_exercise_id, numero_serie, repeticiones, peso_kg, fallos, en_descarga, realizado_en'
+// Fuerza y halterofilia: solo la fila (su ciclo empieza con el bloque). Hipertrofia y triple: todo el historial del
+// ejercicio (misma variante con/sin pausa), aunque venga de una rutina o fila anterior (ver metaMotor › sesionesDe).
+const pedirHistorial = (usuarioId, fila, antes) => {
+  const consulta = supabase.from('routine_logs').select(SELECT_LOGS).eq('user_id', usuarioId).lt('realizado_en', antes)
+  const filtrada = ['hipertrofia', 'triple'].includes(fila.progresion_tipo)
+    ? consulta.eq('exercise_id', fila.exercise_id).eq('con_pausa', fila.pausa_estiramiento === true)
+    : consulta.eq('routine_exercise_id', fila.id)
+  return filtrada.order('realizado_en', { ascending: false }).limit(500)
+}
 
 // Devuelve el error de la base, o null. `antes` = ISO del inicio de hoy. `rutinaId` (opcional) activa el reparto de
 // papeles cuando un ejercicio de fuerza está en varios días.
@@ -65,8 +71,8 @@ async function cargarBaseMotores(usuarioId, filas, antes, bloqueInicio = null, r
       .select('exercise_id, con_pausa, peso_trabajo_kg, estimado_1rm_kg, training_max_kg')
       .eq('user_id', usuarioId).in('exercise_id', conMotor.map((f) => f.exercise_id)),
     // Por fila, para que un ejercicio no le quite historial a otro (tope explícito)
-    ...conMotor.map((f) => pedirHistorial(usuarioId, f.id, antes)),
-    ...idsExtra.map((id) => pedirHistorial(usuarioId, id, antes)),
+    ...conMotor.map((f) => pedirHistorial(usuarioId, f, antes)),
+    ...idsExtra.map((id) => pedirHistorial(usuarioId, autoridades.get(id), antes)),
   ])
   const error = marcas.error ?? equipo.error ?? implementos.error ?? estados.error ?? historiales.find((h) => h.error)?.error
   if (error) return error

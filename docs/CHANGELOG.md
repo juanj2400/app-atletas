@@ -4,6 +4,12 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — La meta de hipertrofia/triple ya cuenta el historial de filas anteriores
+- `fix`: la meta de hoy (`lib/motores/metaMotor.js` + `lib/cargarMotores.js`) leía solo las series de ESA fila de rutina; al cambiar o reasignar la rutina el motor ignoraba el historial anterior y proponía pesos/reps que no coincidían con «Última vez» (que va por ejercicio). Ahora, en `hipertrofia` y `triple`, cuenta todo el historial del ejercicio (misma variante con/sin pausa), igual que `user_exercise_state`. Fuerza y halterofilia siguen por fila (su ciclo empieza con el bloque). Sin SQL.
+
+## 2026-12-22 — Registrar por el atleta: avisa de lo que no se sube
+- `fix`: `RegistrarEntrenamiento` ahora muestra el aviso de registros por subir y de registros que la base rechazó (antes solo existía en la pantalla del atleta, así que un rechazo pasaba en silencio). Sin SQL.
+
 ## 2026-12-22 — Notas del entrenador a un atleta (migración 76)
 - `feat`: nueva pantalla «Notas a atletas» (`/admin/notas`, en el menú): eliges un atleta, escribes una nota o recomendación (hasta 600 caracteres) y se envía. Al atleta le aparece como ventana emergente en «Entrenar» solo el día que se envió (fecha local); al cerrarla no vuelve a salir en ese dispositivo. En la pantalla queda el historial reciente con «Borrar».
 - `db`: **migración 76** `athlete_notes` (RLS: admin todo; el atleta solo lee las suyas). Aplícala antes del código.

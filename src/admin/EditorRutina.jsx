@@ -1325,13 +1325,11 @@ export default function EditorRutina() {
 
   const [rutina, setRutina] = useState(null)
   const [listaNegra, setListaNegra] = useState(new Set())
-  const [atletas, setAtletas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState(null)
   const [version, setVersion] = useState(0)
   const [nuevoDia, setNuevoDia] = useState('')
-  const [destino, setDestino] = useState('')
   const [moviendoDia, setMoviendoDia] = useState(false)
   // Peso, edad y sexo del atleta para estimar las calorías del cardio (se leen cuando ya se conoce el atleta).
   const { datos: datosCardio, cargando: cargandoDatosCardio } = useDatosCardio(rutina?.user_id)
@@ -1367,14 +1365,10 @@ export default function EditorRutina() {
       data.routine_days.sort(porOrden)
       data.routine_days.forEach((d) => { d.routine_exercises.sort(porOrden); d.routine_cardio.sort(porOrden) })
 
-      const [lista, todos] = await Promise.all([
-        supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', data.user_id),
-        supabase.from('profiles').select('id, nombre_completo, email').eq('rol', 'client').order('nombre_completo'),
-      ])
+      const lista = await supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', data.user_id)
       if (cancelado) return
       setRutina(data)
       setListaNegra(new Set((lista.data ?? []).map((x) => x.exercise_id)))
-      setAtletas(todos.data ?? [])
       setError('')
       setCargando(false)
     }
@@ -1448,14 +1442,6 @@ export default function EditorRutina() {
     await aplicar(Promise.resolve({ data: [{ id: lista[indice].id }], error: null }), null)
     if (!bien) await aplicar(Promise.resolve({ data: null, error: true }), null)
     setMoviendoDia(false)
-  }
-
-  async function copiar() {
-    if (!destino) return setMensaje({ tipo: 'error', texto: 'Elige a qué atleta copiarla.' })
-    setMensaje(null)
-    const { data, error } = await supabase.rpc('duplicate_routine', { p_routine_id: rutina.id, p_target_user: destino })
-    if (error) return setMensaje({ tipo: 'error', texto: error.message })
-    navigate(`/admin/rutinas/${data}`) // abre la copia (nace como borrador)
   }
 
   async function eliminar() {
@@ -1578,13 +1564,7 @@ export default function EditorRutina() {
               )}
 
               <div className={`${TARJETA} flex flex-col gap-3`}>
-                <p className="font-semibold">Copiar a un atleta</p>
-                <p className="text-sm text-suave">Crea una copia como borrador (sin los pesos sugeridos).</p>
-                <select value={destino} onChange={(e) => setDestino(e.target.value)} aria-label="Atleta destino" className={CAMPO}>
-                  <option value="">Elige un atleta...</option>
-                  {atletas.map((a) => <option key={a.id} value={a.id}>{a.nombre_completo || a.email}</option>)}
-                </select>
-                <button type="button" onClick={copiar} className={BOTON_SEC}>Copiar rutina</button>
+                <p className="text-sm text-suave">Para mandar esta rutina a otro atleta, guárdala como rutina base desde «Rutinas base» y asígnala.</p>
                 <button type="button" onClick={eliminar} className={`${BOTON_SEC} text-alerta`}>Eliminar esta rutina</button>
               </div>
             </div>

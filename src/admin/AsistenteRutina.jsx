@@ -9,7 +9,7 @@
 // el asistente sigue funcionando.
 // =====================================================================
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
@@ -36,7 +36,7 @@ import PlanLargo from './PlanLargo'
 import { planParaGuardar, validarPlanLargo } from '../lib/planLargo'
 import { usarPlantilla } from '../lib/plantillas'
 import { alternativas } from '../lib/alternativas'
-import { COLUMNAS_PREFERENCIAS, formularioDePreferencias, preferenciasDeFormulario } from '../lib/preferenciasAsistente'
+import { COLUMNAS_PREFERENCIAS, formularioDePreferencias } from '../lib/preferenciasAsistente'
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
 const claseToggle = (activo) =>
@@ -365,14 +365,7 @@ export default function AsistenteRutina() {
         .select('exercise_id')
       if (cal.error || (cal.data?.length ?? 0) < ajustada.calibrar.length) fallos.push('la calibración (actívala en «Cargas y progresión»)')
     }
-    // Si no se pudieron leer, no se escribe: así no se pisan respuestas guardadas que no se vieron.
-    if (datos.estadoPreferencias !== 'error') {
-      const fila = preferenciasDeFormulario(atletaId, f, f.articulaciones ?? zonasDeLesiones(datos.lesiones))
-      const guardado = await supabase.from('athlete_assistant_prefs')
-        .upsert({ ...fila, actualizado_en: new Date().toISOString() }, { onConflict: 'user_id' })
-        .select('user_id')
-      if (guardado.error || !guardado.data?.length) fallos.push('las respuestas para la próxima vez')
-    }
+    // Al asignar una base no se tocan las respuestas guardadas del atleta (no se contestó el formulario).
     if (fallos.length > 0) {
       setCreando(false)
       return setSinGuardar({ id: data, fallos })
@@ -380,13 +373,19 @@ export default function AsistenteRutina() {
     navigate(`/admin/rutinas/${data}`) // se abre el editor para ajustar la base
   }
 
-  const volverA = modoBase ? '/admin/bases' : `/admin/atletas/${atletaId}`
-  const textoVolverA = modoBase ? 'Rutinas base' : 'Atleta'
+  const volverA = '/admin/bases'
+  const textoVolverA = 'Rutinas base'
+  // Con atleta, esta pantalla solo sirve para ASIGNARLE una rutina base (desde «Rutinas base»): sin base, se vuelve allí.
+  if (!modoBase && !plantillaId) return <Navigate to="/admin/bases" replace />
   if (errorCarga) {
     return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver={textoVolverA} /><main className={`${CONTENIDO_ADMIN} text-alerta`}>{errorCarga}</main></MarcoAdmin>
   }
   if (!datos) {
     return <MarcoAdmin><Encabezado titulo="Asistente de rutina" volverA={volverA} textoVolver={textoVolverA} /><main className={`${CONTENIDO_ADMIN} text-suave`}>Cargando biblioteca...</main></MarcoAdmin>
+  }
+
+  if (!modoBase && !plantilla) {
+    return <MarcoAdmin><Encabezado titulo="Asignar rutina base" volverA="/admin/bases" textoVolver="Rutinas base" /><main className={`${CONTENIDO_ADMIN} ${error ? 'text-alerta' : 'text-suave'}`}>{error || 'Cargando la rutina base...'}</main></MarcoAdmin>
   }
 
   const { rutina, errores, volumen } = ajustada
@@ -396,10 +395,10 @@ export default function AsistenteRutina() {
 
   return (
     <MarcoAdmin>
-      <Encabezado titulo={modoBase ? 'Nueva rutina base' : `Asistente de rutina · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver={textoVolverA} />
-      <main className={`${CONTENIDO_ADMIN} grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]`}>
+      <Encabezado titulo={modoBase ? 'Nueva rutina base' : `Asignar «${plantilla.nombre}» · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver={textoVolverA} />
+      <main className={`${CONTENIDO_ADMIN} grid gap-4 ${modoBase ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : ''}`}>
         {/* ------------------ Zona 1: respuestas ------------------ */}
-        <div className="flex flex-col gap-4">
+        {modoBase && <div className="flex flex-col gap-4">
           <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
             <label htmlFor="asist-nombre" className="text-sm text-suave">Nombre (opcional)</label>
             <input id="asist-nombre" value={f.nombre} maxLength={80} onChange={(e) => poner('nombre', e.target.value)} placeholder={rutina.nombre} className={CAMPO} />
@@ -602,7 +601,7 @@ export default function AsistenteRutina() {
               </div>
             )}
           </Seccion>
-        </div>
+        </div>}
 
         {/* ------------------ Zonas 2 y 3: vista previa y avisos ------------------ */}
         <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
@@ -679,7 +678,7 @@ export default function AsistenteRutina() {
             <PlanLargo objetivoInicial={{ fuerza: 'fuerza', halterofilia: 'halterofilia' }[f.prioridad] ?? 'hipertrofia'} plan={planLargo} onCambio={setPlanLargo} />
           )}
 
-          <PlantillasRutina rutina={rutina} hayErrores={errores.length > 0} activa={plantilla} onUsar={usar} onQuitar={quitarPlantilla} />
+          {modoBase && <PlantillasRutina rutina={rutina} hayErrores={errores.length > 0} activa={plantilla} onUsar={usar} onQuitar={quitarPlantilla} />}
 
           {avisos.length > 0 && (
             <section className={`${TARJETA} flex flex-col gap-1`} aria-label="Avisos">

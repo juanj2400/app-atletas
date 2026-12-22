@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — La ficha del atleta ya no crea: solo modifica lo asignado
+- `refactor`: se quitaron de la ficha del atleta las opciones de crear. **Rutinas:** «Crear con el asistente» y «Nueva rutina en blanco» (ahora un aviso y un acceso a «Rutinas base»); en el editor, «Copiar a un atleta». El asistente con atleta (`/admin/atletas/:id/asistente-rutina`) solo funciona con `?plantilla=` (asignar una base) y, sin ella, vuelve a «Rutinas base»; ahí ya no se contestan preguntas ni se guardan plantillas. **Comidas:** el generador «Armar comidas» (con mi lista / por cantidades), «Guardar como base» y «Copiar este borrador a otro atleta». El generador de comidas sigue en la dieta base del Dashboard.
+- Siguen en la ficha: modificar rutinas y menús ya asignados (ejercicios, series, gramos, agregar o quitar comidas y alimentos), cargas y progresión, descargas, ciclos, Plan nutricional (calorías de cada atleta), registro de entrenamiento y mediciones. Sin SQL.
+
 ## 2026-12-22 — Dietas base globales que se ajustan a cada atleta (migración 75)
 - `feat`: nueva pantalla «Dietas base» (`/admin/dietas`, en el menú): crea una dieta con el editor de comidas de siempre pero sin atleta (`/admin/dietas/nueva`, con un objetivo de referencia de proteína, carbohidratos y grasas), o guarda el menú de un atleta con «Guardar como base». La lista muestra a qué atletas se asignó cada una.
 - «Asignar y ajustar» deja la dieta como **borrador** en la ficha del atleta con los gramos **recalculados con su Plan nutricional** (misma cuenta de `ajustarAlPlan`); su menú solo cambia al pulsar «Guardar comidas» y ahí queda registrada la asignación. Sin Plan nutricional con macros se avisa y quedan los gramos de la base.

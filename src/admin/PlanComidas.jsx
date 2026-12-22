@@ -48,8 +48,7 @@ import ObjetivoDieta from './ObjetivoDieta'
 import Plegable from '../components/Plegable'
 import ReemplazosAtleta from './ReemplazosAtleta'
 import ArmarComidas from './ArmarComidas'
-import CopiarMenuAAtleta from './CopiarMenuAAtleta'
-import { borrarBorradorCopiado, guardarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
+import { borrarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
 
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
 
@@ -341,12 +340,9 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
   const [paso, setPaso] = useState(1)
   const [avisos, setAvisos] = useState([])
   const [copiadoDe, setCopiadoDe] = useState(null) // nombre del atleta de origen si el borrador es una copia sin guardar
-  const [copiando, setCopiando] = useState(false) // panel «Copiar a otro atleta» abierto
-  const [copiadoA, setCopiadoA] = useState(null)   // { id, nombre } del último destino, para ofrecer abrirlo
   const navigate = useNavigate()
   const [plantillaOrigen, setPlantillaOrigen] = useState(null) // id de la dieta base de la que viene el borrador copiado
   const [pendienteAjuste, setPendienteAjuste] = useState(false) // recalcular con el plan de este atleta al terminar de cargar
-  const [nombreBase, setNombreBase] = useState('')              // «Guardar como dieta base»
   const vigente = usePlanVigente(atletaId, versionPlan, modoBase)
   const plan = modoBase ? planReferencia : vigente.plan
   const cargandoPlan = vigente.cargando
@@ -517,26 +513,6 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando termina de cargar
   }, [pendienteAjuste, cargando, cargandoPlan, errorCarga])
 
-  // Guarda lo que ves como dieta base (con el objetivo del plan de este atleta como referencia de los gramos).
-  async function guardarComoBase() {
-    setMensaje(null)
-    const problema = validarComidas(borrador)
-    if (problema) return setMensaje({ tipo: 'error', texto: problema })
-    const nombre = nombreBase.trim()
-    if (nombre.length < 2) return setMensaje({ tipo: 'error', texto: 'Ponle un nombre de al menos 2 letras a la dieta base.' })
-    const obj = objetivoDePlan(plan)
-    if (!obj) return setMensaje({ tipo: 'error', texto: 'Para guardarla como base hace falta un Plan nutricional con proteína, carbohidratos y grasas (es su referencia).' })
-    setGuardando(true)
-    const { data, error } = await supabase.from('meal_templates')
-      .insert({ nombre, comidas: borrador, referencia: { proteina_g: obj.proteina, carbohidratos_g: obj.carbohidratos, grasas_g: obj.grasas } }).select('id')
-    setGuardando(false)
-    if (error || !data?.length) {
-      return setMensaje({ tipo: 'error', texto: error?.code === '23505' ? 'Ya tienes una dieta base con ese nombre.' : 'No se pudo guardar la dieta base. ¿Aplicaste la migración 75?' })
-    }
-    setNombreBase('')
-    setMensaje({ tipo: 'ok', texto: 'Dieta base guardada. La verás en «Dietas base» del menú.' })
-  }
-
   async function guardar() {
     setMensaje(null)
     const problema = validarComidas(borrador)
@@ -580,23 +556,6 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
     }
     setMensaje({ tipo: 'ok', texto: textoOk })
     setVersion((v) => v + 1) // vuelve a leer lo guardado: así se ve exactamente lo que verá el atleta
-  }
-
-  // Deja el borrador en pantalla como copia para otro atleta. NO escribe en la base de datos ni cambia
-  // este borrador. Si ya había una copia pendiente en el destino, se pide confirmación para reemplazarla.
-  function copiarA(destino) {
-    const nombre = destino.nombre_completo || 'este atleta'
-    if (leerBorradorCopiado(destino.id) && !window.confirm(`${nombre} ya tiene un borrador copiado sin guardar. ¿Reemplazarlo por este?`)) return
-    const ok = guardarBorradorCopiado(destino.id, { origenNombre: nombreAtleta || 'otro atleta', borrador })
-    if (!ok) return setMensaje({ tipo: 'error', texto: 'No se pudo copiar el borrador (el navegador bloqueó el almacenamiento temporal).' })
-    setCopiando(false)
-    setCopiadoA({ id: destino.id, nombre })
-    setMensaje(null)
-  }
-
-  function abrirDestino() {
-    if (sucio && !window.confirm('Los cambios sin guardar de este atleta se perderán al salir (la copia ya quedó en el otro atleta). ¿Abrir su ficha?')) return
-    navigate(`/admin/atletas/${copiadoA.id}`, { state: { abrir: 'comidas' } })
   }
 
   function descartar() {
@@ -651,20 +610,22 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             onPesoComida={cambiarPesoComida}
           />
 
-          <div className={TARJETA}>
-            <ArmarComidas
-              plan={plan}
-              cargandoPlan={cargandoPlan}
-              hayComidas={borrador.some((c) => c.alimentos.length > 0)}
-              paso={paso}
-              // La propuesta entra como borrador SIN GUARDAR (los gramos ya vienen calculados con el plan).
-              onAplicar={(r) => { setMensaje(null); setBorrador(r.comidas); setAvisos(r.avisos) }}
-            />
-          </div>
+          {modoBase && (
+            <div className={TARJETA}>
+              <ArmarComidas
+                plan={plan}
+                cargandoPlan={cargandoPlan}
+                hayComidas={borrador.some((c) => c.alimentos.length > 0)}
+                paso={paso}
+                // La propuesta entra como borrador SIN GUARDAR (los gramos ya vienen calculados con el plan).
+                onAplicar={(r) => { setMensaje(null); setBorrador(r.comidas); setAvisos(r.avisos) }}
+              />
+            </div>
+          )}
 
           {borrador.length === 0 && (
             <div className={TARJETA}>
-              <p className="text-sm text-suave">Aún no hay comidas. Agrega la primera con los botones de abajo.</p>
+              <p className="text-sm text-suave">{modoBase ? 'Aún no hay comidas. Agrega la primera con los botones de abajo o usa el generador.' : 'Este atleta aún no tiene menú. Asígnale una dieta desde «Dietas base» (se ajusta a su plan); aquí la modificas.'}</p>
             </div>
           )}
 
@@ -723,31 +684,6 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
               <button type="button" onClick={descartar} className={BOTON_SEC}>Descartar</button>
             )}
           </div>
-          {!modoBase && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <label htmlFor="nombre-dieta-base" className="text-sm text-suave">Guardar lo que ves como dieta base (para asignarla a otros atletas)</label>
-                <input id="nombre-dieta-base" value={nombreBase} maxLength={80} onChange={(e) => setNombreBase(e.target.value)} placeholder="Nombre de la dieta base" className={CAMPO} />
-              </div>
-              <button type="button" onClick={guardarComoBase} disabled={guardando || borrador.length === 0} className={BOTON_SEC}>Guardar como base</button>
-            </div>
-            <button type="button" onClick={() => setCopiando((c) => !c)} disabled={borrador.length === 0}
-              aria-pressed={copiando} className={BOTON_SEC}>
-              Copiar este borrador a otro atleta
-            </button>
-            {borrador.length === 0 && <p className="text-xs text-suave">Agrega al menos una comida para poder copiarlo.</p>}
-            {copiando && (
-              <CopiarMenuAAtleta atletaOrigenId={atletaId} onElegir={copiarA} onCerrar={() => setCopiando(false)} />
-            )}
-            {copiadoA && (
-              <div role="status" className={`${TARJETA} flex flex-col gap-2`}>
-                <p className="text-sm">Borrador copiado a {copiadoA.nombre}. Lo verás sin guardar en su ficha; su menú actual no cambió.</p>
-                <button type="button" onClick={abrirDestino} className={BOTON_SEC}>Abrir la ficha de {copiadoA.nombre}</button>
-              </div>
-            )}
-          </div>
-          )}
           {!modoBase && <ReemplazosAtleta atletaId={atletaId} version={version} />}
 
           {!modoBase && <p className="text-xs text-suave">

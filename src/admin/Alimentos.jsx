@@ -40,6 +40,7 @@ export default function Alimentos() {
   const filtrar = (poner) => (valor) => { poner(valor); setLimite(PAGINA) }
 
   async function cambiarActivo(a) {
+    if (a.activo && !window.confirm(`¿Eliminar «${a.nombre}» del catálogo? Los menús ya armados lo conservan y puedes restaurarlo con «Ver eliminados».`)) return
     setErrorAccion('')
     const { data, error: errorBD } = await supabase
       .from('foods').update({ activo: !a.activo }).eq('id', a.id).select('id')
@@ -89,7 +90,7 @@ export default function Alimentos() {
               <label className="flex min-h-11 items-center gap-2 text-sm text-suave">
                 <input type="checkbox" checked={verInactivos}
                   onChange={(e) => filtrar(setVerInactivos)(e.target.checked)} />
-                Ver desactivados
+                Ver eliminados
               </label>
             </div>
 
@@ -123,10 +124,10 @@ export default function Alimentos() {
                       <button type="button" onClick={() => setFormAbierto(a.id)} className={`${BOTON_SEC} md:min-h-9`}>Editar</button>
                     )}
                     <button type="button" onClick={() => cambiarActivo(a)} className={`${BOTON_SEC} md:min-h-9`}>
-                      {a.activo ? 'Desactivar' : 'Activar'}
+                      {a.activo ? 'Eliminar' : 'Restaurar'}
                     </button>
                   </div>
-                  {!a.activo && <p className="basis-full text-xs text-alerta">Desactivado: no aparece al armar dietas.</p>}
+                  {!a.activo && <p className="basis-full text-xs text-alerta">Eliminado: no aparece al armar dietas; los menús ya armados y el historial lo conservan.</p>}
                   {formAbierto === a.id && (
                     <div className="basis-full pt-2">
                       <FormAlimento

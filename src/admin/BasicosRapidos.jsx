@@ -20,6 +20,7 @@ export default function BasicosRapidos({ listaNegra, onElegir }) {
       .from('exercises')
       .select('id, nombre, grupo_muscular, restringido, implemento, basico_de')
       .not('basico_de', 'is', null)
+      .eq('eliminado', false)
       .limit(30)
       .then(({ data, error: errorBD }) => {
         if (cancelado) return

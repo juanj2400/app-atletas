@@ -93,6 +93,7 @@ export default function Ejercicios() {
   const [version, setVersion] = useState(0)
   const [busqueda, setBusqueda] = useState('')
   const [soloSin, setSoloSin] = useState(false)
+  const [verEliminados, setVerEliminados] = useState(false)
   const [editando, setEditando] = useState(null) // id del ejercicio cuyos MÚSCULOS se editan
   const [claveNuevo, setClaveNuevo] = useState(0) // al cambiar, el formulario de «Nuevo» se vacía
   const [formEj, setFormEj] = useState(null)     // null | 'nuevo' | id del ejercicio cuyos DATOS se editan
@@ -101,7 +102,7 @@ export default function Ejercicios() {
   useEffect(() => {
     let cancelado = false
     Promise.all([
-      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, pista_sensacion, video_url, restringido').order('nombre'),
+      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, pista_sensacion, video_url, restringido, eliminado').order('nombre'),
       supabase.from('exercise_muscles').select('exercise_id, muscle, factor'),
       supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
     ]).then(([ej, mus, gru]) => {
@@ -118,6 +119,13 @@ export default function Ejercicios() {
     return () => { cancelado = true }
   }, [version])
 
+  async function restaurar(e) {
+    const { data, error: errorBD } = await supabase.from('exercises').update({ eliminado: false }).eq('id', e.id).select('id')
+    if (errorBD || !data?.length) return setError('No se pudo restaurar el ejercicio.')
+    setError('')
+    setVersion((v) => v + 1)
+  }
+
   const nombreMusculo = Object.fromEntries(grupos.map((g) => [g.codigo, g.nombre]))
   const asignadosDe = (id) => musculos.filter((m) => m.exercise_id === id)
   const sinAsignar = ejercicios.filter((e) => asignadosDe(e.id).length === 0).length
@@ -125,7 +133,7 @@ export default function Ejercicios() {
   const gruposExistentes = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
 
   const visibles = ejercicios.filter((e) =>
-    normalizar(e.nombre).includes(normalizar(busqueda)) && (!soloSin || asignadosDe(e.id).length === 0)
+    normalizar(e.nombre).includes(normalizar(busqueda)) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado)
   )
 
   return (
@@ -163,6 +171,10 @@ export default function Ejercicios() {
                 <input type="checkbox" checked={soloSin} onChange={(e) => setSoloSin(e.target.checked)} />
                 Solo sin músculos asignados
               </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-suave">
+                <input type="checkbox" checked={verEliminados} onChange={(e) => setVerEliminados(e.target.checked)} />
+                Ver eliminados
+              </label>
             </div>
 
             {cargando && <p className="text-suave">Cargando...</p>}
@@ -179,6 +191,7 @@ export default function Ejercicios() {
                       <p className="text-xs text-suave">{e.grupo_muscular || 'Sin grupo'} · {textoTipo(e.tipo_ejercicio, e.calcula_1rm, e.es_isometrico)}{e.implemento ? ` · ${etiquetaImplemento(e.implemento)}` : ''}</p>
                       {e.basico_de && <p className="text-xs text-enlace">Básico de {e.basico_de}</p>}
                       {e.restringido && <p className="text-xs text-alerta">Restringido (lista negra global)</p>}
+                      {e.eliminado && <p className="text-xs text-alerta">Eliminado: no se ofrece al asignar; las rutinas ya armadas y el historial lo conservan.</p>}
                       {asignados.length === 0 ? (
                         <p className="mt-1 text-xs text-alerta">Sin músculos asignados</p>
                       ) : (
@@ -199,8 +212,11 @@ export default function Ejercicios() {
                       {formEj !== e.id && (
                         <button type="button" onClick={() => setFormEj(e.id)} className={`${BOTON_SEC} md:min-h-9`}>Datos</button>
                       )}
-                      {eliminando !== e.id && (
+                      {eliminando !== e.id && !e.eliminado && (
                         <button type="button" onClick={() => setEliminando(e.id)} className={`${BOTON_SEC} text-alerta md:min-h-9`}>Eliminar</button>
+                      )}
+                      {e.eliminado && (
+                        <button type="button" onClick={() => restaurar(e)} className={`${BOTON_SEC} md:min-h-9`}>Restaurar</button>
                       )}
                     </div>
                     {editando === e.id && (

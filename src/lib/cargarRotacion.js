@@ -9,7 +9,7 @@ import { SEMANAS_SIN_HACER } from './rotacion'
 export async function cargarDatosRotacion(atletaId) {
   const desde = new Date(Date.now() - SEMANAS_SIN_HACER * 7 * 86_400_000).toISOString()
   const [ejercicios, musculos, series, negra, equipo, lesiones, preferencias] = await Promise.all([
-    traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, restringido, es_isometrico, variante_de_id').order('nombre').order('id')),
+    traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, restringido, eliminado, es_isometrico, variante_de_id').order('nombre').order('id')).then((l) => l.map((e) => ({ ...e, restringido: e.restringido || e.eliminado }))),
     traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id').order('muscle')),
     traerTodo(() => supabase.from('routine_logs').select('exercise_id').eq('user_id', atletaId).gte('realizado_en', desde).order('id')),
     supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),

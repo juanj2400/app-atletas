@@ -31,6 +31,7 @@ export default function SelectorEjercicio({
     supabase
       .from('exercises')
       .select('id, nombre, grupo_muscular, restringido, implemento, es_isometrico')
+      .eq('eliminado', false)
       .order('nombre')
       .then(({ data, error }) => {
         if (error) setError('No se pudo cargar la biblioteca de ejercicios.')

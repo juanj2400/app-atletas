@@ -4,6 +4,14 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Eliminar ejercicios y alimentos aunque estén asignados (migración 77)
+- `feat`: un ejercicio con uso (rutinas, series o cierres) ya se puede «Eliminar de la biblioteca»: borrado lógico con `exercises.eliminado` (migración 77). Desaparece de la lista, de los selectores, de «Básicos» y de lo que propone el asistente y la rotación; las rutinas ya armadas lo conservan y el historial queda intacto. «Ver eliminados» + «Restaurar» lo devuelven. Sin uso sigue borrándose de verdad.
+- `feat`: en el catálogo de alimentos «Desactivar/Activar» pasó a «Eliminar/Restaurar» (con confirmación); los menús ya armados guardan su copia (snapshot) y no cambian. Sin SQL para alimentos (ya usaban `foods.activo`).
+- `db`: **migración 77** agrega `exercises.eliminado boolean default false`. Aplícala antes del código.
+
+## 2026-12-22 — Usuarios: el error de red ya no culpa al internet cuando sí hay
+- `fix`: `lib/adminUsuarios.js` — un `FunctionsFetchError` con internet mostraba «No hay conexión»; ahora dice que no se pudo contactar la función `admin-usuarios` y dónde mirar. Solo cambia el mensaje. Sin SQL.
+
 ## 2026-12-22 — La meta de hipertrofia/triple ya cuenta el historial de filas anteriores
 - `fix`: la meta de hoy (`lib/motores/metaMotor.js` + `lib/cargarMotores.js`) leía solo las series de ESA fila de rutina; al cambiar o reasignar la rutina el motor ignoraba el historial anterior y proponía pesos/reps que no coincidían con «Última vez» (que va por ejercicio). Ahora, en `hipertrofia` y `triple`, cuenta todo el historial del ejercicio (misma variante con/sin pausa), igual que `user_exercise_state`. Fuerza y halterofilia siguen por fila (su ciclo empieza con el bloque). Sin SQL.
 

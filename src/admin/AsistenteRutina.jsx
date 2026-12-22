@@ -32,6 +32,8 @@ import { calcularVolumen } from '../lib/volumen'
 const ProyeccionRutina = lazy(() => import('../components/ProyeccionRutina'))
 const PlanSemanas = lazy(() => import('./PlanSemanas'))
 import PlantillasRutina from './PlantillasRutina'
+import PlanLargo from './PlanLargo'
+import { planParaGuardar, validarPlanLargo } from '../lib/planLargo'
 import { usarPlantilla } from '../lib/plantillas'
 import { alternativas } from '../lib/alternativas'
 import { COLUMNAS_PREFERENCIAS, formularioDePreferencias, preferenciasDeFormulario } from '../lib/preferenciasAsistente'
@@ -155,6 +157,7 @@ export default function AsistenteRutina() {
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
     duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
   })
+  const [planLargo, setPlanLargo] = useState(null) // plan por semanas (mesociclos y descargas), se aplica al crear
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
   const [variacion, setVariacion] = useState({ descartados: [], fijados: [] }) // «Regenerar»: ejercicios que el generador evita
   const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
@@ -338,7 +341,7 @@ export default function AsistenteRutina() {
   const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
 
   async function crear() {
-    if (modoBase || !ajustada || ajustada.errores.length > 0 || creando || sinGuardar) return
+    if (modoBase || !ajustada || ajustada.errores.length > 0 || (planLargo && validarPlanLargo(planLargo).length > 0) || creando || sinGuardar) return
     setCreando(true)
     setError('')
     const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: ajustada.rutina })
@@ -347,7 +350,11 @@ export default function AsistenteRutina() {
       return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
     }
     const fallos = []
-    if (plantilla) {
+    if (planLargo) {
+      // Plan largo: la RPC crea mesociclos y descargas y guarda también el vínculo con la base (todo o nada).
+      const aplicado = await supabase.rpc('aplicar_plan_largo', { p_user: atletaId, p_routine: data, p_template: plantilla?.id ?? null, p_plan: planParaGuardar(planLargo) })
+      if (aplicado.error) fallos.push(`el plan largo (${aplicado.error.code === 'P0001' ? aplicado.error.message : 'error al aplicarlo'}); la rutina sí se creó: crea los ciclos a mano en la ficha`)
+    } else if (plantilla) {
       const vinculo = await supabase.from('routine_assignments').insert({ template_id: plantilla.id, user_id: atletaId, routine_id: data }).select('id')
       if (vinculo.error || !vinculo.data?.length) fallos.push('el vínculo con la rutina base (la rutina sí se creó; no aparecerá en la lista de asignados)')
     }
@@ -607,7 +614,7 @@ export default function AsistenteRutina() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {!plantilla && <button type="button" onClick={regenerar} className={BOTON_SEC}>{hayFijados ? 'Regenerar lo no fijado' : 'Regenerar propuesta'}</button>}
-                {!modoBase && <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>}
+                {!modoBase && <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0 || Boolean(planLargo && validarPlanLargo(planLargo).length > 0)} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>}
               </div>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
@@ -667,6 +674,10 @@ export default function AsistenteRutina() {
               ))}
             </ol>
           </section>
+
+          {!modoBase && (
+            <PlanLargo objetivoInicial={{ fuerza: 'fuerza', halterofilia: 'halterofilia' }[f.prioridad] ?? 'hipertrofia'} plan={planLargo} onCambio={setPlanLargo} />
+          )}
 
           <PlantillasRutina rutina={rutina} hayErrores={errores.length > 0} activa={plantilla} onUsar={usar} onQuitar={quitarPlantilla} />
 

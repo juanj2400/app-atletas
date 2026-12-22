@@ -108,6 +108,7 @@ No existe una "migración 01": el esquema inicial hace de base. La numeración s
 - La 69 (esquema de fuerza en el asistente) redefine `crear_rutina_guiada`; aplícala antes del código y después de la 62.
 - La 70 (plan manual por semanas) requiere la 62 y la 63; aplícala antes del código.
 - La 73 (asignaciones de rutinas base) requiere la 64; solo crea una tabla; aplícala antes del código.
+- La 74 (plan largo) requiere la 24 y la 73 y **redefine** `activar_descarga` y `cancelar_descarga`; aplícala antes del código.
 
 ## Reglas
 

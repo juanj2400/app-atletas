@@ -12,6 +12,7 @@ import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
 import { BOTON, BOTON_SEC, CAMPO, CONTENIDO_ADMIN, TARJETA } from '../lib/estilos'
 import { fechaLocalISO, formatearFechaCorta } from '../lib/fechas'
+import { OBJETIVOS_PLAN, inicioDeSemana } from '../lib/planLargo'
 
 const ESTADOS = { borrador: 'Borrador', activa: 'Activa', archivada: 'Archivada' }
 
@@ -37,6 +38,20 @@ function TarjetaBase({ base, asignadas, atletas, avisoAsignaciones }) {
                 {a.rutina ? ESTADOS[a.rutina.estado] ?? a.rutina.estado : 'Rutina eliminada'} · {formatearFechaCorta(fechaLocalISO(new Date(a.created_at)))}
                 {a.routine_id && <> · <Link to={`/admin/rutinas/${a.routine_id}`} className="text-enlace">Abrir</Link></>}
               </span>
+              {a.plan && (
+                <details className="basis-full rounded-xl bg-hundido px-3 py-1">
+                  <summary className="min-h-11 cursor-pointer py-2 text-enlace">
+                    Plan {OBJETIVOS_PLAN.find((o) => o.valor === a.objetivo)?.etiqueta.toLowerCase() ?? ''}: {a.plan.semanas.length} semanas, del {formatearFechaCorta(a.fecha_inicio)} al {formatearFechaCorta(a.fecha_fin)}
+                  </summary>
+                  <ol className="flex flex-col gap-1 pb-2 text-xs text-suave">
+                    {a.plan.semanas.map((w, i) => (
+                      <li key={i}>
+                        Sem. {i + 1} ({formatearFechaCorta(inicioDeSemana(a.plan, i + 1))}) · {w.fase} · volumen {w.volumen_pct} %{w.intensidad_pct != null ? ` · intensidad ${w.intensidad_pct} %` : ''}{w.descarga ? ' · descarga' : ''}{w.nota ? ` · ${w.nota}` : ''}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
             </li>
           ))}
         </ul>
@@ -66,7 +81,7 @@ export default function RutinasBase() {
         supabase.from('routine_templates').select('id, nombre, rutina').order('nombre').limit(100),
         supabase.from('profiles').select('id, nombre_completo, email').eq('rol', 'client').eq('activo', true).order('nombre_completo').limit(500),
         supabase.from('routine_assignments')
-          .select('id, template_id, user_id, routine_id, created_at, atleta:profiles!user_id(nombre_completo, email), rutina:routines(estado)')
+          .select('id, template_id, user_id, routine_id, created_at, objetivo, fecha_inicio, fecha_fin, plan, atleta:profiles!user_id(nombre_completo, email), rutina:routines(estado)')
           .order('created_at', { ascending: false }).limit(1000),
       ])
       if (cancelado) return

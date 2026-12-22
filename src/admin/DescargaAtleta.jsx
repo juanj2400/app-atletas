@@ -39,7 +39,7 @@ export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso })
       .select('id, fecha_inicio, fecha_fin, cancelada_en')
       .eq('user_id', atletaId)
       .order('fecha_inicio', { ascending: false })
-      .limit(5)
+      .limit(30)
       .then(({ data, error: errorBD }) => {
         if (cancelado) return
         if (errorBD) setError('No se pudo cargar la semana de descarga.')
@@ -75,6 +75,16 @@ export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso })
     const { error: errorBD } = await supabase.rpc('cancelar_descarga', { p_user_id: atletaId })
     setTrabajando(false)
     if (errorBD) setError(errorBD.code === 'P0001' ? errorBD.message : 'No se pudo cancelar la semana de descarga.')
+    else setVersion((v) => v + 1)
+  }
+
+  async function quitarProgramada(id) {
+    if (!window.confirm('¿Quitar esta semana de descarga programada?')) return
+    setTrabajando(true)
+    setError('')
+    const { error: errorBD } = await supabase.rpc('cancelar_descarga_programada', { p_id: id })
+    setTrabajando(false)
+    if (errorBD) setError(errorBD.code === 'P0001' ? errorBD.message : 'No se pudo quitar la semana de descarga. ¿Aplicaste la migración 74?')
     else setVersion((v) => v + 1)
   }
 
@@ -116,7 +126,12 @@ export default function DescargaAtleta({ atletaId, sinTitulo = false, onAviso })
           {lista.map((d) => (
             <li key={d.id} className="flex items-center justify-between rounded-xl border border-borde bg-hundido px-3 py-2 text-sm">
               <span>{formatearFechaCorta(d.fecha_inicio)} – {formatearFechaCorta(d.fecha_fin)}</span>
-              <span className="text-suave">{TEXTO_ESTADO[estadoDescarga(d, hoy)]}</span>
+              <span className="flex items-center gap-2 text-suave">
+                {TEXTO_ESTADO[estadoDescarga(d, hoy)]}
+                {estadoDescarga(d, hoy) === 'programada' && (
+                  <button type="button" onClick={() => quitarProgramada(d.id)} disabled={trabajando} className="min-h-11 px-2 font-semibold text-enlace">Quitar</button>
+                )}
+              </span>
             </li>
           ))}
         </ul>

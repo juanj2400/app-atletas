@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-21 — Plan largo: duración, mesociclos y descargas programadas (migración 74)
+- `feat`: en el asistente, sección «Duración y curvas»: objetivo (musculación, fuerza base, halterofilia, bajada de peso), inicio y duración en **semanas, mesociclos o fecha final**. `lib/planLargo.js` genera el plan semana a semana (volumen, intensidad de referencia, descargas, mesociclos; con fecha final, pico y competencia) y se edita en una tabla antes de crear.
+- Al «Crear rutina» la RPC `aplicar_plan_largo` (todo o nada) crea el macrociclo y los mesociclos del atleta (`training_cycles`), **programa sus semanas de descarga** (`deload_weeks` con fechas futuras) y guarda el plan en `routine_assignments`. «Rutinas base» muestra el plan de cada asignado. Las cargas siguen saliendo de los motores: el plan es guía; lo automático son los ciclos visibles y las descargas.
+- Migración 74: `activar_descarga` solo choca con descargas que se solapen, `cancelar_descarga` solo cancela la que está en curso, nueva `cancelar_descarga_programada` («Quitar» en la ficha). **Aplicarla antes del código.** Requiere la 73. Sin `drop` ni `delete`.
+
 ## 2026-12-21 — Rutinas base globales y asignación a atletas (migración 73)
 - `feat`: nueva pantalla «Rutinas base» (`/admin/bases`, en el menú del entrenador): lista tus plantillas, a qué atletas se asignó cada una (con estado de su rutina y enlace) y permite **asignarla**. «Nueva rutina base» abre el asistente sin atleta (`/admin/bases/nueva`) para armarla y guardarla en «Mis plantillas».
 - Asignar abre el asistente del atleta con la base cargada: se ajusta a su lista negra, lesiones y equipo y se puede retocar (descanso, progresión, fijar/regenerar) antes de «Crear rutina», que la deja en **borrador** y guarda el vínculo en `routine_assignments`. Editar la rutina del atleta no cambia la base ni a los demás.

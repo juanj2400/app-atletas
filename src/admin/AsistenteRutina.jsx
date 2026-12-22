@@ -26,6 +26,8 @@ import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
 import { aplicarAjustes, claveExtra } from '../lib/ajustesAsistente'
+import { contarEjercicios, filasFijadas, idsADescartar, reubicarFijados } from '../lib/regenerarPropuesta'
+import { MOTORES } from '../lib/motores/valoresPorMotor'
 import { calcularVolumen } from '../lib/volumen'
 const ProyeccionRutina = lazy(() => import('../components/ProyeccionRutina'))
 const PlanSemanas = lazy(() => import('./PlanSemanas'))
@@ -103,7 +105,34 @@ function textoFila(fila, nombres) {
   const carga = fila.porcentaje_rm != null
     ? ` · ${fila.porcentaje_rm} % del RM${fila.rm_referencia_kg ? ` (${fila.rm_referencia_kg} kg)` : ''}`
     : fila.peso_inicial_kg != null ? ` · ${fila.peso_inicial_kg} kg` : ''
-  return `${nombres.get(fila.exercise_id) ?? 'Ejercicio'} — ${fila.series}×${reps}${carga}`
+  const descanso = fila.descanso_seg != null ? ` · ${fila.descanso_seg} s` : ''
+  const motor = MOTORES.find((m) => m.valor === fila.progresion_tipo)?.titulo
+  return `${nombres.get(fila.exercise_id) ?? 'Ejercicio'} — ${fila.series}×${reps}${carga}${descanso}${motor ? ` · ${motor}` : ''}`
+}
+
+// Respuestas del formulario -> entrada de `generarRutina`. `variacion` suma ejercicios que el generador no debe elegir
+// (los que ya salieron sin fijar y los fijados, que se vuelven a poner a mano).
+function entradaGenerador(f, datos, variacion) {
+  return {
+      nombre: f.nombre,
+      diasSemana: f.diasSemana,
+      prioridad: f.prioridad,
+      musculosPrioritarios: f.prioritarios,
+      cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
+      edad: datos.atleta.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
+      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
+      fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
+      opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
+      listaNegra: datos.listaNegra,
+      inventario: datos.inventario,
+      nivel: f.nivel,
+      articulaciones: f.articulaciones ?? zonasDeLesiones(datos.lesiones),
+      duracionMin: f.duracionMin || null,
+      preferencia: f.preferencia,
+      implementos: f.implementos,
+      ejerciciosIncluir: f.incluir,
+      ejerciciosExcluir: [...f.excluir, ...variacion.descartados, ...variacion.fijados],
+  }
 }
 
 export default function AsistenteRutina() {
@@ -124,9 +153,10 @@ export default function AsistenteRutina() {
     duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
   })
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
+  const [variacion, setVariacion] = useState({ descartados: [], fijados: [] }) // «Regenerar»: ejercicios que el generador evita
   const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
   const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
-  const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
+  const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setVariacion((v) => ({ ...v, descartados: [] })); setError('') }
 
   useEffect(() => {
     let cancelado = false
@@ -171,27 +201,8 @@ export default function AsistenteRutina() {
 
   const resultado = useMemo(() => {
     if (!datos) return null
-    return generarRutina({
-      nombre: f.nombre,
-      diasSemana: f.diasSemana,
-      prioridad: f.prioridad,
-      musculosPrioritarios: f.prioritarios,
-      cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
-      edad: datos.atleta.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
-      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
-      fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
-      opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
-      listaNegra: datos.listaNegra,
-      inventario: datos.inventario,
-      nivel: f.nivel,
-      articulaciones: f.articulaciones ?? zonasDeLesiones(datos.lesiones),
-      duracionMin: f.duracionMin || null,
-      preferencia: f.preferencia,
-      implementos: f.implementos,
-      ejerciciosIncluir: f.incluir,
-      ejerciciosExcluir: f.excluir,
-    }, datos.biblioteca, datos.grupos)
-  }, [datos, f])
+    return generarRutina(entradaGenerador(f, datos, variacion), datos.biblioteca, datos.grupos)
+  }, [datos, f, variacion])
 
   const nombres = useMemo(() => new Map((datos?.biblioteca ?? []).map((e) => [e.id, e.nombre])), [datos])
   const zonas = f.articulaciones ?? (datos ? zonasDeLesiones(datos.lesiones) : [])
@@ -215,8 +226,8 @@ export default function AsistenteRutina() {
     return { rutina, errores, volumen, claves }
   })()
 
-  const usar = (p) => { setPlantilla(p); setAjustes({}); setError('') }
-  const quitarPlantilla = () => { setPlantilla(null); setAjustes({}); setError('') }
+  const usar = (p) => { setPlantilla(p); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }
+  const quitarPlantilla = () => { setPlantilla(null); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }
 
   const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
   const [agregando, setAgregando] = useState(null) // `${día}|${opción}` mientras se elige un ejercicio para añadir
@@ -240,6 +251,33 @@ export default function AsistenteRutina() {
   const anadirFila = (i, op, ej) => {
     setAjustes((x) => ({ ...x, __extra: [...(x.__extra ?? []), { clave: claveExtra(i, op, ej.id, x.__extra ?? []), dia: i, opcion: op, exercise_id: ej.id }] }))
     setAgregando(null); setError('')
+  }
+  const fijarFila = (clave) => setAjustes((x) => ({ ...x, [clave]: { ...x[clave], fijado: !x[clave]?.fijado } }))
+  const hayFijados = Object.values(ajustes).some((a) => a?.fijado === true)
+  const [avisoRegenerar, setAvisoRegenerar] = useState('')
+  // Genera otra propuesta para todo lo no fijado; lo fijado se conserva con sus ajustes (descanso, motor, peso...).
+  function regenerar() {
+    if (!ajustada || !datos || plantilla) return
+    const vista = { rutina: ajustada.rutina, claves: ajustada.claves, ajustes }
+    const fijadas = filasFijadas(vista)
+    const fijados = [...new Set(fijadas.map((x) => x.ajuste.exercise_id))]
+    const nuevos = idsADescartar({ ...vista, incluir: f.incluir })
+    let descartados = [...new Set([...variacion.descartados, ...nuevos])]
+    const generar = (d) => generarRutina(entradaGenerador(f, datos, { descartados: d, fijados }), datos.biblioteca, datos.grupos)
+    let nueva = generar(descartados)
+    let aviso = ''
+    // Si ya casi no quedan alternativas, la propuesta saldría con huecos: se empieza de nuevo solo con lo que se ve ahora.
+    if (contarEjercicios(nueva.rutina) < contarEjercicios(propuesta.rutina)) {
+      descartados = nuevos
+      nueva = generar(descartados)
+      aviso = 'Ya casi no quedan alternativas distintas: algunos ejercicios pueden repetirse de propuestas anteriores.'
+    }
+    const { ajustes: nuevosAjustes, sinUbicar } = reubicarFijados({ nueva: nueva.rutina, fijadas, ajustesPrevios: ajustes, biblioteca: datos.biblioteca })
+    if (sinUbicar.length) aviso = `${aviso} ${sinUbicar.length} ejercicio(s) fijado(s) no se pudieron conservar porque su día ya no existe.`.trim()
+    setVariacion({ descartados, fijados })
+    setAjustes(nuevosAjustes)
+    setAvisoRegenerar(aviso)
+    setError('')
   }
   const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
 
@@ -281,16 +319,25 @@ export default function AsistenteRutina() {
       setCreando(false)
       return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
     }
+    const fallos = []
+    // Calibración (tabla `calibracion_ejercicios`, migración 68): por atleta y ejercicio.
+    if (ajustada.calibrar.length > 0) {
+      const cal = await supabase.from('calibracion_ejercicios')
+        .upsert(ajustada.calibrar.map((id) => ({ user_id: atletaId, exercise_id: id })))
+        .select('exercise_id')
+      if (cal.error || (cal.data?.length ?? 0) < ajustada.calibrar.length) fallos.push('la calibración (actívala en «Cargas y progresión»)')
+    }
     // Si no se pudieron leer, no se escribe: así no se pisan respuestas guardadas que no se vieron.
     if (datos.estadoPreferencias !== 'error') {
       const fila = preferenciasDeFormulario(atletaId, f, f.articulaciones ?? zonasDeLesiones(datos.lesiones))
       const guardado = await supabase.from('athlete_assistant_prefs')
         .upsert({ ...fila, actualizado_en: new Date().toISOString() }, { onConflict: 'user_id' })
         .select('user_id')
-      if (guardado.error || !guardado.data?.length) {
-        setCreando(false)
-        return setSinGuardar(data)
-      }
+      if (guardado.error || !guardado.data?.length) fallos.push('las respuestas para la próxima vez')
+    }
+    if (fallos.length > 0) {
+      setCreando(false)
+      return setSinGuardar({ id: data, fallos })
     }
     navigate(`/admin/rutinas/${data}`) // se abre el editor para ajustar la base
   }
@@ -526,17 +573,21 @@ export default function AsistenteRutina() {
                 <h2 className="font-bold">{rutina.nombre}</h2>
                 <p className="text-sm text-suave">{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
               </div>
-              <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
+              <div className="flex flex-wrap gap-2">
+                {!plantilla && <button type="button" onClick={regenerar} className={BOTON_SEC}>{hayFijados ? 'Regenerar lo no fijado' : 'Regenerar propuesta'}</button>}
+                <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>
+              </div>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+            {avisoRegenerar && <p role="status" className="text-sm text-suave">{avisoRegenerar}</p>}
             {errores.length > 0 && (
               <ul role="alert" className="text-sm text-alerta">{errores.map((x, i) => <li key={i}>{x}</li>)}</ul>
             )}
-            <p className="text-sm text-suave">Toca «Ajustar» para reemplazar un ejercicio o cambiar series, repeticiones y peso antes de crear.</p>
+            <p className="text-sm text-suave">Toca «Ajustar» para cambiar series, repeticiones, descanso, progresión o reemplazar un ejercicio (conserva series, repeticiones y descanso). «Fijar» protege lo que te gusta al regenerar el resto.</p>
             {sinGuardar && (
               <div role="alert" className="flex flex-col gap-2">
-                <p className="text-sm text-alerta">La rutina se creó, pero no se pudieron guardar las respuestas para la próxima vez.</p>
-                <div><button type="button" onClick={() => navigate(`/admin/rutinas/${sinGuardar}`)} className={BOTON_SEC}>Abrir la rutina</button></div>
+                <p className="text-sm text-alerta">La rutina se creó, pero no se pudo guardar: {sinGuardar.fallos.join(' ni ')}.</p>
+                <div><button type="button" onClick={() => navigate(`/admin/rutinas/${sinGuardar.id}`)} className={BOTON_SEC}>Abrir la rutina</button></div>
               </div>
             )}
 
@@ -557,7 +608,7 @@ export default function AsistenteRutina() {
                           {filas.map(({ x, clave }, pos) => (
                             <FilaPropuesta key={clave} esExtra={clave.includes('|extra|')}
                               puedeSubir={pos > 0} puedeBajar={pos < filas.length - 1}
-                              onQuitar={() => quitarFila(clave)} onMover={(dir) => moverFila(i, clave, filas[pos + dir].clave)} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
+                              onQuitar={() => quitarFila(clave)} onFijar={() => fijarFila(clave)} esHalterofilia={x.bloque === 'halterofilia' || datos.biblioteca.find((e) => e.id === x.exercise_id)?.tipo_ejercicio === 'halterofilia'} onMover={(dir) => moverFila(i, clave, filas[pos + dir].clave)} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
                               listaNegra={new Set(datos.listaNegra)}
                               sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id) })}
                               onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />

@@ -1,11 +1,14 @@
 // =====================================================================
 // FilaPropuesta — un ejercicio de la vista previa del asistente, con «Ajustar» (series, repeticiones,
-// peso o % del RM) y «Reemplazar». No guarda nada: solo cambia la propuesta antes de crear la rutina.
+// descanso, motor de progresión, calibración, peso o % del RM), «Reemplazar» (conserva series, reps y descanso) y «Fijar»
+// (la fila no cambia al regenerar). No guarda nada: solo cambia la propuesta antes de crear la rutina.
 // =====================================================================
 import { useState } from 'react'
 import { BOTON_SEC, CAMPO } from '../lib/estilos'
 import SelectorEjercicio from './SelectorEjercicio'
 import { ESQUEMAS_FUERZA, ORDEN_ESQUEMAS } from '../lib/motores/fuerza'
+import { motoresDisponibles } from '../lib/motores/valoresPorMotor'
+import { MOTORES_PROPUESTA } from '../lib/ajustesAsistente'
 
 function Campo({ id, etiqueta, valor, actual, onCambio }) {
   return (
@@ -17,10 +20,13 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onDeshacer, onQuitar, onMover, puedeSubir = false, puedeBajar = false, esExtra = false }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
+  const motores = motoresDisponibles({ esHalterofilia }).filter((m) => MOTORES_PROPUESTA.includes(m.valor))
+  const fijada = Boolean(ajuste?.fijado)
+  const calibrable = ['fuerza', 'halterofilia'].includes(fila.progresion_tipo)
 
   const reemplazar = (ejercicioId) => { onCambiar({ exercise_id: ejercicioId, peso: '', porcentaje: '' }); setEligiendo(false) }
 
@@ -30,7 +36,10 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
         <span className={fila.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>
           {texto}{esExtra && <span className="text-xs text-enlace"> · añadido</span>}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
         </span>
-        <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={BOTON_SEC}>{abierto ? 'Cerrar' : 'Ajustar'}</button>
+        <div className="flex gap-2">
+          <button type="button" aria-pressed={fijada} onClick={onFijar} className={`${BOTON_SEC} ${fijada ? 'border-primario text-enlace' : ''}`}>{fijada ? 'Fijado' : 'Fijar'}</button>
+          <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={BOTON_SEC}>{abierto ? 'Cerrar' : 'Ajustar'}</button>
+        </div>
       </div>
       {abierto && (
         <div className="flex flex-col gap-2 rounded-xl bg-hundido p-3">
@@ -45,8 +54,21 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
             <Campo id={`${id}-max`} etiqueta="Reps máx." valor={ajuste?.reps_max} actual={fila.reps_max} onCambio={(v) => onCambiar({ reps_max: v })} />
             <Campo id={`${id}-p`} etiqueta={porcentual ? 'RM (kg)' : 'Peso inicial (kg)'} valor={ajuste?.peso}
               actual={porcentual ? fila.rm_referencia_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
+            <Campo id={`${id}-d`} etiqueta="Descanso (s)" valor={ajuste?.descanso} actual={fila.descanso_seg} onCambio={(v) => onCambiar({ descanso: v })} />
             {porcentual && <Campo id={`${id}-pct`} etiqueta="% del RM" valor={ajuste?.porcentaje} actual={fila.porcentaje_rm} onCambio={(v) => onCambiar({ porcentaje: v })} />}
           </div>
+          <div>
+            <label htmlFor={`${id}-mot`} className="text-xs text-suave">Progresión</label>
+            <select id={`${id}-mot`} value={fila.progresion_tipo} onChange={(e) => onCambiar({ progresion: e.target.value })} className={CAMPO}>
+              {motores.map((m) => <option key={m.valor} value={m.valor} disabled={!m.disponible}>{m.titulo}</option>)}
+            </select>
+          </div>
+          {calibrable && (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={Boolean(ajuste?.calibrar)} onChange={(e) => onCambiar({ calibrar: e.target.checked })} />
+              Calibrar antes de la primera serie (vale para este ejercicio en todo el programa del atleta)
+            </label>
+          )}
           {fila.progresion_tipo === 'fuerza' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -72,6 +94,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
               </div>
             </div>
           )}
+          <p className="text-xs text-suave">Al reemplazar se conservan series, repeticiones y descanso.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Buscar otro ejercicio</button>
             {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}

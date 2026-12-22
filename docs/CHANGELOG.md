@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-21 — Asistente: descanso, progresión y calibración por ejercicio; fijar y regenerar
+- `feat`: en la vista previa del asistente, «Ajustar» ahora edita el **descanso** y la **progresión** (hipertrofia, fuerza, halterofilia o ninguna, con las mismas reglas del editor) y, en fuerza y halterofilia, la casilla **«Calibrar antes de la primera serie»**. Al reemplazar un ejercicio se conservan series, repeticiones y descanso (y el motor de fuerza si el nuevo admite carga).
+- «Fijar» protege un ejercicio; «Regenerar lo no fijado» pide otra propuesta al generador evitando lo que ya salió. Lo fijado se conserva con todos sus ajustes en el espacio equivalente del día (o como ejercicio añadido). Halterofilia, fuerza base y lo añadido a mano no se regeneran.
+- La calibración se guarda al crear la rutina en `calibracion_ejercicios` (por atleta y ejercicio, migración 68). Si falla, la rutina queda creada y se avisa. **Sin SQL nuevo.** Lógica pura en `lib/regenerarPropuesta.js` y `lib/ajustesAsistente.js`.
+
 ## 2026-12-18 — Asistente: quitar, añadir y reordenar ejercicios; plan por semanas al crear (migración 72)
 - Vista previa del asistente: «Quitar ejercicio», «↑ Subir»/«↓ Bajar» (dentro de «Ajustar») y «Añadir ejercicio» por día y opción, con «Restaurar quitados». Un día sin ejercicios impide crear.
 - Sección «Plan por semanas» en la vista previa (fuerza y halterofilia): se aplica a la propuesta y viaja en `escalera` dentro de `crear_rutina_guiada`.

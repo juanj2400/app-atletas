@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Asistente de rutinas: series por grupo muscular con rangos (fase 1)
+- `feat`: se quitó el apartado «Músculos prioritarios» (máx. 3) del asistente. Ahora hay **«Series por grupo muscular»**: cada músculo es Auto, Mantener o Crecer. Mantener y Crecer rellenan un rango editable de series semanales con las referencias del nivel (mantener: del mínimo de mantenimiento al mínimo para progresar; crecer: de ahí a la zona productiva). El generador (`generarRutina`, entrada `objetivosSeries`, número o `{ min, max }`) completa con aislados hasta el mínimo del rango y recorta series (mínimo 2 por ejercicio) si pasa del máximo; un rango por encima del MRV del nivel lo decide el entrenador. Se guarda en `routine_muscle_targets` el punto medio del rango (la tabla guarda un solo número; el rango no se conserva).
+- `feat`: la vista previa muestra **Series por músculo** como real / rango + directas, con estado (sin trabajo, bajo el rango, en el rango, sobre el rango); se actualiza al cambiar series, ejercicios o reemplazos. Avisos nuevos si un músculo sale lejos del rango.
+- `feat`: en el editor de rutina, el panel «Grupos prioritarios y volumen objetivo» pasó a **«Series por grupo muscular»**: se ven todos los grupos con su volumen real y un campo de objetivo (vacío = sin objetivo); ya no hay botones de «prioritarios». Misma RPC `set_routine_muscle_targets`. Sin SQL.
+
 ## 2026-12-22 — Eliminar ejercicios y alimentos aunque estén asignados (migración 77)
 - `feat`: un ejercicio con uso (rutinas, series o cierres) ya se puede «Eliminar de la biblioteca»: borrado lógico con `exercises.eliminado` (migración 77). Desaparece de la lista, de los selectores, de «Básicos» y de lo que propone el asistente y la rotación; las rutinas ya armadas lo conservan y el historial queda intacto. «Ver eliminados» + «Restaurar» lo devuelven. Sin uso sigue borrándose de verdad.
 - `feat`: en el catálogo de alimentos «Desactivar/Activar» pasó a «Eliminar/Restaurar» (con confirmación); los menús ya armados guardan su copia (snapshot) y no cambian. Sin SQL para alimentos (ya usaban `foods.activo`).

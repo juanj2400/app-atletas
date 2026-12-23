@@ -21,6 +21,7 @@ import { cumpleRequisitos, esUnilateral, inventarioDe, pesoMaximoDe } from './eq
 export const MIN_DIAS = 2
 export const MAX_DIAS = 6
 export const MAX_PRIORITARIOS = 3
+export const MAX_SERIES_OBJETIVO = 40 // tope por músculo del plan por músculo (el RPC admite hasta 100)
 export const MAX_EJERCICIOS_POR_DIA = 9
 
 // Duración de la sesión -> máximo de ejercicios por día (criterio propio de partida, ajústalo aquí).
@@ -264,6 +265,17 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const prioridad = SERIES_SEMANALES[entrada.prioridad] ? entrada.prioridad : 'equilibrado'
   const presc = PRESCRIPCION[prioridad]
   const prioritarios = [...new Set(entrada.musculosPrioritarios ?? [])].slice(0, MAX_PRIORITARIOS)
+  // Plan por músculo: objetivos de series semanales que fijó el entrenador (solo los que cambió). Mandan sobre la
+  // prioridad: se completan con aislados y se recortan si el volumen sale por encima.
+  // Cada objetivo es un número (n) o un rango { min, max } (p. ej. mantener o crecer): se completa hasta `min` y se
+  // recorta lo que pase de `max`.
+  const rangoDe = (v) => {
+    const min = Math.round(Number(typeof v === 'object' && v !== null ? v.min : v))
+    const max = Math.round(Number(typeof v === 'object' && v !== null ? v.max : v))
+    return Number.isFinite(min) && Number.isFinite(max) && min >= 0 && max >= min && max <= MAX_SERIES_OBJETIVO ? { min, max } : null
+  }
+  const objetivosPropios = new Map(Object.entries(entrada.objetivosSeries ?? {})
+    .map(([codigo, v]) => [codigo, rangoDe(v)]).filter(([, r]) => r))
   const listaNegra = new Set(entrada.listaNegra ?? [])
   const excluidos = new Set(entrada.ejerciciosExcluir ?? [])
   const zonas = entrada.articulaciones ?? []
@@ -520,13 +532,15 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     grupos: gruposVolumen,
   })
   const objetivoDe = (codigo) => {
+    if (objetivosPropios.has(codigo)) return objetivosPropios.get(codigo).min
     const pedido = prioritarios.includes(codigo) ? SERIES_SEMANALES[prioridad].prioritario : SERIES_SEMANALES[prioridad].base
     return umbrales ? Math.min(pedido, prioritarios.includes(codigo) ? umbrales.mrv : umbrales.mav) : pedido
   }
 
   // Músculos prioritarios por debajo de su objetivo: se agrega un ejercicio de aislamiento en los días con cupo
   // (máximo un ejercicio extra por día y por músculo) hasta llegar al objetivo o quedarse sin días.
-  for (const m of prioritarios) {
+  const conObjetivo = [...new Set([...prioritarios, ...objetivosPropios.keys()])]
+  for (const m of conObjetivo) {
     const yaConM = new Set()
     let guardia = 0
     while ((medirVolumen().filas.find((f) => f.codigo === m)?.total ?? 0) < objetivoDe(m) && guardia++ < dias) {
@@ -554,18 +568,31 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const quitarSerie = (x) => { x.series -= 1; const b = parejas.get(x); if (b) b.series = x.series }
   const elMenosImportante = (lista) => [...lista].sort((a, b) => (rangos.get(b) ?? 3) - (rangos.get(a) ?? 3) || b.series - a.series)[0]
 
+  // Plan por músculo: si un músculo con objetivo propio sale por encima (+1 de margen), se quitan series de lo que lo
+  // trabaja como principal, empezando por lo menos importante (nunca por debajo de 2 series).
+  for (const [m, { min, max }] of objetivosPropios) {
+    const techoPropio = max > min ? max : max + 1 // un rango se respeta; un número exacto admite +1 por la granularidad de las series
+    let guardia = 0
+    while ((medirVolumen().filas.find((f) => f.codigo === m)?.total ?? 0) > techoPropio && guardia++ < 60) {
+      const x = elMenosImportante(diasSalida.flatMap((d) => d.ejercicios).filter((y) => recortable(y) && factorEn(biblioteca.find((e) => e.id === y.exercise_id) ?? {}, m) >= 1))
+      if (!x) break
+      quitarSerie(x)
+    }
+  }
+
   // Tope de volumen (MRV) según el nivel.
   if (umbrales) {
     const trabaja = (x, m) => factorEn(biblioteca.find((e) => e.id === x.exercise_id) ?? {}, m) >= 1
     const pasados = []
     for (const g of gruposVolumen) {
       let guardia = 0
-      while ((medirVolumen().filas.find((f) => f.codigo === g.codigo)?.total ?? 0) > umbrales.mrv && guardia++ < 60) {
+      const techo = Math.max(umbrales.mrv, objetivosPropios.get(g.codigo)?.max ?? 0) // un objetivo propio mayor al MRV lo decide el entrenador
+      while ((medirVolumen().filas.find((f) => f.codigo === g.codigo)?.total ?? 0) > techo && guardia++ < 60) {
         const x = elMenosImportante(diasSalida.flatMap((d) => d.ejercicios).filter((y) => recortable(y) && trabaja(y, g.codigo)))
         if (!x) { pasados.push(g.nombre); break }
         quitarSerie(x)
       }
-      if (guardia > 0 && !pasados.includes(g.nombre)) avisos.push(`${g.nombre}: se recortaron series para no pasar de ${umbrales.mrv} por semana.`)
+      if (guardia > 0 && !pasados.includes(g.nombre)) avisos.push(`${g.nombre}: se recortaron series para no pasar de ${techo} por semana.`)
     }
     if (pasados.length) avisos.push(`Siguen por encima de ${umbrales.mrv} series semanales (principalmente indirectas): ${pasados.join(', ')}.`)
   }
@@ -593,10 +620,12 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     const cortos = volumen.filas.filter((f) => (MUSCULOS_GRANDES.includes(f.codigo) || prioritarios.includes(f.codigo)) && f.total < umbrales.mev)
     if (cortos.length) avisos.push(`Por debajo del mínimo para progresar (${umbrales.mev} series): ${cortos.map((f) => f.nombre).join(', ')}.`)
   }
-  const objetivosVolumen = prioritarios.map((m) => ({ muscle: m, series_semanales: objetivoDe(m) }))
-  for (const m of prioritarios) {
+  const objetivosVolumen = conObjetivo.filter((m) => objetivoDe(m) >= 1).map((m) => ({ muscle: m, series_semanales: objetivosPropios.has(m) ? Math.round((objetivosPropios.get(m).min + objetivosPropios.get(m).max) / 2) : objetivoDe(m) }))
+  for (const m of conObjetivo) {
     const logrado = volumen.filas.find((f) => f.codigo === m)?.total ?? 0
-    if (logrado < objetivoDe(m) * 0.8) avisos.push(`${m}: salen ${logrado} series semanales y el objetivo es ${objetivoDe(m)}. Añade ejercicios en el editor o sube los días.`)
+    const nombre = gruposVolumen.find((g) => g.codigo === m)?.nombre ?? m
+    if (logrado < objetivoDe(m) * 0.8) avisos.push(`${nombre}: salen ${logrado} series semanales y el objetivo es ${objetivoDe(m)}. Añade ejercicios en el editor o sube los días.`)
+    else if (objetivosPropios.has(m) && logrado > objetivosPropios.get(m).max * 1.25 + 1) avisos.push(`${nombre}: salen ${logrado} series semanales (rango ${objetivosPropios.get(m).min}–${objetivosPropios.get(m).max}): lo trabajan además otros ejercicios; baja series en el editor si quieres ajustarlo.`)
   }
 
   const rutina = {

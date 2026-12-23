@@ -20,8 +20,8 @@ import { IMPACTOS_CARDIO, MAX_DIAS_CARDIO, MOMENTOS_CARDIO, OBJETIVOS_CARDIO } f
 import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO } from '../lib/fechas'
 import { ARTICULACIONES, zonasDeLesiones } from '../lib/restricciones'
-import { NIVELES } from '../lib/umbralesVolumen'
-import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_PRIORITARIOS, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
+import { NIVELES, umbralesDe } from '../lib/umbralesVolumen'
+import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
@@ -70,6 +70,15 @@ async function traerTodo(construir) {
 }
 
 // Texto del campo -> número (o null si está vacío / no es válido). El generador ignora marcas no válidas.
+// Plan por músculo: { codigo: { modo, min: 'texto', max: 'texto' } } -> { codigo: { min, max } } solo con rangos válidos.
+const rangoValido = (o) => {
+  const min = aNumero(o?.min)
+  const max = aNumero(o?.max)
+  const ok = Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= min && max <= MAX_SERIES_OBJETIVO
+  return ok ? { min, max } : null
+}
+const objetivosDe = (campos) => Object.fromEntries(Object.entries(campos ?? {})
+  .map(([codigo, o]) => [codigo, rangoValido(o)]).filter(([, r]) => r))
 const marca = (texto) => { const n = aNumero(texto); return n === null || Number.isNaN(n) ? null : n }
 
 function Seccion({ titulo, ayuda, children }) {
@@ -119,7 +128,8 @@ function entradaGenerador(f, datos, variacion) {
       nombre: f.nombre,
       diasSemana: f.diasSemana,
       prioridad: f.prioridad,
-      musculosPrioritarios: f.prioritarios,
+      musculosPrioritarios: [],
+      objetivosSeries: objetivosDe(f.objetivos),
       cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
       edad: datos.atleta?.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
       halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
@@ -150,7 +160,7 @@ export default function AsistenteRutina() {
   const [sinGuardar, setSinGuardar] = useState(null) // id de la rutina creada si las respuestas no se pudieron guardar
 
   const [f, setF] = useState({
-    nombre: '', diasSemana: 4, prioridad: 'equilibrado', prioritarios: [], nivel: 'intermedio', articulaciones: null,
+    nombre: '', diasSemana: 4, prioridad: 'equilibrado', objetivos: {}, nivel: 'intermedio', articulaciones: null,
     haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
@@ -313,14 +323,17 @@ export default function AsistenteRutina() {
 
   const nombreGrupo = (codigo) => datos?.grupos.find((g) => g.codigo === codigo)?.nombre ?? codigo
 
-  function alternarMusculo(codigo) {
-    setF((x) => {
-      const ya = x.prioritarios.includes(codigo)
-      if (!ya && x.prioritarios.length >= MAX_PRIORITARIOS) return x
-      return { ...x, prioritarios: ya ? x.prioritarios.filter((c) => c !== codigo) : [...x.prioritarios, codigo] }
-    })
+  // Mantener y crecer rellenan el rango con las referencias del nivel; luego se puede editar a mano.
+  function ponerObjetivo(codigo, cambio) {
+    setF((x) => ({ ...x, objetivos: { ...x.objetivos, [codigo]: { modo: 'manual', min: '', max: '', ...x.objetivos[codigo], ...cambio } } }))
     setError('')
   }
+  function elegirModo(codigo, modo, umbrales) {
+    if (modo === 'auto') return setF((x) => { const copia = { ...x.objetivos }; delete copia[codigo]; return { ...x, objetivos: copia } })
+    const [min, max] = modo === 'mantener' ? [umbrales.mv, umbrales.mev] : [umbrales.mev, umbrales.mav]
+    ponerObjetivo(codigo, { modo, min: String(min), max: String(max) })
+  }
+
 
   function alternarImplemento(valor) {
     setF((x) => ({ ...x, implementos: x.implementos.includes(valor) ? x.implementos.filter((v) => v !== valor) : [...x.implementos, valor] }))
@@ -391,6 +404,9 @@ export default function AsistenteRutina() {
   const { rutina, errores, volumen } = ajustada
   const { avisos } = propuesta
   const metaSeries = SERIES_SEMANALES[f.prioridad]
+  const umbrales = umbralesDe(f.nivel)
+  // Objetivo de partida de cada músculo cuando el entrenador no escribe uno (igual que el generador).
+  const porDefecto = umbrales ? Math.min(metaSeries.base, umbrales.mav) : metaSeries.base
   const conOpciones = rutina.usa_opciones
 
   return (
@@ -439,18 +455,42 @@ export default function AsistenteRutina() {
             </div>
           </Seccion>
 
-          <Seccion titulo="Músculos prioritarios" ayuda={`Hasta ${MAX_PRIORITARIOS}. Su objetivo: ${metaSeries.prioritario} series por semana (el resto, ${metaSeries.base}).`}>
-            <div className="flex flex-wrap gap-2">
+          <Seccion titulo="Series por grupo muscular" ayuda={`Elige cómo quieres cada músculo. Auto = ${porDefecto} series por semana (según objetivo y nivel). Mantener y Crecer fijan un rango (referencia de tu nivel) que puedes editar. El asistente completa o recorta para quedar dentro del rango.`}>
+            <ul className="flex flex-col gap-3">
               {datos.grupos.map((g) => {
-                const activo = f.prioritarios.includes(g.codigo)
+                const o = f.objetivos[g.codigo]
+                const modo = o?.modo ?? 'auto'
+                const invalido = o && !rangoValido(o)
                 return (
-                  <button key={g.codigo} type="button" aria-pressed={activo} onClick={() => alternarMusculo(g.codigo)}
-                    disabled={!activo && f.prioritarios.length >= MAX_PRIORITARIOS} className={`${claseToggle(activo)} disabled:opacity-50`}>
-                    {g.nombre}
-                  </button>
+                  <li key={g.codigo} className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-sm ${o ? 'font-semibold' : 'text-suave'}`}>{g.nombre}</span>
+                      <div className="grid grid-cols-3 gap-1" role="group" aria-label={`Objetivo de ${g.nombre}`}>
+                        {[['auto', 'Auto'], ['mantener', 'Mantener'], ['crecer', 'Crecer']].map(([valor, etiqueta]) => (
+                          <button key={valor} type="button" aria-pressed={modo === valor}
+                            onClick={() => elegirModo(g.codigo, valor, umbrales)} className={`${claseToggle(modo === valor)} !px-2`}>{etiqueta}</button>
+                        ))}
+                      </div>
+                    </div>
+                    {o && (
+                      <div className="flex items-center gap-2 text-sm text-suave">
+                        <label htmlFor={`min-${g.codigo}`}>De</label>
+                        <input id={`min-${g.codigo}`} inputMode="numeric" value={o.min} aria-invalid={invalido}
+                          onChange={(e) => ponerObjetivo(g.codigo, { min: e.target.value })} className={`${CAMPO} !w-16 text-center ${invalido ? 'border-alerta' : ''}`} />
+                        <label htmlFor={`max-${g.codigo}`}>a</label>
+                        <input id={`max-${g.codigo}`} inputMode="numeric" value={o.max} aria-invalid={invalido}
+                          onChange={(e) => ponerObjetivo(g.codigo, { max: e.target.value })} className={`${CAMPO} !w-16 text-center ${invalido ? 'border-alerta' : ''}`} />
+                        <span>series por semana</span>
+                      </div>
+                    )}
+                    {invalido && <p role="alert" className="text-xs text-alerta">Usa enteros de 0 a {MAX_SERIES_OBJETIVO}, con el primero menor o igual al segundo.</p>}
+                  </li>
                 )
               })}
-            </div>
+            </ul>
+            {Object.keys(f.objetivos).length > 0 && (
+              <button type="button" onClick={() => setF((x) => ({ ...x, objetivos: {} }))} className="min-h-11 self-start text-sm font-semibold text-enlace">Volver todo a Auto</button>
+            )}
           </Seccion>
 
           <Seccion titulo="Duración y estilo" ayuda="Afina cuántos ejercicios caben por día y qué tipo se prefiere.">
@@ -690,16 +730,32 @@ export default function AsistenteRutina() {
           )}
 
           <section className={`${TARJETA} flex flex-col gap-2`} aria-label="Volumen semanal">
-            <h2 className="font-bold">Volumen semanal (opción A)</h2>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              {volumen.map((v) => (
-                <li key={v.codigo} className="flex justify-between gap-2">
-                  <span className={f.prioritarios.includes(v.codigo) ? 'font-semibold' : 'text-suave'}>{nombreGrupo(v.codigo)}</span>
-                  <span>{v.total}</span>
-                </li>
-              ))}
+            <h2 className="font-bold">Series por músculo (opción A)</h2>
+            <ul className="flex flex-col gap-1 text-sm">
+              {volumen.map((v) => {
+                const rango = rangoValido(f.objetivos[v.codigo])
+                const min = rango?.min ?? porDefecto
+                const max = rango?.max ?? porDefecto
+                const estado = v.total === 0 && !(rango && max === 0) ? 'sin'
+                  : rango ? (v.total < min ? 'bajo' : v.total > max ? 'alto' : 'ok')
+                    : umbrales && v.total < umbrales.mev ? 'bajo' : umbrales && v.total > umbrales.mrv ? 'alto' : 'ok'
+                const color = { sin: 'text-suave', bajo: 'text-alerta', alto: 'text-alerta', ok: 'text-exito' }[estado]
+                const texto = rango
+                  ? { sin: 'sin trabajo', bajo: 'bajo el rango', alto: 'sobre el rango', ok: 'en el rango' }[estado]
+                  : { sin: 'sin trabajo', bajo: 'bajo el mínimo', alto: 'sobre el máximo', ok: 'en zona' }[estado]
+                return (
+                  <li key={v.codigo} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span className={rango ? 'font-semibold' : 'text-suave'}>{nombreGrupo(v.codigo)}</span>
+                    <span>
+                      <span className="font-bold">{v.total}</span>
+                      <span className="text-suave"> / {rango ? `${min}–${max}` : min} · {v.directas} directas</span>
+                      <span className={` ml-2 text-xs ${color}`}>{texto}</span>
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
-            <p className="text-xs text-suave">Los compuestos reparten su volumen entre varios músculos. Es una guía de partida: tu criterio manda.</p>
+            <p className="text-xs text-suave">Real / objetivo. Los compuestos reparten su volumen entre varios músculos (las indirectas cuentan la mitad). Se actualiza al cambiar series, ejercicios o reemplazos. Es una guía de partida: tu criterio manda.</p>
           </section>
           {rutina.dias.some((d) => d.ejercicios.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
             <details className="rounded-xl border border-borde p-3">

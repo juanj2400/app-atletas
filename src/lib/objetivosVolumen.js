@@ -49,7 +49,7 @@ export function sonIguales(borrador, guardados) {
 
 // Cruza el volumen acumulado con los objetivos válidos.
 //   filas:     de calcularVolumen -> [{ codigo, nombre, directas, indirectas, total }] (orden del catálogo)
-//   objetivos: [{ codigo, series }]  (solo los grupos prioritarios, con número válido)
+//   objetivos: [{ codigo, series }]  (solo los grupos con objetivo, con número válido)
 // estado: 'falta' (por debajo) | 'ok' (justo el objetivo) | 'excede' (por encima).
 export function compararObjetivos({ filas, objetivos }) {
   const meta = new Map(objetivos.map((o) => [o.codigo, o.series]))
@@ -74,7 +74,7 @@ export function compararObjetivos({ filas, objetivos }) {
 
 // Resumen corto para el encabezado plegado: "3 grupos · 1 completo · 1 por completar · 1 excedido".
 export function resumenObjetivos(comparacion) {
-  if (comparacion.length === 0) return 'Sin grupos prioritarios'
+  if (comparacion.length === 0) return 'Sin objetivos por grupo'
   const cuenta = (estado) => comparacion.filter((c) => c.estado === estado).length
   const ok = cuenta('ok')
   const falta = cuenta('falta')

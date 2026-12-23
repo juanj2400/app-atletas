@@ -1,7 +1,7 @@
 // =====================================================================
-// ObjetivosVolumen — grupos musculares PRIORITARIOS y volumen objetivo de UNA rutina (solo entrenador).
+// ObjetivosVolumen — series semanales por GRUPO MUSCULAR de UNA rutina (solo entrenador).
 //
-//   1) El entrenador marca los grupos prioritarios y escribe sus series semanales objetivo.
+//   1) El entrenador escribe las series semanales objetivo de los grupos que quiera (no hay «prioritarios»: se ven todos).
 //   2) Mientras arma la rutina, cada grupo muestra el volumen acumulado frente a su objetivo
 //      (cuánto falta, si está completo o si se excede). Se recalcula solo cada vez que la rutina
 //      se recarga (al guardar un ejercicio, agregar o quitar algo) y al escribir un objetivo.
@@ -21,8 +21,6 @@ import {
 } from '../lib/objetivosVolumen'
 import { CAMPO, BOTON, TARJETA } from '../lib/estilos'
 
-const claseToggle = (activo) =>
-  `min-h-11 rounded-xl border px-2 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
 const COLOR_BARRA = { falta: 'bg-primario', ok: 'bg-exito', excede: 'bg-alerta' }
 const COLOR_TEXTO = { falta: 'text-suave', ok: 'text-exito', excede: 'text-alerta' }
 
@@ -92,20 +90,15 @@ export default function ObjetivosVolumen({ rutina }) {
   if (!grupos) return <section className={TARJETA}><p className="text-suave">Cargando objetivos de volumen...</p></section>
 
   const sinGuardar = !sonIguales(borrador, guardados)
-  const seleccionados = grupos.filter((g) => g.codigo in borrador)
-
-  function alternar(codigo) {
+  
+  // Campo vacío = ese grupo no tiene objetivo.
+  function escribir(codigo, texto) {
     setBorrador((b) => {
       const copia = { ...b }
-      if (codigo in copia) delete copia[codigo]
-      else copia[codigo] = ''
+      if (texto.trim() === '') delete copia[codigo]
+      else copia[codigo] = texto
       return copia
     })
-    setMensaje(null)
-  }
-
-  function escribir(codigo, texto) {
-    setBorrador((b) => ({ ...b, [codigo]: texto }))
     setMensaje(null)
   }
 
@@ -129,35 +122,24 @@ export default function ObjetivosVolumen({ rutina }) {
   return (
     <section className={TARJETA}>
       <Plegable
-        titulo="Grupos prioritarios y volumen objetivo"
+        titulo="Series por grupo muscular"
         resumen={resumenObjetivos(comparacion)}
         aviso={sinGuardar ? 'Cambios sin guardar' : null}
         abiertoInicial={guardados.length === 0}
         etiquetaAbrir="Abrir"
       >
         <p className="text-sm text-suave">
-          Marca los grupos que quieres priorizar y escribe cuántas series por semana debe sumar cada uno. Al agregar o
+          Escribe cuántas series por semana debe sumar cada grupo que quieras controlar (déjalo vacío si no). Al agregar o
           ajustar ejercicios verás cuánto falta o cuánto te pasas. Cuenta las series directas completas y las indirectas
           a la mitad, y supone que cada día se entrena una vez por semana.
         </p>
 
-        <div role="group" aria-label="Grupos musculares prioritarios" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-2">
-          {grupos.map((g) => (
-            <button key={g.codigo} type="button" aria-pressed={g.codigo in borrador} onClick={() => alternar(g.codigo)} className={claseToggle(g.codigo in borrador)}>
-              {g.nombre}
-            </button>
-          ))}
-        </div>
-
-        {seleccionados.length === 0 && (
-          <p className="text-sm text-suave">Aún no hay grupos prioritarios. Marca uno para fijar su objetivo.</p>
-        )}
-
         <ul className="flex flex-col gap-4">
-          {seleccionados.map((g) => {
+          {grupos.map((g) => {
             const c = comparacion.find((x) => x.codigo === g.codigo)
-            const texto = borrador[g.codigo]
+            const texto = borrador[g.codigo] ?? ''
             const errorCampo = texto.trim() !== '' ? leerSeriesObjetivo(texto).error : ''
+            const total = volumen?.filas.find((x) => x.codigo === g.codigo)?.total ?? 0
             return (
               <li key={g.codigo}>
                 <div className="flex items-end gap-3">
@@ -168,7 +150,7 @@ export default function ObjetivosVolumen({ rutina }) {
                         {textoSeries(c.total)} de {c.objetivo} series · {textoDiferencia(c)}
                       </p>
                     ) : (
-                      <p className="text-sm text-suave">Escribe el objetivo de series por semana.</p>
+                      <p className="text-sm text-suave">{textoSeries(total)} series por semana · sin objetivo</p>
                     )}
                   </div>
                   <div className="w-28 shrink-0">

@@ -20,7 +20,7 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
@@ -28,7 +28,12 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
   const fijada = Boolean(ajuste?.fijado)
   const calibrable = ['fuerza', 'halterofilia'].includes(fila.progresion_tipo)
 
-  const reemplazar = (ejercicioId) => { onCambiar({ exercise_id: ejercicioId, peso: '', porcentaje: '' }); setEligiendo(false) }
+  const [enTodos, setEnTodos] = useState(false) // aplicar el reemplazo en todos los días donde aparece este ejercicio
+  const reemplazar = (ejercicioId) => {
+    if (enTodos && repetidas > 0) onReemplazarTodas(ejercicioId)
+    else onCambiar({ exercise_id: ejercicioId, peso: '', porcentaje: '' })
+    setEligiendo(false)
+  }
 
   return (
     <li className="flex flex-col gap-2">
@@ -88,13 +93,32 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
           )}
           {sugeridos.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-xs text-suave">Alternativas (mismo músculo principal)</p>
-              <div className="flex flex-wrap gap-2">
-                {sugeridos.map((s) => <button key={s.id} type="button" onClick={() => reemplazar(s.id)} className={BOTON_SEC}>{s.nombre}</button>)}
-              </div>
+              <p className="text-xs text-suave">Alternativas con el mismo músculo principal, de más a menos parecidas. El efecto es el cambio en series semanales por músculo.</p>
+              <ul className="flex flex-col gap-2">
+                {sugeridos.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-xl border border-borde p-2">
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold">{s.nombre} <span className="font-normal text-enlace">· {s.parecido}% parecido</span></p>
+                      {s.motivos?.length > 0 && <p className="text-xs text-suave">{s.motivos.join(' · ')}</p>}
+                      <p className="text-xs text-suave">
+                        {s.efecto?.length > 0
+                          ? s.efecto.slice(0, 4).map((e) => `${e.nombre} ${e.delta > 0 ? '+' : '−'}${String(Math.abs(e.delta)).replace('.', ',')}`).join(' · ')
+                          : 'Mismo reparto de series por músculo'}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => reemplazar(s.id)} className={`${BOTON_SEC} shrink-0`}>Usar</button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <p className="text-xs text-suave">Al reemplazar se conservan series, repeticiones y descanso.</p>
+          {repetidas > 0 && (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={enTodos} onChange={(e) => setEnTodos(e.target.checked)} />
+              Reemplazar también en los otros {repetidas} {repetidas === 1 ? 'día' : 'días'} donde aparece
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Buscar otro ejercicio</button>
             {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}

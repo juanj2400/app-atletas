@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Asistente de rutinas: reemplazos por parecido de estímulo (fase 2)
+- `feat`: las alternativas al reemplazar un ejercicio ahora se ordenan por **parecido de estímulo** (60 % reparto de músculos por coseno de factores, 15 % mismo patrón de movimiento, 15 % mismo tipo, 10 % mismo implemento) y cada una muestra el porcentaje, los motivos y el **efecto en las series semanales por músculo** (p. ej. «Isquios −2»). Siguen filtradas por músculo principal, equipo del atleta, lista negra y articulaciones.
+- `feat`: casilla «Reemplazar también en los otros N días donde aparece» (conserva series, reps y descanso de cada fila). Sin SQL.
+- Pendiente (necesita almacenamiento nuevo): «no volver a ofrecerle este ejercicio a este atleta».
+
 ## 2026-12-22 — Asistente de rutinas: series por grupo muscular con rangos (fase 1)
 - `feat`: se quitó el apartado «Músculos prioritarios» (máx. 3) del asistente. Ahora hay **«Series por grupo muscular»**: cada músculo es Auto, Mantener o Crecer. Mantener y Crecer rellenan un rango editable de series semanales con las referencias del nivel (mantener: del mínimo de mantenimiento al mínimo para progresar; crecer: de ahí a la zona productiva). El generador (`generarRutina`, entrada `objetivosSeries`, número o `{ min, max }`) completa con aislados hasta el mínimo del rango y recorta series (mínimo 2 por ejercicio) si pasa del máximo; un rango por encima del MRV del nivel lo decide el entrenador. Se guarda en `routine_muscle_targets` el punto medio del rango (la tabla guarda un solo número; el rango no se conserva).
 - `feat`: la vista previa muestra **Series por músculo** como real / rango + directas, con estado (sin trabajo, bajo el rango, en el rango, sobre el rango); se actualiza al cambiar series, ejercicios o reemplazos. Avisos nuevos si un músculo sale lejos del rango.

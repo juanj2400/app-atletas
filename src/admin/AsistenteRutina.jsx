@@ -319,6 +319,21 @@ export default function AsistenteRutina() {
     setAvisoRegenerar(aviso)
     setError('')
   }
+  // Cuántos OTROS días (de la misma opción) tienen este ejercicio.
+  const repeticionesDe = (x, rutinaActual) => rutinaActual.dias.filter((d) => d.ejercicios.some((o) => o.exercise_id === x.exercise_id && (o.opcion ?? 'A') === (x.opcion ?? 'A'))).length - 1
+  // Reemplaza este ejercicio por otro en todos los días donde aparece (conserva series, reps y descanso de cada fila).
+  function reemplazarEnTodos(x, vista, nuevoId) {
+    setAjustes((previos) => {
+      const siguientes = { ...previos }
+      vista.rutina.dias.forEach((d, i) => d.ejercicios.forEach((o, k) => {
+        if (o.exercise_id !== x.exercise_id || (o.opcion ?? 'A') !== (x.opcion ?? 'A')) return
+        const clave = vista.claves[i][k]
+        siguientes[clave] = { ...siguientes[clave], exercise_id: nuevoId, peso: '', porcentaje: '' }
+      }))
+      return siguientes
+    })
+    setError('')
+  }
   const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
 
   const nombreGrupo = (codigo) => datos?.grupos.find((g) => g.codigo === codigo)?.nombre ?? codigo
@@ -688,7 +703,8 @@ export default function AsistenteRutina() {
                               puedeSubir={pos > 0} puedeBajar={pos < filas.length - 1}
                               onQuitar={() => quitarFila(clave)} onFijar={() => fijarFila(clave)} esHalterofilia={x.bloque === 'halterofilia' || datos.biblioteca.find((e) => e.id === x.exercise_id)?.tipo_ejercicio === 'halterofilia'} onMover={(dir) => moverFila(i, clave, filas[pos + dir].clave)} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
                               listaNegra={new Set(datos.listaNegra)}
-                              sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id) })}
+                              sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id), grupos: datos.grupos })}
+                              repetidas={repeticionesDe(x, ajustada.rutina)} onReemplazarTodas={(ejId) => reemplazarEnTodos(x, ajustada, ejId)}
                               onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
                           ))}
                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}

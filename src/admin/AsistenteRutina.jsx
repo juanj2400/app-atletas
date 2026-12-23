@@ -35,6 +35,7 @@ import PlantillasRutina from './PlantillasRutina'
 import PlanLargo from './PlanLargo'
 import { planParaGuardar, validarPlanLargo } from '../lib/planLargo'
 import { usarPlantilla } from '../lib/plantillas'
+import { useAuth } from '../auth/AuthProvider'
 import { alternativas } from '../lib/alternativas'
 import { cargarArticulaciones, conArticulaciones } from '../lib/articulacionesEjercicio'
 import { COLUMNAS_PREFERENCIAS, formularioDePreferencias } from '../lib/preferenciasAsistente'
@@ -150,6 +151,7 @@ function entradaGenerador(f, datos, variacion) {
 
 export default function AsistenteRutina() {
   const { id: atletaId } = useParams()
+  const { perfil } = useAuth()
   const modoBase = !atletaId // sin atleta: se arma una RUTINA BASE (plantilla) desde el Dashboard
   const [params] = useSearchParams()
   const plantillaId = params.get('plantilla') // asignar una base a este atleta: se precarga y se ajusta a él
@@ -335,6 +337,14 @@ export default function AsistenteRutina() {
       }))
       return siguientes
     })
+    setError('')
+  }
+  // Lista negra DE ESTE ATLETA (athlete_exercise_blacklist, la misma de su ficha): no se le vuelve a ofrecer.
+  async function noOfrecerAlAtleta(ejercicioId) {
+    const { error: errorBD } = await supabase.from('athlete_exercise_blacklist')
+      .insert({ user_id: atletaId, exercise_id: ejercicioId, motivo: 'Descartado desde el asistente de rutinas', creado_por: perfil.id })
+    if (errorBD && errorBD.code !== '23505') return setError('No se pudo agregar a la lista negra del atleta.')
+    setDatos((d) => ({ ...d, listaNegra: [...new Set([...d.listaNegra, ejercicioId])] }))
     setError('')
   }
   const deshacerFila = (clave) => { setAjustes((x) => { const copia = { ...x }; delete copia[clave]; return copia }); setError('') }
@@ -708,6 +718,7 @@ export default function AsistenteRutina() {
                               listaNegra={new Set(datos.listaNegra)}
                               sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id), grupos: datos.grupos })}
                               avisoArticular={(() => { const m = cargaMediaEn(datos.biblioteca.find((e) => e.id === x.exercise_id), zonas); return m.length ? `carga media en ${m.join(', ').toLowerCase()}` : '' })()}
+                              onListaNegra={modoBase ? null : () => noOfrecerAlAtleta(x.exercise_id)} enListaNegra={datos.listaNegra.includes(x.exercise_id)}
                               repetidas={repeticionesDe(x, ajustada.rutina)} onReemplazarTodas={(ejId) => reemplazarEnTodos(x, ajustada, ejId)}
                               onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
                           ))}

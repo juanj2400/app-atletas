@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Asistente: «No volver a ofrecérselo a este atleta»
+- `feat`: en «Ajustar» de cada ejercicio de la vista previa (al asignar una base a un atleta) hay un botón que lo agrega a la lista negra de ESE atleta (`athlete_exercise_blacklist`, la misma de su ficha). Desde ese momento no sale en alternativas, regeneraciones ni rotación; el ejercicio actual de la propuesta se reemplaza a mano. No aparece al armar una rutina base (no hay atleta). Sin SQL: la tabla ya existía.
+
 ## 2026-12-22 — Articulaciones con datos reales por ejercicio (migración 78, fase 3)
 - `feat`: cada ejercicio puede marcar qué articulaciones carga y cuánto (botón «Articulaciones» en la biblioteca): **alta** = el asistente lo descarta si esa articulación está marcada para el atleta; **media** = se permite pero la vista previa avisa «⚠ carga media en rodilla»; sin marca = sin carga relevante. Botón «Proponer desde el nombre» para partir de lo que antes se deducía.
 - `compat`: mientras un ejercicio no esté revisado (`exercises.articulaciones_revisadas = false`) se sigue usando el filtro por nombre (`lib/restricciones.js`), así que nada cambia hasta que lo revises. Filtro «Solo con articulaciones sin revisar» con contador.

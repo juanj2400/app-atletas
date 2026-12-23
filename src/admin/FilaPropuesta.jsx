@@ -20,7 +20,7 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, avisoArticular = '', onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, onListaNegra = null, enListaNegra = false, avisoArticular = '', onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
@@ -122,7 +122,9 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Buscar otro ejercicio</button>
             {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}
+            {onListaNegra && !enListaNegra && <button type="button" onClick={onListaNegra} className={BOTON_SEC}>No volver a ofrecérselo a este atleta</button>}
           </div>
+          {enListaNegra && <p className="text-xs text-alerta">Este ejercicio quedó en la lista negra del atleta: ya no se le ofrece. Reemplázalo en esta propuesta.</p>}
           {eligiendo && (
             <SelectorEjercicio
               listaNegra={listaNegra} esIsometrico={false} excluirId={fila.exercise_id}

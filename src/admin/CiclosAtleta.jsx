@@ -1,5 +1,6 @@
 // =====================================================================
-// CiclosAtleta — el entrenador define los ciclos de UN atleta:
+// CiclosAtleta — los ciclos de UN atleta (el entrenador los consulta, ajusta o elimina; NO se crean aquí:
+// salen del Dashboard al asignar una rutina con plan largo):
 //   macrociclo (bloque grande)  ->  mesociclos (fases dentro del bloque).
 // El atleta ve en "Entrenar" en qué fase y semana va.
 // =====================================================================
@@ -14,7 +15,7 @@ import CicloVigenteCard from '../components/CicloVigenteCard'
 const COLUMNAS = 'id, parent_id, nivel, nombre, fase, objetivo, fecha_inicio, fecha_fin, notas'
 
 // ---------------------------------------------------------------------
-// Formulario (sirve para crear y para editar, macro o meso)
+// Formulario de EDICIÓN (macro o meso). La creación manual se quitó: los ciclos salen del Dashboard.
 // ---------------------------------------------------------------------
 function FormCiclo({ nivel, ciclo, ciclos, userId, hoy, onGuardado, onCancelar }) {
   const macros = ciclos.filter((c) => c.nivel === 'macrociclo')
@@ -192,17 +193,13 @@ export default function CiclosAtleta({ atletaId, sinTitulo = false }) {
               onGuardado={terminarForm} onCancelar={() => setForm(null)}
             />
           ) : (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => { setMensaje(null); setForm({ nivel: 'macrociclo', ciclo: null }) }} className={BOTON_SEC}>
-                Nuevo macrociclo
-              </button>
-              <button type="button" disabled={macros.length === 0}
-                onClick={() => { setMensaje(null); setForm({ nivel: 'mesociclo', ciclo: null }) }} className={BOTON_SEC}>
-                Nuevo mesociclo
-              </button>
-            </div>
+            macros.length === 0 && (
+              <p className="text-sm text-suave">
+                Este atleta no tiene ciclos. Los ciclos se crean desde el Dashboard, al asignar una rutina con su plan por
+                semanas; aquí puedes ajustar sus fechas o eliminarlos.
+              </p>
+            )
           )}
-          {!form && macros.length === 0 && <p className="text-sm text-suave">Empieza creando un macrociclo; después le agregas mesociclos.</p>}
 
           <ul className="flex flex-col gap-3">
             {macros.map((m) => (

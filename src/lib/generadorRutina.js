@@ -620,7 +620,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     const cortos = volumen.filas.filter((f) => (MUSCULOS_GRANDES.includes(f.codigo) || prioritarios.includes(f.codigo)) && f.total < umbrales.mev)
     if (cortos.length) avisos.push(`Por debajo del mínimo para progresar (${umbrales.mev} series): ${cortos.map((f) => f.nombre).join(', ')}.`)
   }
-  const objetivosVolumen = conObjetivo.filter((m) => objetivoDe(m) >= 1).map((m) => ({ muscle: m, series_semanales: objetivosPropios.has(m) ? Math.round((objetivosPropios.get(m).min + objetivosPropios.get(m).max) / 2) : objetivoDe(m) }))
+  const objetivosVolumen = conObjetivo.filter((m) => objetivoDe(m) >= 1).map((m) => ({ muscle: m, ...(objetivosPropios.has(m) && objetivosPropios.get(m).max > objetivosPropios.get(m).min ? { series_semanales: objetivosPropios.get(m).min, series_max: objetivosPropios.get(m).max } : { series_semanales: objetivosPropios.has(m) ? objetivosPropios.get(m).min : objetivoDe(m) }) }))
   for (const m of conObjetivo) {
     const logrado = volumen.filas.find((f) => f.codigo === m)?.total ?? 0
     const nombre = gruposVolumen.find((g) => g.codigo === m)?.nombre ?? m

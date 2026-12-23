@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-23 — Rango completo de series por músculo (migración 79) y ciclos solo desde el Dashboard
+- `db`: `migracion_79_rango_series_musculo.sql` — `routine_muscle_targets.series_max` (nullable; CHECK ≥ `series_semanales` y ≤ 100). `series_semanales` = mínimo; `series_max` = tope; NULL = número exacto (filas previas intactas). Redefine `set_routine_muscle_targets` (acepta `series_max`), `duplicate_routine` (base 65, copia `series_max`) y `crear_rutina_guiada` (base 72, lee `series_max`). **Aplicar antes del código.**
+- `feat`: el asistente ya no guarda el punto medio: guarda mínimo y tope. El panel «Series por grupo muscular» del editor acepta `12` o `10-14` y marca «Dentro del rango» / falta (bajo el mínimo) / excede (sobre el tope).
+- `refactor`: `CiclosAtleta` (ficha del atleta) ya no crea macro/mesociclos; solo muestra, edita fechas y elimina. Los ciclos salen del Dashboard (asignación con plan largo).
+
 ## 2026-12-22 — Asistente: «No volver a ofrecérselo a este atleta»
 - `feat`: en «Ajustar» de cada ejercicio de la vista previa (al asignar una base a un atleta) hay un botón que lo agrega a la lista negra de ESE atleta (`athlete_exercise_blacklist`, la misma de su ficha). Desde ese momento no sale en alternativas, regeneraciones ni rotación; el ejercicio actual de la propuesta se reemplaza a mano. No aparece al armar una rutina base (no hay atleta). Sin SQL: la tabla ya existía.
 

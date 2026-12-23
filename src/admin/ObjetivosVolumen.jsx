@@ -16,19 +16,19 @@ import { supabase } from '../lib/supabase'
 import Plegable from '../components/Plegable'
 import { calcularVolumen } from '../lib/volumen'
 import {
-  MAX_SERIES_OBJETIVO, MIN_SERIES_OBJETIVO, aPayloadObjetivos, compararObjetivos, leerSeriesObjetivo,
-  resumenObjetivos, sonIguales, textoDiferencia, textoSeries,
+  aPayloadObjetivos, compararObjetivos, leerSeriesObjetivo,
+  resumenObjetivos, sonIguales, textoDiferencia, textoRango, textoSeries,
 } from '../lib/objetivosVolumen'
 import { CAMPO, BOTON, TARJETA } from '../lib/estilos'
 
 const COLOR_BARRA = { falta: 'bg-primario', ok: 'bg-exito', excede: 'bg-alerta' }
 const COLOR_TEXTO = { falta: 'text-suave', ok: 'text-exito', excede: 'text-alerta' }
 
-const aBorrador = (lista) => Object.fromEntries(lista.map((o) => [o.muscle, String(o.series_semanales)]))
+const aBorrador = (lista) => Object.fromEntries(lista.map((o) => [o.muscle, textoRango(o.series_semanales, o.series_max)]))
 
 export default function ObjetivosVolumen({ rutina }) {
   const [grupos, setGrupos] = useState(null) // catálogo de músculos (null = cargando)
-  const [guardados, setGuardados] = useState([]) // [{ muscle, series_semanales }] tal como están en la base
+  const [guardados, setGuardados] = useState([]) // [{ muscle, series_semanales, series_max }] tal como están en la base
   const [borrador, setBorrador] = useState({}) // { [codigo]: 'texto del campo' } = grupos marcados
   const [musculos, setMusculos] = useState({ clave: null, datos: [] }) // exercise_muscles de los ejercicios de la rutina
   const [errorCarga, setErrorCarga] = useState('')
@@ -40,7 +40,7 @@ export default function ObjetivosVolumen({ rutina }) {
     let cancelado = false
     Promise.all([
       supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
-      supabase.from('routine_muscle_targets').select('muscle, series_semanales').eq('routine_id', rutina.id),
+      supabase.from('routine_muscle_targets').select('muscle, series_semanales, series_max').eq('routine_id', rutina.id),
     ]).then(([g, o]) => {
       if (cancelado) return
       if (g.error || o.error) { setErrorCarga('No se pudieron cargar los objetivos de volumen.'); return }
@@ -79,7 +79,7 @@ export default function ObjetivosVolumen({ rutina }) {
   const comparacion = useMemo(() => {
     if (!volumen) return []
     const objetivos = Object.entries(borrador)
-      .map(([codigo, texto]) => ({ codigo, series: leerSeriesObjetivo(texto).valor }))
+      .map(([codigo, texto]) => { const l = leerSeriesObjetivo(texto); return { codigo, series: l.valor, max: l.max } })
       .filter((o) => o.series !== null)
     return compararObjetivos({ filas: volumen.filas, objetivos })
   }, [volumen, borrador])
@@ -129,7 +129,7 @@ export default function ObjetivosVolumen({ rutina }) {
         etiquetaAbrir="Abrir"
       >
         <p className="text-sm text-suave">
-          Escribe cuántas series por semana debe sumar cada grupo que quieras controlar (déjalo vacío si no). Al agregar o
+          Escribe cuántas series por semana debe sumar cada grupo que quieras controlar: un número (12) o un rango (10-14). Déjalo vacío si no. Al agregar o
           ajustar ejercicios verás cuánto falta o cuánto te pasas. Cuenta las series directas completas y las indirectas
           a la mitad, y supone que cada día se entrena una vez por semana.
         </p>
@@ -147,7 +147,7 @@ export default function ObjetivosVolumen({ rutina }) {
                     <p className="font-semibold">{g.nombre}</p>
                     {c ? (
                       <p className={`text-sm ${COLOR_TEXTO[c.estado]}`}>
-                        {textoSeries(c.total)} de {c.objetivo} series · {textoDiferencia(c)}
+                        {textoSeries(c.total)} de {c.textoObjetivo} series · {textoDiferencia(c)}
                       </p>
                     ) : (
                       <p className="text-sm text-suave">{textoSeries(total)} series por semana · sin objetivo</p>
@@ -158,10 +158,10 @@ export default function ObjetivosVolumen({ rutina }) {
                     <input
                       id={`objetivo-${g.codigo}`}
                       type="text"
-                      inputMode="numeric"
+                      inputMode="text"
                       value={texto}
                       onChange={(e) => escribir(g.codigo, e.target.value)}
-                      placeholder={`${MIN_SERIES_OBJETIVO}–${MAX_SERIES_OBJETIVO}`}
+                      placeholder="12 o 10-14"
                       aria-invalid={errorCampo !== ''}
                       className={CAMPO}
                     />
@@ -169,7 +169,7 @@ export default function ObjetivosVolumen({ rutina }) {
                 </div>
                 {c && (
                   <>
-                    <div className="mt-2 h-2 rounded-full bg-borde" role="img" aria-label={`${g.nombre}: ${textoSeries(c.total)} de ${c.objetivo} series por semana`}>
+                    <div className="mt-2 h-2 rounded-full bg-borde" role="img" aria-label={`${g.nombre}: ${textoSeries(c.total)} de ${c.textoObjetivo} series por semana`}>
                       <div className={`h-2 rounded-full ${COLOR_BARRA[c.estado]}`} style={{ width: `${c.avance * 100}%` }} />
                     </div>
                     <p className="mt-1 text-xs text-suave">{textoSeries(c.directas)} directas + {textoSeries(c.indirectas)} indirectas</p>

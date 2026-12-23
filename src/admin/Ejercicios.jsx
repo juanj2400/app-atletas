@@ -13,6 +13,7 @@ import { etiquetaImplemento } from '../lib/implementos'
 import FormEjercicio from './FormEjercicio'
 import EliminarEjercicio from './EliminarEjercicio'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
+import { ARTICULACIONES, propuestaPorNombre } from '../lib/restricciones'
 
 const normalizar = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -84,10 +85,59 @@ function EditorMusculos({ ejercicio, asignados, grupos, onGuardado, onCancelar }
   )
 }
 
+const etiquetaArticulacion = (valor) => ARTICULACIONES.find((a) => a.valor === valor)?.etiqueta ?? valor
+
+// Editor de las articulaciones que carga UN ejercicio: Sin carga / Media (se avisa) / Alta (el asistente lo descarta).
+function EditorArticulaciones({ ejercicio, asignadas, onGuardado, onCancelar }) {
+  const [valores, setValores] = useState(() => Object.fromEntries(asignadas.map((a) => [a.articulacion, a.carga])))
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+
+  async function guardar() {
+    setGuardando(true)
+    const lista = Object.entries(valores).filter(([, carga]) => carga).map(([articulacion, carga]) => ({ articulacion, carga }))
+    const { error: errorBD } = await supabase.rpc('set_exercise_joints', { p_exercise_id: ejercicio.id, p_articulaciones: lista })
+    setGuardando(false)
+    if (errorBD) setError('No se pudieron guardar las articulaciones. Revisa que la migración 78 esté aplicada.')
+    else onGuardado()
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-borde bg-hundido p-3">
+      <p className="text-sm text-suave">
+        Marca cuánto carga «{ejercicio.nombre}» cada articulación. Alta: el asistente lo descarta si esa articulación está marcada para el atleta.
+        Media: se permite pero se avisa. Al guardar queda como revisado y deja de usarse el filtro por nombre.
+      </p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {ARTICULACIONES.map((a) => (
+          <div key={a.valor}>
+            <label htmlFor={`art-${ejercicio.id}-${a.valor}`} className="text-xs text-suave">{a.etiqueta}</label>
+            <select id={`art-${ejercicio.id}-${a.valor}`} value={valores[a.valor] ?? ''} className={CAMPO}
+              onChange={(e) => { setValores((v) => ({ ...v, [a.valor]: e.target.value })); setError('') }}>
+              <option value="">Sin carga</option>
+              <option value="media">Media</option>
+              <option value="alta">Alta</option>
+            </select>
+          </div>
+        ))}
+      </div>
+      {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={guardar} disabled={guardando} className={BOTON}>{guardando ? 'Guardando...' : 'Guardar articulaciones'}</button>
+        <button type="button" onClick={() => { setValores(Object.fromEntries(propuestaPorNombre(ejercicio).map((a) => [a.articulacion, a.carga]))); setError('') }} className={BOTON_SEC}>Proponer desde el nombre</button>
+        <button type="button" onClick={onCancelar} className={BOTON_SEC}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
 export default function Ejercicios() {
   const [ejercicios, setEjercicios] = useState([])
   const [musculos, setMusculos] = useState([])
   const [grupos, setGrupos] = useState([])
+  const [articulaciones, setArticulaciones] = useState([]) // exercise_joints (migración 78)
+  const [editandoArt, setEditandoArt] = useState(null) // id del ejercicio cuyas ARTICULACIONES se editan
+  const [soloSinRevisar, setSoloSinRevisar] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -102,15 +152,17 @@ export default function Ejercicios() {
   useEffect(() => {
     let cancelado = false
     Promise.all([
-      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, pista_sensacion, video_url, restringido, eliminado').order('nombre'),
+      supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, pista_sensacion, video_url, restringido, eliminado, articulaciones_revisadas').order('nombre'),
       supabase.from('exercise_muscles').select('exercise_id, muscle, factor'),
+      supabase.from('exercise_joints').select('exercise_id, articulacion, carga'),
       supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
-    ]).then(([ej, mus, gru]) => {
+    ]).then(([ej, mus, art, gru]) => {
       if (cancelado) return
-      if (ej.error || mus.error || gru.error) setError('No se pudo cargar la biblioteca.')
+      if (ej.error || mus.error || art.error || gru.error) setError('No se pudo cargar la biblioteca.')
       else {
         setEjercicios(ej.data)
         setMusculos(mus.data)
+        setArticulaciones(art.data)
         setGrupos(gru.data)
         setError('')
       }
@@ -127,13 +179,15 @@ export default function Ejercicios() {
   }
 
   const nombreMusculo = Object.fromEntries(grupos.map((g) => [g.codigo, g.nombre]))
+  const articulacionesDe = (id) => articulaciones.filter((a) => a.exercise_id === id)
+  const sinRevisar = ejercicios.filter((e) => !e.eliminado && !e.articulaciones_revisadas).length
   const asignadosDe = (id) => musculos.filter((m) => m.exercise_id === id)
   const sinAsignar = ejercicios.filter((e) => asignadosDe(e.id).length === 0).length
   // Grupos escritos hasta ahora (para sugerirlos al crear un ejercicio)
   const gruposExistentes = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
 
   const visibles = ejercicios.filter((e) =>
-    normalizar(e.nombre).includes(normalizar(busqueda)) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado)
+    normalizar(e.nombre).includes(normalizar(busqueda)) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado) && (!soloSinRevisar || !e.articulaciones_revisadas)
   )
 
   return (
@@ -175,6 +229,10 @@ export default function Ejercicios() {
                 <input type="checkbox" checked={verEliminados} onChange={(e) => setVerEliminados(e.target.checked)} />
                 Ver eliminados
               </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-suave">
+                <input type="checkbox" checked={soloSinRevisar} onChange={(e) => setSoloSinRevisar(e.target.checked)} />
+                Solo con articulaciones sin revisar ({sinRevisar})
+              </label>
             </div>
 
             {cargando && <p className="text-suave">Cargando...</p>}
@@ -192,6 +250,11 @@ export default function Ejercicios() {
                       {e.basico_de && <p className="text-xs text-enlace">Básico de {e.basico_de}</p>}
                       {e.restringido && <p className="text-xs text-alerta">Restringido (lista negra global)</p>}
                       {e.eliminado && <p className="text-xs text-alerta">Eliminado: no se ofrece al asignar; las rutinas ya armadas y el historial lo conservan.</p>}
+                      <p className={`text-xs ${e.articulaciones_revisadas ? 'text-suave' : 'text-alerta'}`}>
+                        {e.articulaciones_revisadas
+                          ? `Articulaciones: ${articulacionesDe(e.id).map((a) => `${etiquetaArticulacion(a.articulacion)} (${a.carga})`).join(', ') || 'sin carga relevante'}`
+                          : 'Articulaciones sin revisar (el asistente usa el nombre)'}
+                      </p>
                       {asignados.length === 0 ? (
                         <p className="mt-1 text-xs text-alerta">Sin músculos asignados</p>
                       ) : (
@@ -209,6 +272,9 @@ export default function Ejercicios() {
                       {editando !== e.id && (
                         <button type="button" onClick={() => setEditando(e.id)} className={`${BOTON_SEC} md:min-h-9`}>Músculos</button>
                       )}
+                      {editandoArt !== e.id && (
+                        <button type="button" onClick={() => setEditandoArt(e.id)} className={`${BOTON_SEC} md:min-h-9`}>Articulaciones</button>
+                      )}
                       {formEj !== e.id && (
                         <button type="button" onClick={() => setFormEj(e.id)} className={`${BOTON_SEC} md:min-h-9`}>Datos</button>
                       )}
@@ -225,6 +291,15 @@ export default function Ejercicios() {
                           ejercicio={e} asignados={asignados} grupos={grupos}
                           onCancelar={() => setEditando(null)}
                           onGuardado={() => { setEditando(null); setVersion((v) => v + 1) }}
+                        />
+                      </div>
+                    )}
+                    {editandoArt === e.id && (
+                      <div className="basis-full">
+                        <EditorArticulaciones
+                          ejercicio={e} asignadas={articulacionesDe(e.id)}
+                          onCancelar={() => setEditandoArt(null)}
+                          onGuardado={() => { setEditandoArt(null); setVersion((v) => v + 1) }}
                         />
                       </div>
                     )}

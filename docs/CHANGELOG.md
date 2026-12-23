@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-22 — Articulaciones con datos reales por ejercicio (migración 78, fase 3)
+- `feat`: cada ejercicio puede marcar qué articulaciones carga y cuánto (botón «Articulaciones» en la biblioteca): **alta** = el asistente lo descarta si esa articulación está marcada para el atleta; **media** = se permite pero la vista previa avisa «⚠ carga media en rodilla»; sin marca = sin carga relevante. Botón «Proponer desde el nombre» para partir de lo que antes se deducía.
+- `compat`: mientras un ejercicio no esté revisado (`exercises.articulaciones_revisadas = false`) se sigue usando el filtro por nombre (`lib/restricciones.js`), así que nada cambia hasta que lo revises. Filtro «Solo con articulaciones sin revisar» con contador.
+- `db`: **migración 78**: `exercises.articulaciones_revisadas`, tabla `exercise_joints` (lectura para todos, escritura solo admin) y RPC `set_exercise_joints`. Aplícala antes del código.
+
 ## 2026-12-22 — Asistente de rutinas: reemplazos por parecido de estímulo (fase 2)
 - `feat`: las alternativas al reemplazar un ejercicio ahora se ordenan por **parecido de estímulo** (60 % reparto de músculos por coseno de factores, 15 % mismo patrón de movimiento, 15 % mismo tipo, 10 % mismo implemento) y cada una muestra el porcentaje, los motivos y el **efecto en las series semanales por músculo** (p. ej. «Isquios −2»). Siguen filtradas por músculo principal, equipo del atleta, lista negra y articulaciones.
 - `feat`: casilla «Reemplazar también en los otros N días donde aparece» (conserva series, reps y descanso de cada fila). Sin SQL.

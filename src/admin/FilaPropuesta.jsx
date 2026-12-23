@@ -20,7 +20,7 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, avisoArticular = '', onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
@@ -39,7 +39,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
     <li className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className={fila.bloque === 'halterofilia' ? 'text-halterofilia' : ''}>
-          {texto}{esExtra && <span className="text-xs text-enlace"> · añadido</span>}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
+          {texto}{avisoArticular && <span className="text-xs text-alerta"> · ⚠ {avisoArticular}</span>}{esExtra && <span className="text-xs text-enlace"> · añadido</span>}{ajuste && <span className="text-xs text-enlace"> · ajustado</span>}
         </span>
         <div className="flex gap-2">
           <button type="button" aria-pressed={fijada} onClick={onFijar} className={`${BOTON_SEC} ${fijada ? 'border-primario text-enlace' : ''}`}>{fijada ? 'Fijado' : 'Fijar'}</button>

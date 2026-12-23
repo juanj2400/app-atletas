@@ -28,9 +28,27 @@ export const ARTICULACIONES = [
 // Con estas articulaciones el cardio queda siempre de bajo impacto.
 export const SIN_IMPACTO = ['lumbar', 'cadera', 'rodilla', 'tobillo']
 
+// Articulaciones marcadas que el ejercicio carga FUERTE («alta»), o por nombre mientras nadie lo haya revisado.
+// Si el entrenador ya revisó el ejercicio (`articulaciones_revisadas`, migración 78) manda lo que marcó, no el nombre.
 export const contraindicado = (ejercicio, zonas) => {
+  if (ejercicio?.articulaciones_revisadas && Array.isArray(ejercicio.articulaciones)) {
+    return ejercicio.articulaciones.some((a) => a.carga === 'alta' && zonas?.includes(a.articulacion))
+  }
   const nombre = sinTildes(ejercicio?.nombre)
   return ARTICULACIONES.some((a) => zonas?.includes(a.valor) && a.evita.test(nombre))
+}
+
+// Articulaciones marcadas donde el ejercicio carga a nivel MEDIO (se permite, pero se avisa). Solo con ejercicio revisado.
+export function cargaMediaEn(ejercicio, zonas) {
+  if (!ejercicio?.articulaciones_revisadas || !Array.isArray(ejercicio.articulaciones)) return []
+  return ejercicio.articulaciones.filter((a) => a.carga === 'media' && zonas?.includes(a.articulacion))
+    .map((a) => ARTICULACIONES.find((z) => z.valor === a.articulacion)?.etiqueta ?? a.articulacion)
+}
+
+// Punto de partida para revisar un ejercicio: lo que el filtro por nombre ya descartaba, como carga «alta».
+export const propuestaPorNombre = (ejercicio) => {
+  const nombre = sinTildes(ejercicio?.nombre)
+  return ARTICULACIONES.filter((a) => a.evita.test(nombre)).map((a) => ({ articulacion: a.valor, carga: 'alta' }))
 }
 
 // Sugerencia a partir de las lesiones ACTIVAS (athlete_injuries.zona es texto libre).

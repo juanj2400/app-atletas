@@ -112,6 +112,7 @@ No existe una "migración 01": el esquema inicial hace de base. La numeración s
 - La 75 (dietas base) solo crea dos tablas (solo admin); aplícala antes del código.
 - La 76 (notas del entrenador) crea `athlete_notes` (admin escribe, el atleta solo lee las suyas); aplícala antes del código.
 - La 77 (ejercicios eliminados) agrega `exercises.eliminado` (borrado lógico); aplícala antes del código.
+- La 78 (articulaciones por ejercicio) crea `exercise_joints`, `exercises.articulaciones_revisadas` y la RPC `set_exercise_joints`; aplícala antes del código.
 
 ## Reglas
 

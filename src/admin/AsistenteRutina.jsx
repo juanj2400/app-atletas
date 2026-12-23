@@ -19,7 +19,7 @@ import { MODALIDADES } from '../lib/cardio'
 import { IMPACTOS_CARDIO, MAX_DIAS_CARDIO, MOMENTOS_CARDIO, OBJETIVOS_CARDIO } from '../lib/planCardio'
 import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO } from '../lib/fechas'
-import { ARTICULACIONES, zonasDeLesiones } from '../lib/restricciones'
+import { ARTICULACIONES, cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
 import { NIVELES, umbralesDe } from '../lib/umbralesVolumen'
 import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
@@ -36,6 +36,7 @@ import PlanLargo from './PlanLargo'
 import { planParaGuardar, validarPlanLargo } from '../lib/planLargo'
 import { usarPlantilla } from '../lib/plantillas'
 import { alternativas } from '../lib/alternativas'
+import { cargarArticulaciones, conArticulaciones } from '../lib/articulacionesEjercicio'
 import { COLUMNAS_PREFERENCIAS, formularioDePreferencias } from '../lib/preferenciasAsistente'
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
@@ -180,19 +181,20 @@ export default function AsistenteRutina() {
       try {
         if (modoBase) {
           const [ejercicios, musculos, grupos] = await Promise.all([
-            traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, eliminado, es_isometrico, variante_de_id').order('nombre')).then((l) => l.map((e) => ({ ...e, restringido: e.restringido || e.eliminado }))),
+            traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, eliminado, es_isometrico, variante_de_id, articulaciones_revisadas').order('nombre')).then((l) => l.map((e) => ({ ...e, restringido: e.restringido || e.eliminado }))),
             traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
             supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
           ])
           if (grupos.error) throw new Error('carga')
+          const articulaciones = await cargarArticulaciones()
           const porEj = new Map()
           for (const m of musculos) porEj.set(m.exercise_id, [...(porEj.get(m.exercise_id) ?? []), { muscle: m.muscle, factor: Number(m.factor) }])
-          if (!cancelado) setDatos({ estadoPreferencias: 'error', atleta: null, biblioteca: ejercicios.map((e) => ({ ...e, musculos: porEj.get(e.id) ?? [] })), grupos: grupos.data, listaNegra: [], inventario: [], lesiones: [] })
+          if (!cancelado) setDatos({ estadoPreferencias: 'error', atleta: null, biblioteca: ejercicios.map((e) => ({ ...conArticulaciones(e, articulaciones), musculos: porEj.get(e.id) ?? [] })), grupos: grupos.data, listaNegra: [], inventario: [], lesiones: [] })
           return
         }
         const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones, preferencias] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
-          traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, eliminado, es_isometrico, variante_de_id').order('nombre')).then((l) => l.map((e) => ({ ...e, restringido: e.restringido || e.eliminado }))),
+          traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, eliminado, es_isometrico, variante_de_id, articulaciones_revisadas').order('nombre')).then((l) => l.map((e) => ({ ...e, restringido: e.restringido || e.eliminado }))),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
           supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
           supabase.from('athlete_exercise_blacklist').select('exercise_id').eq('user_id', atletaId),
@@ -202,6 +204,7 @@ export default function AsistenteRutina() {
           supabase.from('athlete_assistant_prefs').select(COLUMNAS_PREFERENCIAS).eq('user_id', atletaId).maybeSingle(),
         ])
         if (atleta.error || grupos.error || negra.error || equipo.error || lesiones.error || !atleta.data) throw new Error('carga')
+        const articulaciones = await cargarArticulaciones()
         const porEjercicio = new Map()
         for (const m of musculos) {
           const lista = porEjercicio.get(m.exercise_id) ?? []
@@ -213,7 +216,7 @@ export default function AsistenteRutina() {
         setDatos({
           estadoPreferencias: preferencias.error ? 'error' : preferencias.data ? 'cargadas' : 'vacias',
           atleta: atleta.data,
-          biblioteca: ejercicios.map((e) => ({ ...e, musculos: porEjercicio.get(e.id) ?? [] })),
+          biblioteca: ejercicios.map((e) => ({ ...conArticulaciones(e, articulaciones), musculos: porEjercicio.get(e.id) ?? [] })),
           grupos: grupos.data,
           listaNegra: negra.data.map((x) => x.exercise_id),
           inventario: equipo.data,
@@ -704,6 +707,7 @@ export default function AsistenteRutina() {
                               onQuitar={() => quitarFila(clave)} onFijar={() => fijarFila(clave)} esHalterofilia={x.bloque === 'halterofilia' || datos.biblioteca.find((e) => e.id === x.exercise_id)?.tipo_ejercicio === 'halterofilia'} onMover={(dir) => moverFila(i, clave, filas[pos + dir].clave)} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
                               listaNegra={new Set(datos.listaNegra)}
                               sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id), grupos: datos.grupos })}
+                              avisoArticular={(() => { const m = cargaMediaEn(datos.biblioteca.find((e) => e.id === x.exercise_id), zonas); return m.length ? `carga media en ${m.join(', ').toLowerCase()}` : '' })()}
                               repetidas={repeticionesDe(x, ajustada.rutina)} onReemplazarTodas={(ejId) => reemplazarEnTodos(x, ajustada, ejId)}
                               onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
                           ))}

@@ -17,19 +17,18 @@ export const descargaVigenteHoy = (d, hoy) => (d && d.fecha_inicio <= hoy && hoy
 
 // Copia guardada de UN día de entrenamiento -> lo que sigue siendo válido HOY.
 // c: { d, previos, logsHoy, cierresHoy, completado, descarga, fechaCache, semanaCache }
-//   - Mismo día: todo vale tal cual.
-//   - Otro día: las series que eran "de hoy" cuando se guardó pasan a ser "la última vez"; los
-//     cierres vuelven a vacío; "día realizado" solo vale si sigue siendo la misma semana.
+//   - Misma semana (lunes a domingo): todo vale tal cual. `logsHoy`/`cierresHoy` son lo de la semana en curso.
+//   - Otra semana: lo de entonces pasa a ser "la última vez"; cierres y "día realizado" se vacían.
 export function ajustarCopiaDia(c, hoy, semana) {
   const descarga = descargaVigenteHoy(c.descarga, hoy)
-  if (c.fechaCache === hoy) {
+  if (c.fechaCache === hoy || c.semanaCache === semana) {
     return { previos: c.previos, logsHoy: c.logsHoy, cierresHoy: c.cierresHoy, completado: c.completado, descarga }
   }
   return {
     previos: [...c.logsHoy, ...c.previos].sort(masRecientePrimero),
     logsHoy: [],
     cierresHoy: [],
-    completado: c.semanaCache === semana ? c.completado : null,
+    completado: null,
     descarga,
   }
 }
@@ -37,18 +36,18 @@ export function ajustarCopiaDia(c, hoy, semana) {
 // Suma los registros pendientes (cola) a lo que vino del servidor o de la copia guardada.
 // base: { previos, logsHoy, cierresHoy, completado }; cola: items de leerCola(); ctx: { idsFilas, diaId, hoy, semana }.
 // Lo pendiente lleva `pendiente: true`. Si algo ya aparece en el servidor (se acaba de subir), no se repite.
-export function unirPendientesDia(base, cola, { idsFilas, diaId, hoy, semana }) {
+export function unirPendientesDia(base, cola, { idsFilas, diaId, semana }) {
   const vivos = cola.filter((i) => i.estado === 'pendiente')
 
   const series = vivos
     .filter((i) => i.tipo === 'serie' && idsFilas.includes(i.payload.routine_exercise_id))
     .map((i) => ({ ...i.payload, pendiente: true }))
     .filter((s) => !base.logsHoy.some((x) => x.id === s.id) && !base.previos.some((x) => x.id === s.id))
-  const deHoy = series.filter((s) => fechaDeSerie(s) === hoy)
-  const anteriores = series.filter((s) => fechaDeSerie(s) !== hoy)
+  const deHoy = series.filter((s) => fechaDeSerie(s) >= semana)
+  const anteriores = series.filter((s) => fechaDeSerie(s) < semana)
 
   const cierres = vivos
-    .filter((i) => i.tipo === 'cierre' && idsFilas.includes(i.payload.routine_exercise_id) && i.payload.fecha === hoy)
+    .filter((i) => i.tipo === 'cierre' && idsFilas.includes(i.payload.routine_exercise_id) && i.payload.fecha >= semana)
     .map((i) => ({ ...i.payload, pendiente: true }))
     .filter((c) => !base.cierresHoy.some((x) => x.routine_exercise_id === c.routine_exercise_id))
 

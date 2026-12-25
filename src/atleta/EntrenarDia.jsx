@@ -9,12 +9,12 @@
 //
 // Secuencia:
 //   1) Se carga el día con sus ejercicios (lo prescrito por el entrenador).
-//   2) Se cargan las series que ya anotó HOY (por si recarga la página).
+//   2) Se cargan las series de ESTA SEMANA de este día (si quedó a medias otro día, se continúa donde iba).
 //   3) Se cargan las del último entrenamiento previo, como referencia.
 //   4) Cada vez que toca "Guardar serie" se guarda AL INSTANTE en la base de datos.
 //      Así, si se cierra la app a mitad de entrenamiento, no se pierde nada.
 // =====================================================================
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -409,6 +409,27 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   )
 }
 
+// Se dibuja cuando ya no queda ningún ejercicio pendiente: guarda el día UNA vez, sin tocar ningún botón.
+function GuardadoAutomatico({ guardar, guardando, error }) {
+  const hecho = useRef(false)
+  useEffect(() => {
+    if (hecho.current) return
+    hecho.current = true
+    guardar()
+  })
+  if (error) {
+    return (
+      <>
+        <p role="alert" className="text-sm text-alerta">{error}</p>
+        <button type="button" onClick={guardar} disabled={guardando} className={BOTON}>
+          {guardando ? 'Guardando...' : 'Reintentar guardar el día'}
+        </button>
+      </>
+    )
+  }
+  return <p role="status" className="text-center text-sm text-suave">Guardando el día como realizado...</p>
+}
+
 // ---------------------------------------------------------------------
 // Pantalla del día
 // ---------------------------------------------------------------------
@@ -482,20 +503,22 @@ export default function EntrenarDia({ atleta = null }) {
         d.routine_cardio.sort((a, b) => a.orden - b.orden)
         const idsFilas = d.routine_exercises.map((x) => x.id)
         const idsEjercicios = d.routine_exercises.map((x) => x.exercise_id)
-        const inicio = inicioDeHoyISO()
+        // Lo anotado esta semana en este día. «Última vez» y la meta salen de lo ANTERIOR a su primera serie.
+        const hoy = await supabase.from('routine_logs').select(COLUMNAS_LOG)
+          .eq('user_id', usuarioId).in('routine_exercise_id', idsFilas)
+          .gte('realizado_en', inicioDeFechaISO(inicioSemanaISO())).order('numero_serie')
+        if (hoy.error) return { error: hoy.error }
+        const inicio = hoy.data.reduce((min, l) => (Date.parse(l.realizado_en) < Date.parse(min) ? l.realizado_en : min), inicioDeHoyISO())
 
-        const [hoy, previos, cierres, completado, des, musculos, grupos] = await Promise.all([
-          supabase.from('routine_logs').select(COLUMNAS_LOG)
-            .eq('user_id', usuarioId).in('routine_exercise_id', idsFilas)
-            .gte('realizado_en', inicio).order('numero_serie'),
+        const [previos, cierres, completado, des, musculos, grupos] = await Promise.all([
           // Últimas series de CADA ejercicio por separado (migración 21): así la meta de la
           // progresión no se pierde aunque pasen semanas sin entrenar un ejercicio.
           supabase.rpc('ultimas_series_por_ejercicio', {
             p_user_id: usuarioId, p_exercise_ids: idsEjercicios, p_antes: inicio,
           }),
-          // Ejercicios que el atleta finalizó hoy sin completar las series (con su nota)
-          supabase.from('exercise_closures').select('id, routine_exercise_id, nota, series_hechas, series_objetivo')
-            .eq('user_id', usuarioId).eq('fecha', fechaLocalISO()).in('routine_exercise_id', idsFilas),
+          // Ejercicios que el atleta finalizó esta semana sin completar las series (con su nota)
+          supabase.from('exercise_closures').select('id, routine_exercise_id, fecha, nota, series_hechas, series_objetivo')
+            .eq('user_id', usuarioId).gte('fecha', inicioSemanaISO()).in('routine_exercise_id', idsFilas),
           // ¿Ya terminó este día en la semana actual (lunes a domingo, fecha local)?
           supabase.from('routine_day_completions').select('fecha, opcion, nota')
             .eq('user_id', usuarioId).eq('routine_day_id', diaId).eq('semana_inicio', inicioSemanaISO()).maybeSingle(),
@@ -505,7 +528,7 @@ export default function EntrenarDia({ atleta = null }) {
           supabase.from('exercise_muscles').select('exercise_id, muscle, factor').in('exercise_id', idsEjercicios),
           supabase.from('muscle_groups').select('codigo, nombre'),
         ])
-        const errorBD = hoy.error ?? previos.error ?? cierres.error ?? completado.error ?? des.errorBD
+        const errorBD = previos.error ?? cierres.error ?? completado.error ?? des.errorBD
         if (errorBD) return { error: errorBD }
 
         const errorMotores = await cargarDatosMotores(usuarioId, d.routine_exercises, inicio, d.routines?.bloque_inicio, d.routine_id)
@@ -670,7 +693,11 @@ export default function EntrenarDia({ atleta = null }) {
     setErrorTerminar('')
     // Sin señal el día queda terminado en el teléfono y se sube solo. La cola respeta el orden: las
     // series anotadas antes suben ANTES que este cierre (si no, el trigger de la base las rechazaría).
-    const fecha = fechaLocalISO()
+    // Fecha del entrenamiento: la de lo último anotado (puede ser de otro día de esta semana).
+    const fecha = (!resumen.soloCardio && [
+      ...logsHoy.map((l) => fechaLocalISO(new Date(l.realizado_en))),
+      ...cierresHoy.map((c) => c.fecha).filter(Boolean),
+    ].sort().at(-1)) || fechaLocalISO()
     const r = await registrar({
       userId: usuarioId,
       tipo: 'dia',
@@ -695,44 +722,51 @@ export default function EntrenarDia({ atleta = null }) {
       setTerminando(false)
       return setErrorTerminar('No se pudo cerrar la rutina. Revisa tu conexión e inténtalo de nuevo.')
     }
-    navigate(base, { state: { rutinaCompletada: dia.nombre } })
+    // Día solo de cardio (con botón): vuelve a la lista. Los demás se quedan y muestran «Día realizado ✓».
+    if (resumen.soloCardio) return navigate(base, { state: { rutinaCompletada: dia.nombre } })
+    setTerminando(false)
+    setVersion((v) => v + 1)
   }
 
-  const cierreDelDia = (
+  const campoNota = (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="nota-dia" className="text-sm text-suave">Nota del entrenamiento (opcional){resumen.soloCardio ? '' : ': escríbela antes de la última serie'}</label>
+      <textarea
+        id="nota-dia"
+        rows={3}
+        maxLength={NOTA_MAX}
+        value={notaDia}
+        onChange={(e) => { setNotaDia(e.target.value); setErrorTerminar('') }}
+        placeholder="Ej.: cómo te sentiste, molestias, energía, algo para tu entrenador..."
+        className={`${CAMPO} py-2`}
+      />
+      <p className="text-right text-xs text-suave">{notaDia.length} / {NOTA_MAX}</p>
+    </div>
+  )
+
+  const cierreDelDia = resumen.soloCardio ? (
     <>
-      {resumen.terminada ? (
-        // Al cerrar la rutina completada, el día queda marcado como realizado esta semana
+      {campoNota}
+      {errorTerminar && <p role="alert" className="text-sm text-alerta">{errorTerminar}</p>}
+      <button type="button" onClick={terminarRutina} disabled={terminando} className={BOTON}>
+        {terminando ? 'Guardando...' : 'Terminar rutina'}
+      </button>
+    </>
+  ) : resumen.terminada ? (
+    <GuardadoAutomatico guardar={terminarRutina} guardando={terminando} error={errorTerminar} />
+  ) : (
+    <>
+      {resumen.total > 0 && (
         <>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nota-dia" className="text-sm text-suave">Nota del entrenamiento (opcional)</label>
-            <textarea
-              id="nota-dia"
-              rows={3}
-              maxLength={NOTA_MAX}
-              value={notaDia}
-              onChange={(e) => { setNotaDia(e.target.value); setErrorTerminar('') }}
-              placeholder="Ej.: cómo te sentiste, molestias, energía, algo para tu entrenador..."
-              className={`${CAMPO} py-2`}
-            />
-            <p className="text-right text-xs text-suave">{notaDia.length} / {NOTA_MAX}</p>
-          </div>
-          {errorTerminar && <p role="alert" className="text-sm text-alerta">{errorTerminar}</p>}
-          <button type="button" onClick={terminarRutina} disabled={terminando} className={BOTON}>
-            {terminando ? 'Guardando...' : 'Terminar rutina'}
-          </button>
-        </>
-            ) : (
-        <>
-          {resumen.total > 0 && (
-            <p className="text-center text-sm text-suave">
-              {atleta ? 'Le' : 'Te'} {resumen.pendientes === 1 ? 'falta 1 ejercicio' : `faltan ${resumen.pendientes} ejercicios`} por completar o finalizar.
-            </p>
-          )}
-          <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
-            Terminar y volver a {atleta ? 'la rutina' : 'mi rutina'}
-          </Link>
+          {campoNota}
+          <p className="text-center text-sm text-suave">
+            {atleta ? 'Le' : 'Te'} {resumen.pendientes === 1 ? 'falta 1 ejercicio' : `faltan ${resumen.pendientes} ejercicios`} por completar o finalizar. Al terminar, el día se guarda solo y ya no se puede modificar.
+          </p>
         </>
       )}
+      <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
+        Volver a {atleta ? 'la rutina' : 'mi rutina'}
+      </Link>
     </>
   )
 
@@ -795,7 +829,7 @@ export default function EntrenarDia({ atleta = null }) {
           />
           <p className="text-sm text-suave">
             {opcionConSeriesHoy
-              ? `Ya anotaste series hoy en la ${etiquetaOpcion(rutinaOpciones, opcionConSeriesHoy)}. Para cambiar de opción, borra primero esas series.`
+              ? `Ya anotaste series esta semana en la ${etiquetaOpcion(rutinaOpciones, opcionConSeriesHoy)}. Para cambiar de opción, borra primero esas series.`
               : 'Elige dónde entrenas hoy. Las dos opciones cuentan igual para tu semana.'}
           </p>
         </section>

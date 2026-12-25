@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-25 — El día se guarda solo al completar los ejercicios
+- `fix`: en `EntrenarDia` (atleta y modo entrenador), cuando no queda ningún ejercicio pendiente se guarda `routine_day_completions` sin tocar «Terminar rutina»; antes, si no se tocaba el botón, el día no quedaba como realizado. La nota del día se escribe antes de la última serie. Los días solo de cardio conservan el botón. Sin SQL.
+- `fix`: un día sin terminar muestra las series y cierres de toda la semana (lunes a domingo), también sin señal; antes solo los de hoy. El día se guarda con la fecha de lo último anotado.
+
 ## 2026-12-23 — Rango completo de series por músculo (migración 79) y ciclos solo desde el Dashboard
 - `db`: `migracion_79_rango_series_musculo.sql` — `routine_muscle_targets.series_max` (nullable; CHECK ≥ `series_semanales` y ≤ 100). `series_semanales` = mínimo; `series_max` = tope; NULL = número exacto (filas previas intactas). Redefine `set_routine_muscle_targets` (acepta `series_max`), `duplicate_routine` (base 65, copia `series_max`) y `crear_rutina_guiada` (base 72, lee `series_max`). **Aplicar antes del código.**
 - `feat`: el asistente ya no guarda el punto medio: guarda mínimo y tope. El panel «Series por grupo muscular» del editor acepta `12` o `10-14` y marca «Dentro del rango» / falta (bajo el mínimo) / excede (sobre el tope).

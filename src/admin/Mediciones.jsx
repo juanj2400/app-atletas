@@ -274,7 +274,7 @@ export default function Mediciones({ atletaId, versionPlan = 0 }) {
 
         <button
           type="submit" disabled={guardando}
-          className="min-h-11 rounded-xl bg-primario px-4 font-semibold text-white disabled:opacity-60"
+          className="min-h-11 rounded-xl bg-primario px-4 font-semibold text-sobre-primario disabled:opacity-60"
         >
           {guardando ? 'Guardando...' : existente ? 'Reemplazar medición' : 'Guardar medición'}
         </button>

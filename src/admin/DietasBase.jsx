@@ -102,7 +102,7 @@ export default function DietasBase() {
       <main className={`${CONTENIDO_ADMIN} flex flex-col gap-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="max-w-xl text-sm text-suave">Arma una dieta una sola vez y asígnala a varios atletas: cada uno la recibe como borrador con los gramos ajustados a sus calorías y macros. No cambia su menú hasta que guardas.</p>
-          <Link to="/admin/dietas/nueva" className="flex min-h-11 items-center rounded-xl bg-primario px-4 text-sm font-semibold text-white">Nueva dieta base</Link>
+          <Link to="/admin/dietas/nueva" className="flex min-h-11 items-center rounded-xl bg-primario px-4 text-sm font-semibold text-sobre-primario">Nueva dieta base</Link>
         </div>
         {error && <p role="alert" className="text-alerta">{error}</p>}
         {!error && !datos && <p role="status" className="text-suave">Cargando...</p>}

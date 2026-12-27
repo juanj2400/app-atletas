@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-26 — Paleta negro y amarillo, y estado de guardado
+- `style`: tokens de `src/index.css` (negro/amarillo; avisos naranja rojizo), nuevo `text-sobre-primario` sobre fondos amarillos, `theme-color` y favicon.
+- `feat`: `EntrenarDia` muestra si todo está guardado o cuántos registros faltan por subir. Sin SQL.
+
 ## 2026-12-25 — El día se guarda solo al completar los ejercicios
 - `fix`: en `EntrenarDia` (atleta y modo entrenador), cuando no queda ningún ejercicio pendiente se guarda `routine_day_completions` sin tocar «Terminar rutina»; antes, si no se tocaba el botón, el día no quedaba como realizado. La nota del día se escribe antes de la última serie. Los días solo de cardio conservan el botón. Sin SQL.
 - `fix`: un día sin terminar muestra las series y cierres de toda la semana (lunes a domingo), también sin señal; antes solo los de hoy. El día se guarda con la fecha de lo último anotado.

@@ -9,23 +9,24 @@
    text-fondo, border-fondo... Así los componentes dicen "bg-superficie"
    en vez de un código hexadecimal, y cambiar el tema es tocar UN lugar. */
 @theme {
-  --color-fondo: #0F1115;        /* fondo de la pantalla */
-  --color-superficie: #181B22;   /* tarjetas */
-  --color-hundido: #12151B;      /* tarjetas dentro de tarjetas */
-  --color-borde: #2A2F3A;
-  --color-texto: #E8EAEE;
-  --color-suave: #A3A9B5;        /* texto secundario */
-  --color-primario: #2F5FE3;     /* botones principales (texto blanco encima) */
-  --color-enlace: #7AA2FF;       /* enlaces y acentos azules */
-  --color-alerta: #F0A040;       /* avisos y pendientes */
+  --color-fondo: #101010;        /* fondo de la pantalla */
+  --color-superficie: #1A1A1A;   /* tarjetas */
+  --color-hundido: #141414;      /* tarjetas dentro de tarjetas */
+  --color-borde: #303030;
+  --color-texto: #F2F2F2;
+  --color-suave: #B8B8B8;        /* texto secundario */
+  --color-primario: #FFD400;     /* botones principales (texto oscuro encima: text-sobre-primario) */
+  --color-sobre-primario: #101010;
+  --color-enlace: #FFD400;       /* enlaces y acentos amarillos */
+  --color-alerta: #FF7A45;       /* avisos y pendientes */
 
   /* --- Tokens nuevos (paso 37) --- */
-  --color-elevada: #1E222B;      /* superficie por encima de las tarjetas (menús, filas activas) */
-  --color-borde-suave: #22262F;  /* separadores sutiles dentro de una tarjeta */
-  --color-borde-campo: #5B6372;  /* borde de campos y selectores: contraste mínimo, no bajarlo */
-  --color-primario-fuerte: #4C7DF0; /* hover/pulsado del botón principal y acentos de marca */
+  --color-elevada: #242424;      /* superficie por encima de las tarjetas (menús, filas activas) */
+  --color-borde-suave: #262626;  /* separadores sutiles dentro de una tarjeta */
+  --color-borde-campo: #6B6B6B;  /* borde de campos y selectores: contraste mínimo, no bajarlo */
+  --color-primario-fuerte: #FFE14D; /* hover/pulsado del botón principal y acentos de marca */
   --color-exito: #4CC38A;        /* completado / positivo */
-  --color-halterofilia: #B9A4F0; /* etiqueta de disciplina (no compite con el botón azul) */
+  --color-halterofilia: #B9A4F0; /* etiqueta de disciplina (no compite con el botón principal) */
   --color-musculacion: #6CC5B8;  /* etiqueta de disciplina */
 }
 

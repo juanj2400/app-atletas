@@ -430,6 +430,17 @@ function GuardadoAutomatico({ guardar, guardando, error }) {
   return <p role="status" className="text-center text-sm text-suave">Guardando el día como realizado...</p>
 }
 
+// Estado de guardado a la vista: qué está en la base y qué sigue solo en este dispositivo.
+function EstadoGuardado({ series, pendientes, errores }) {
+  if (!series && !pendientes && !errores) return null
+  const texto = errores
+    ? 'Hay registros que no se pudieron subir. Revisa el aviso de sincronización.'
+    : pendientes
+      ? `${pendientes} ${pendientes === 1 ? 'registro' : 'registros'} sin subir: solo ${pendientes === 1 ? 'está' : 'están'} en este dispositivo`
+      : `✓ Todo guardado · ${series} ${series === 1 ? 'serie' : 'series'} esta semana`
+  return <p role="status" className={`text-sm ${errores || pendientes ? 'text-alerta' : 'text-suave'}`}>{texto}</p>
+}
+
 // ---------------------------------------------------------------------
 // Pantalla del día
 // ---------------------------------------------------------------------
@@ -471,7 +482,7 @@ export default function EntrenarDia({ atleta = null }) {
   const conectado = useConexion()
   // Peso, edad y sexo propios para las calorías estimadas del cardio (con copia para usar sin señal).
   const { datos: datosCardio, cargando: cargandoDatosCardio } = useDatosCardio(usuarioId, { cache: true })
-  const { subidos } = useCola(usuarioId)
+  const { subidos, pendientes, errores } = useCola(usuarioId)
   const [guardadoEn, setGuardadoEn] = useState(null) // si se ve una copia guardada (sin conexión)
 
   useEffect(() => {
@@ -655,6 +666,7 @@ export default function EntrenarDia({ atleta = null }) {
             {atleta ? 'Lo completó' : 'Lo completaste'} el {formatearFecha(realizado.fecha)}. {atleta ? 'Podrá volver a entrenarlo' : 'Podrás volver a entrenarlo'} desde el {formatearFecha(inicioSemanaSiguienteISO())}.
           </p>
         </div>
+        <EstadoGuardado series={datosSemana.logs.length} pendientes={pendientes} errores={errores} />
         <ResumenDiaRealizado resumen={resumenHecho} nota={realizado.nota} />
         <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} userId={usuarioId} diaId={diaId} />
         <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>
@@ -814,6 +826,7 @@ export default function EntrenarDia({ atleta = null }) {
         <Link to={base} className="text-sm text-enlace">‹ {textoVolver}</Link>
         <h2 className="text-xl font-bold">{dia.nombre}</h2>
         {dia.notas && <p className="text-sm text-suave">{dia.notas}</p>}
+        <EstadoGuardado series={logsHoy.length} pendientes={pendientes} errores={errores} />
       </div>
 
       {/* Opciones A/B: solo aparece si el día tiene contenido en las dos. La opción con series de hoy bloquea la otra. */}

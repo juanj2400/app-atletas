@@ -25,7 +25,7 @@ export default function SelectorOpcion({ rutina, opciones, valor, onCambio, deta
             disabled={deshabilitada}
             onClick={() => onCambio(opcion)}
             className={`flex min-h-11 flex-col items-center justify-center rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-50 ${
-              activa ? 'border-primario bg-primario text-white' : 'border-borde'
+              activa ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'
             }`}
           >
             <span>{etiquetaOpcion(rutina, opcion)}</span>

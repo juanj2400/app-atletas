@@ -54,7 +54,7 @@ export default function CumpleanosAtletas({ atletas, hoy }) {
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                    c.esHoy ? 'bg-primario text-white' : 'border border-borde text-suave'
+                    c.esHoy ? 'bg-primario text-sobre-primario' : 'border border-borde text-suave'
                   }`}
                 >
                   {textoFaltan(c.dias)}

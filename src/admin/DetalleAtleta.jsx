@@ -302,7 +302,7 @@ export default function DetalleAtleta() {
                       type="button"
                       aria-current={pestana === p.id ? 'page' : undefined}
                       onClick={() => irA(p.id)}
-                      className={`flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm font-semibold ${pestana === p.id ? 'bg-primario text-white' : 'text-suave hover:bg-elevada hover:text-texto'}`}
+                      className={`flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm font-semibold ${pestana === p.id ? 'bg-primario text-sobre-primario' : 'text-suave hover:bg-elevada hover:text-texto'}`}
                     >
                       {p.texto}
                     </button>
@@ -341,7 +341,7 @@ export default function DetalleAtleta() {
                   aria-pressed={pestana === p.id}
                   onClick={() => irA(p.id)}
                   className={`flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl px-1 text-xs font-semibold sm:text-sm ${
-                    pestana === p.id ? 'bg-primario text-white' : 'text-suave'
+                    pestana === p.id ? 'bg-primario text-sobre-primario' : 'text-suave'
                   }`}
                 >
                   {p.texto}

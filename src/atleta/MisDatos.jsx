@@ -31,7 +31,7 @@ export default function MisDatos() {
             end={s.fin}
             className={({ isActive }) =>
               `flex min-h-11 flex-1 items-center justify-center rounded-xl text-sm font-semibold ${
-                isActive ? 'bg-primario text-white' : 'text-suave hover:bg-elevada hover:text-texto'
+                isActive ? 'bg-primario text-sobre-primario' : 'text-suave hover:bg-elevada hover:text-texto'
               }`
             }
           >

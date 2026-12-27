@@ -2,7 +2,7 @@
 // aquí para que todos los botones y campos se vean igual (y cambiarlos sea fácil).
 // El borde de los campos (borde-campo) tiene contraste a propósito: no lo bajes.
 export const CAMPO = 'min-h-11 w-full rounded-xl border border-borde-campo bg-fondo px-3 focus:border-enlace focus:outline-none focus:ring-2 focus:ring-enlace/40'
-export const BOTON = 'min-h-11 rounded-xl bg-primario px-4 font-semibold text-white transition-colors hover:bg-primario-fuerte disabled:opacity-60 disabled:hover:bg-primario'
+export const BOTON = 'min-h-11 rounded-xl bg-primario px-4 font-semibold text-sobre-primario transition-colors hover:bg-primario-fuerte disabled:opacity-60 disabled:hover:bg-primario'
 export const BOTON_SEC = 'min-h-11 rounded-xl border border-borde px-4 text-sm font-semibold transition-colors hover:bg-elevada disabled:opacity-60'
 export const TARJETA = 'rounded-2xl border border-borde bg-superficie p-4'
 // Etiquetas de disciplina de la rutina híbrida (suaves, para no competir con los botones azules).
@@ -18,4 +18,4 @@ export const CONTENIDO_ADMIN_AMPLIO = `${CONTENIDO_ADMIN} xl:max-w-7xl`
 
 // Botón de dos estados (tipo pestaña o interruptor): `activo` lo pinta de color primario. Úsalo con aria-pressed.
 export const claseToggle = (activo) =>
-  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`

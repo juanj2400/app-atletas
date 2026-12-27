@@ -14,7 +14,7 @@ const TIPOS = [
   { valor: 'mesociclos', etiqueta: 'Mesociclos' },
   { valor: 'fecha', etiqueta: 'Fecha final' },
 ]
-const claseToggle = (activo) => `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+const claseToggle = (activo) => `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`
 
 export default function PlanLargo({ objetivoInicial, plan, onCambio }) {
   const [objetivo, setObjetivo] = useState(objetivoInicial)

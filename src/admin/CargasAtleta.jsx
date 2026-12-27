@@ -56,7 +56,7 @@ function InterruptorCalibracion({ atletaId, fila }) {
 }
 
 const claseToggle = (activo) =>
-  `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+  `min-h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`
 
 // ---------------------------------------------------------------------
 // Un ejercicio: datos de carga + formulario para ajustarlos
@@ -333,7 +333,7 @@ export default function CargasAtleta({ atletaId }) {
             const activo = g.diaId === (grupos.find((x) => x.diaId === diaSel) ?? grupos[0]).diaId
             return (
               <button key={g.diaId} type="button" aria-pressed={activo} onClick={() => setDiaSel(g.diaId)}
-                className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
+                className={`min-h-11 shrink-0 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`}>
                 {g.dia}
               </button>
             )

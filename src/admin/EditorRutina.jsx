@@ -50,7 +50,7 @@ const fallo = (res) => res.error || !res.data || res.data.length === 0
 
 // Botón de selección (esquema o salto de peso). aria-pressed avisa a los lectores de pantalla si está marcado.
 const claseToggle = (activo) =>
-  `min-h-11 rounded-xl border text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+  `min-h-11 rounded-xl border text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`
 
 // ---------------------------------------------------------------------
 // Una fila de ejercicio dentro de un día
@@ -522,7 +522,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
                   aria-pressed={elegido}
                   onClick={() => cambiar('descanso', String(seg))}
                   className={`min-h-11 rounded-xl border px-1 text-sm font-semibold ${
-                    elegido ? 'border-primario bg-primario text-white' : 'border-borde text-suave'
+                    elegido ? 'border-primario bg-primario text-sobre-primario' : 'border-borde text-suave'
                   }`}
                 >
                   {textoDescanso(seg)}

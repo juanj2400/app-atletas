@@ -11,6 +11,6 @@ export const COLOR = {
   fondo: 'var(--color-superficie)',// fondo de las cajas de ayuda (tooltips)
   peso: 'var(--color-texto)',      // peso corporal
   kcal: 'var(--color-primario)',   // calorías y barras
-  linea: 'var(--color-enlace)',    // líneas de progreso (azul de enlace)
+  linea: 'var(--color-enlace)',    // líneas de progreso (color de enlace)
   alerta: 'var(--color-alerta)',   // línea de referencia del récord
 }

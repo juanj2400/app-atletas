@@ -75,7 +75,7 @@ function Opciones({ titulo, lista, valor, onElegir }) {
             aria-pressed={valor === o.valor}
             onClick={() => onElegir(o.valor)}
             className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${
-              valor === o.valor ? 'border-primario bg-primario text-white' : 'border-borde'
+              valor === o.valor ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'
             }`}
           >
             {o.etiqueta}
@@ -436,7 +436,7 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
               {DIAS_SEMANA.map((d) => (
                 <button key={d.valor} type="button" aria-pressed={g.lista.includes(d.valor)} aria-label={d.etiqueta}
                   onClick={() => alternarDia(d.valor, g.lista, g.set)}
-                  className={`min-h-11 flex-1 rounded-xl border text-sm font-semibold ${g.lista.includes(d.valor) ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
+                  className={`min-h-11 flex-1 rounded-xl border text-sm font-semibold ${g.lista.includes(d.valor) ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`}>
                   {d.corto}
                 </button>
               ))}

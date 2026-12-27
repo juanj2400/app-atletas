@@ -102,7 +102,7 @@ export default function RutinasBase() {
       <main className={`${CONTENIDO_ADMIN} flex flex-col gap-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="max-w-xl text-sm text-suave">Arma una rutina base una sola vez y asígnala a varios atletas: al asignar se ajusta a cada uno (lista negra, lesiones, equipo) y se crea en borrador. Editar la rutina de un atleta no cambia la base.</p>
-          <Link to="/admin/bases/nueva" className="flex min-h-11 items-center rounded-xl bg-primario px-4 text-sm font-semibold text-white">Nueva rutina base</Link>
+          <Link to="/admin/bases/nueva" className="flex min-h-11 items-center rounded-xl bg-primario px-4 text-sm font-semibold text-sobre-primario">Nueva rutina base</Link>
         </div>
         {error && <p role="alert" className="text-alerta">{error}</p>}
         {!error && !datos && <p role="status" className="text-suave">Cargando...</p>}

@@ -30,7 +30,7 @@ export default function Selector({ opciones, valor, onChange, vertical = false }
             onClick={() => onChange(opcion.valor)}
             className={`min-h-11 flex-1 rounded-xl border px-3 py-2 font-semibold ${
               activo
-                ? 'border-primario bg-primario text-white'
+                ? 'border-primario bg-primario text-sobre-primario'
                 : 'border-borde-campo bg-superficie text-texto'
             }`}
           >

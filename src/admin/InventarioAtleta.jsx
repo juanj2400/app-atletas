@@ -10,7 +10,7 @@ import { aNumero } from '../lib/numeros'
 import { EQUIPOS, PESO_MAX_KG, UBICACIONES } from '../lib/equipo'
 
 const claseToggle = (activo) =>
-  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`
 
 const GIMNASIO_COMPLETO = ['barra', 'rack', 'banco', 'mancuernas', 'dominadas', 'polea', 'maquina', 'disco', 'peso_corporal']
 

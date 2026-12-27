@@ -25,7 +25,7 @@ import SelectorMotor from './SelectorMotor'
 import ConfigFuerza from './ConfigFuerza'
 
 const claseToggle = (activo) =>
-  `min-h-11 rounded-xl border text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+  `min-h-11 rounded-xl border text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`
 
 const formularioDe = (motor) => ({ ...VALORES_POR_MOTOR[motor], porcentaje: '', rm: '', tiempo: String(TIEMPOS_RAPIDOS[1]), fuerzaEsquema: ESQUEMA_POR_DEFECTO, fuerzaSemana: String(SEMANA_INICIAL_POR_DEFECTO) })
 

@@ -42,7 +42,7 @@ import { COLUMNAS_PREFERENCIAS, formularioDePreferencias } from '../lib/preferen
 import { OPCIONES, etiquetaOpcion } from '../lib/opcionesRutina'
 
 const claseToggle = (activo) =>
-  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-white' : 'border-borde'}`
+  `min-h-11 rounded-xl border px-3 text-sm font-semibold ${activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`
 const PRIORIDADES = [
   { valor: 'fuerza', etiqueta: 'Fuerza' },
   { valor: 'hipertrofia', etiqueta: 'Hipertrofia' },

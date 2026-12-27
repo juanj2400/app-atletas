@@ -94,7 +94,7 @@ export default function AjusteCaloriasCheckIn({ tipo, items, onChange }) {
               {[['porciones', `Porciones (${elegido.porcion_nombre})`], ['gramos', 'Gramos']].map(([valor, etiqueta]) => (
                 <button key={valor} type="button" aria-pressed={modo === valor}
                   onClick={() => { setModo(valor); setCantidad(valor === 'porciones' ? '1' : ''); setErrorCantidad('') }}
-                  className={`min-h-11 rounded-xl border px-2 text-sm font-semibold ${modo === valor ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
+                  className={`min-h-11 rounded-xl border px-2 text-sm font-semibold ${modo === valor ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`}>
                   {etiqueta}
                 </button>
               ))}

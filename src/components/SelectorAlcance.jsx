@@ -14,7 +14,7 @@ export default function SelectorAlcance({ valor, onCambio, nombre, ayuda }) {
       <div className="grid grid-cols-2 gap-2">
         {ALCANCES.map((o) => (
           <label key={o.valor}
-            className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-base font-semibold ${valor === o.valor ? 'border-primario bg-primario text-white' : 'border-borde'}`}>
+            className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-base font-semibold ${valor === o.valor ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'}`}>
             <input type="radio" name={nombre} value={o.valor} checked={valor === o.valor}
               onChange={() => onCambio(o.valor)} className="sr-only" />
             {o.etiqueta}

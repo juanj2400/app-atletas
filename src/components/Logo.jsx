@@ -4,8 +4,8 @@ export function Marca({ tamano = 32, className = '' }) {
   return (
     <svg width={tamano} height={tamano} viewBox="0 0 100 100" aria-hidden="true" className={className}>
       <rect width="100" height="100" rx="22" className="fill-primario" />
-      <path d="M22 70 L38 38 L50 58 L72 28" fill="none" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" className="stroke-white" />
-      <circle cx="78" cy="22" r="6" className="fill-white" />
+      <path d="M22 70 L38 38 L50 58 L72 28" fill="none" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" className="stroke-sobre-primario" />
+      <circle cx="78" cy="22" r="6" className="fill-sobre-primario" />
     </svg>
   )
 }

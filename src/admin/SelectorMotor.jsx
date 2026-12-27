@@ -25,7 +25,7 @@ export default function SelectorMotor({ opciones, valor, onCambio, sugerido = nu
               disabled={!o.disponible}
               onClick={() => onCambio(o.valor)}
               className={`flex min-h-11 flex-col items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold disabled:opacity-40 ${
-                activo ? 'border-primario bg-primario text-white' : 'border-borde'
+                activo ? 'border-primario bg-primario text-sobre-primario' : 'border-borde'
               }`}
             >
               <span>{o.titulo}</span>

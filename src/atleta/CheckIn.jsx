@@ -207,7 +207,7 @@ export default function CheckIn() {
       <button
         type="submit"
         disabled={guardando}
-        className="min-h-11 rounded-xl bg-primario px-4 font-semibold text-white disabled:opacity-60 md:col-span-2"
+        className="min-h-11 rounded-xl bg-primario px-4 font-semibold text-sobre-primario disabled:opacity-60 md:col-span-2"
       >
         {guardando ? 'Guardando...' : 'Guardar check-in'}
       </button>

@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Resumen al terminar el día
+- `feat`: en el día realizado, `LogrosDelDia` muestra series, kg movidos, días realizados en la semana y las mejores marcas (`v_athlete_prs`) logradas en ese día. Sin SQL.
+
 ## 2026-12-27 — Entrenar y Mi rutina más claros
 - `feat`: `Entrenar` marca los días «A medias» con sus series guardadas y «Seguir»; `EntrenarDia` muestra la barra de ejercicios terminados; campos de peso, repeticiones y tiempo más grandes. Sin SQL.
 

@@ -50,6 +50,7 @@ import { estadoEjercicio, resumenDiaRealizado, resumenRutinaDia, seriesObjetivoD
 import { musculosPorEjercicio } from '../lib/queDeboSentir'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, ETIQUETA_HALTEROFILIA, ETIQUETA_MUSCULACION } from '../lib/estilos'
 import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
+import LogrosDelDia from '../components/LogrosDelDia'
 import SeccionCardioAtleta from '../components/SeccionCardioAtleta'
 import { useDatosCardio } from '../lib/cargarDatosCardio'
 
@@ -667,6 +668,7 @@ export default function EntrenarDia({ atleta = null }) {
           </p>
         </div>
         <EstadoGuardado series={datosSemana.logs.length} pendientes={pendientes} errores={errores} />
+        <LogrosDelDia usuarioId={usuarioId} logs={datosSemana.logs} ejercicioIds={[...new Set(filasDia.map((f) => f.exercise_id))]} />
         <ResumenDiaRealizado resumen={resumenHecho} nota={realizado.nota} />
         <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} userId={usuarioId} diaId={diaId} />
         <Link to={base} className={`${BOTON_SEC} flex items-center justify-center`}>

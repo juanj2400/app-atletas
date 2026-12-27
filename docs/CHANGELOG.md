@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Lista de atletas con resumen del día
+- `feat`: `ListaAtletas` muestra activos, cuántos completaron su día hoy y con alertas, y un botón «Registrar» por atleta. Sin SQL.
+
 ## 2026-12-27 — Nutrición del atleta: el día de un vistazo
 - `style`: el total del menú de hoy sube encima de las comidas, con barras de calorías y macros frente al objetivo del día. Sin SQL.
 

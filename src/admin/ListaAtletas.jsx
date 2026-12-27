@@ -31,6 +31,14 @@ export default function ListaAtletas() {
   const [alertas, setAlertas] = useState(new Map()) // id del atleta -> alertas de progresión
   const [errorAlertas, setErrorAlertas] = useState(false)
   const [soloAlertas, setSoloAlertas] = useState(false)
+  const [completaronHoy, setCompletaronHoy] = useState(null) // Set de ids; null = aún sin dato
+
+  // Quién completó su día hoy. Si falla, queda «—».
+  useEffect(() => {
+    supabase.from('routine_day_completions').select('user_id').eq('fecha', hoy).then(({ data, error }) => {
+      if (!error) setCompletaronHoy(new Set(data.map((c) => c.user_id)))
+    })
+  }, [hoy])
 
   useEffect(() => {
     supabase
@@ -54,6 +62,11 @@ export default function ListaAtletas() {
   }, [])
 
   const activos = atletas.filter((a) => a.activo !== false)
+  const cifras = [
+    ['Activos', activos.length],
+    ['Completaron hoy', completaronHoy ? activos.filter((a) => completaronHoy.has(a.id)).length : '—'],
+    ['Con alertas', errorAlertas ? '—' : activos.filter((a) => alertas.has(a.id)).length],
+  ]
   // El buscador solo filtra el listado (los cumpleaños siguen mostrando a todos los activos).
   const conNovedades = atletas.filter((a) => hayNovedades(novedades.get(a.id))).length
   const visibles = filtrarAtletasPorNombre(atletas, busqueda)
@@ -130,6 +143,16 @@ export default function ListaAtletas() {
           {!cargando && !error && atletas.length === 0 && (
             <p className="text-suave">Aún no hay atletas registrados.</p>
           )}
+          {!cargando && !error && atletas.length > 0 && (
+            <dl className="mb-3 grid grid-cols-3 gap-2">
+              {cifras.map(([texto, valor]) => (
+                <div key={texto} className="flex flex-col-reverse rounded-2xl border border-borde bg-superficie p-3 text-center">
+                  <dt className="text-xs text-suave">{texto}</dt>
+                  <dd className="text-3xl font-bold text-enlace">{valor}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {!ancho && filtros}
           {!cargando && !error && atletas.length > 0 && visibles.length === 0 && (
             <p className="mb-3 text-suave">
@@ -138,12 +161,12 @@ export default function ListaAtletas() {
           )}
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {visibles.map((a) => (
-              <li key={a.id}>
+              <li key={a.id} className="flex items-stretch gap-2">
                 {/* Las comillas invertidas (`...`) permiten insertar variables con ${...}.
                     Resultado: /admin/atletas/3f2a-... */}
                 <Link
                   to={`/admin/atletas/${a.id}`}
-                  className="flex items-center justify-between rounded-2xl border border-borde bg-superficie p-3 transition-colors hover:bg-elevada"
+                  className="flex min-w-0 flex-1 items-center justify-between rounded-2xl border border-borde bg-superficie p-3 transition-colors hover:bg-elevada"
                 >
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 font-semibold">
@@ -156,11 +179,18 @@ export default function ListaAtletas() {
                       </p>
                     )}
                     {alertas.has(a.id) && <p className="text-sm text-alerta">{textoAlertasLista(alertas.get(a.id))}</p>}
-                    <p className="text-sm text-suave">{a.email}</p>
+                    {completaronHoy?.has(a.id) && <p className="text-sm font-semibold text-exito">Completó su día hoy ✓</p>}
+                    <p className="truncate text-sm text-suave">{a.email}</p>
                     {a.activo === false && <p className="text-sm text-alerta">Acceso desactivado</p>}
                   </div>
                   <span className="text-xl text-enlace" aria-hidden="true">›</span>
                 </Link>
+                {a.activo !== false && (
+                  <Link to={`/admin/atletas/${a.id}/entrenar`} aria-label={`Registrar entrenamiento de ${a.nombre_completo || a.email}`}
+                    className="flex items-center rounded-2xl bg-primario px-3 text-sm font-semibold text-sobre-primario">
+                    Registrar
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

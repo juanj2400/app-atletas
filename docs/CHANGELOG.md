@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Entrenar y Mi rutina más claros
+- `feat`: `Entrenar` marca los días «A medias» con sus series guardadas y «Seguir»; `EntrenarDia` muestra la barra de ejercicios terminados; campos de peso, repeticiones y tiempo más grandes. Sin SQL.
+
 ## 2026-12-27 — Nuevo diseño del inicio de sesión
 - `style`: `PaginaCentrada` (login, recuperar, restablecer y avisos) con pantalla dividida en computador y barras de progreso en celular; marca «My**Progress**»; login sin tarjeta y campos más altos. Sin SQL.
 

@@ -346,24 +346,24 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor={`p-${fila.id}`} className="text-sm text-suave">Peso (kg)</label>
-                <input id={`p-${fila.id}`} inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+                <input id={`p-${fila.id}`} inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setError('') }} className={`${CAMPO} min-h-16 text-center text-3xl font-bold`} />
               </div>
               {esIso ? (
                 <div>
                   <label htmlFor={`t-${fila.id}`} className="text-sm text-suave">Tiempo (s)</label>
-                  <input id={`t-${fila.id}`} inputMode="numeric" value={tiempo} onChange={(e) => { setTiempo(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+                  <input id={`t-${fila.id}`} inputMode="numeric" value={tiempo} onChange={(e) => { setTiempo(e.target.value); setError('') }} className={`${CAMPO} min-h-16 text-center text-3xl font-bold`} />
                 </div>
               ) : (
                 <div>
                   <label htmlFor={`r-${fila.id}`} className="text-sm text-suave">Reps</label>
-                  <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+                  <input id={`r-${fila.id}`} inputMode="numeric" value={reps} onChange={(e) => { setReps(e.target.value); setError('') }} className={`${CAMPO} min-h-16 text-center text-3xl font-bold`} />
                 </div>
               )}
             </div>
             {pideFallos && (
               <div>
                 <label htmlFor={`f-${fila.id}`} className="text-sm text-suave">Repeticiones falladas (vacío = ninguna)</label>
-                <input id={`f-${fila.id}`} inputMode="numeric" value={fallos} onChange={(e) => { setFallos(e.target.value); setError('') }} className={`${CAMPO} text-lg font-semibold`} />
+                <input id={`f-${fila.id}`} inputMode="numeric" value={fallos} onChange={(e) => { setFallos(e.target.value); setError('') }} className={`${CAMPO} min-h-16 text-center text-3xl font-bold`} />
               </div>
             )}
             {!abierto && error && <p role="alert" className="text-sm text-alerta">{error}</p>}
@@ -826,6 +826,14 @@ export default function EntrenarDia({ atleta = null }) {
         <Link to={base} className="text-sm text-enlace">‹ {textoVolver}</Link>
         <h2 className="text-xl font-bold">{dia.nombre}</h2>
         {dia.notas && <p className="text-sm text-suave">{dia.notas}</p>}
+        {resumen.total > 0 && (
+          <div className="my-2">
+            <p className="text-sm font-semibold">{resumen.total - resumen.pendientes} de {resumen.total} {resumen.total === 1 ? 'ejercicio' : 'ejercicios'}</p>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-hundido" role="progressbar" aria-label="Ejercicios terminados" aria-valuemin={0} aria-valuemax={resumen.total} aria-valuenow={resumen.total - resumen.pendientes}>
+              <div className="h-full rounded-full bg-primario" style={{ width: `${((resumen.total - resumen.pendientes) / resumen.total) * 100}%` }} />
+            </div>
+          </div>
+        )}
         <EstadoGuardado series={logsHoy.length} pendientes={pendientes} errores={errores} />
       </div>
 

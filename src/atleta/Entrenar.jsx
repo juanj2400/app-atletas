@@ -14,7 +14,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { TARJETA } from '../lib/estilos'
-import { formatearFecha, inicioSemanaISO } from '../lib/fechas'
+import { formatearFecha, inicioDeFechaISO, inicioSemanaISO } from '../lib/fechas'
 import { textoBloques } from '../lib/bloques'
 import { conteoOpcion, etiquetaOpcion, filasDeOpcion, opcionesDelDia, textoConteo, textoOpcionHecha } from '../lib/opcionesRutina'
 import { useHoy } from '../lib/useHoy'
@@ -38,6 +38,8 @@ export default function Entrenar({ atleta = null }) {
   const [rutina, setRutina] = useState(null)
   // Días de la rutina que ya terminó ESTA semana (lunes a domingo, fecha local)
   const [realizados, setRealizados] = useState([])
+  // Series anotadas esta semana (para marcar los días «a medias»)
+  const [series, setSeries] = useState([])
   // Semana de descarga en curso (null si no hay); el entrenador la activa desde la ficha
   const [descarga, setDescarga] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -56,7 +58,7 @@ export default function Entrenar({ atleta = null }) {
     let cancelado = false
     // Con internet se lee de Supabase y se guarda copia; sin él se usa la última copia (cargarConCache).
     cargarConCache(usuarioId, 'entrenar', async () => {
-      const [res, comp, des] = await Promise.all([
+      const [res, comp, des, log] = await Promise.all([
         supabase
           .from('routines')
           .select('id, nombre, objetivo, notas, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque, opcion ), routine_cardio ( id, opcion ) )')
@@ -69,10 +71,15 @@ export default function Entrenar({ atleta = null }) {
           .eq('user_id', usuarioId)
           .eq('semana_inicio', semana),
         cargarDescargaVigente(usuarioId, hoy),
+        supabase
+          .from('routine_logs')
+          .select('id, routine_exercise_id')
+          .eq('user_id', usuarioId)
+          .gte('realizado_en', inicioDeFechaISO(semana)),
       ])
       const errorBD = res.error ?? comp.error ?? des.errorBD
       if (errorBD) return { error: errorBD }
-      return { rutina: res.data, realizados: comp.data, descarga: des.descarga, semanaCache: semana }
+      return { rutina: res.data, realizados: comp.data, descarga: des.descarga, series: log.data ?? [], semanaCache: semana }
     }).then(async (r) => {
       const cola = await leerCola(usuarioId) // días terminados sin señal que aún no suben
       if (cancelado) return
@@ -85,6 +92,11 @@ export default function Entrenar({ atleta = null }) {
         // Los días realizados de una copia vieja solo valen si es la misma semana
         setRealizados(unirDiasPendientes(r.semanaCache === semana ? r.realizados : [], cola, semana))
         setDescarga(descargaVigenteHoy(r.descarga, hoy))
+        // Se suman las series que siguen sin subir (sin repetir las que ya están en la base).
+        const porId = new Map((r.semanaCache === semana ? r.series ?? [] : []).map((s) => [s.id, s]))
+        cola.filter((i) => i.tipo === 'serie' && i.payload.realizado_en >= inicioDeFechaISO(semana))
+          .forEach((i) => porId.set(i.payload.id, i.payload))
+        setSeries([...porId.values()])
         setGuardadoEn(r.desdeCache ? r.guardadoEn : null)
         setError('')
       }
@@ -146,7 +158,7 @@ export default function Entrenar({ atleta = null }) {
             <span className="font-semibold">{hechos} de {dias.length} días realizados</span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-hundido" role="progressbar" aria-label="Días realizados esta semana" aria-valuemin={0} aria-valuemax={dias.length} aria-valuenow={hechos}>
-            <div className="h-full rounded-full bg-exito" style={{ width: `${dias.length ? (hechos / dias.length) * 100 : 0}%` }} />
+            <div className="h-full rounded-full bg-primario" style={{ width: `${dias.length ? (hechos / dias.length) * 100 : 0}%` }} />
           </div>
         </div>
       </div>
@@ -177,9 +189,11 @@ export default function Entrenar({ atleta = null }) {
               </li>
             )
           }
+          const idsDia = new Set(d.routine_exercises.map((f) => f.id))
+          const anotadas = series.filter((s) => idsDia.has(s.routine_exercise_id)).length
           return (
           <li key={d.id}>
-            <Link to={`${base}/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between transition-colors hover:bg-elevada`}>
+            <Link to={`${base}/${d.id}`} className={`${TARJETA} flex h-full items-center justify-between gap-2 transition-colors hover:bg-elevada ${anotadas > 0 ? 'border-primario' : ''}`}>
               <div>
                 <p className="font-semibold">{d.nombre}</p>
                 {opcionesDia.length > 1 ? (
@@ -195,8 +209,11 @@ export default function Entrenar({ atleta = null }) {
                   </p>
                 )}
                 {d.notas && <p className="text-sm text-suave">{d.notas}</p>}
+                {anotadas > 0 && <p className="text-sm font-semibold text-enlace">A medias: {anotadas} {anotadas === 1 ? 'serie guardada' : 'series guardadas'}</p>}
               </div>
-              <span className="text-xl text-enlace" aria-hidden="true">›</span>
+              {anotadas > 0
+                ? <span className="whitespace-nowrap font-bold text-enlace">Seguir ›</span>
+                : <span className="text-xl text-enlace" aria-hidden="true">›</span>}
             </Link>
           </li>
           )

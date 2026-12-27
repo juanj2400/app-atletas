@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Elegir y ordenar los días en el generador
+- `feat`: en «Nueva rutina base» se elige el tipo de cada día (empuje, tirón, torso, pierna, cuerpo completo) y se reordenan. Sin SQL.
+
 ## 2026-12-27 — Iconos de la app instalada
 - `style`: iconos PWA y `apple-touch-icon` en amarillo y negro. Sin SQL.
 

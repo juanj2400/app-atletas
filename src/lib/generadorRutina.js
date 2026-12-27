@@ -132,6 +132,21 @@ export const PLANTILLAS_DIAS = {
   6: [EMPUJE, TIRON, PIERNA, EMPUJE, TIRON, PIERNA_B],
 }
 
+// Tipos de día que el entrenador puede elegir y ordenar a su gusto (si no elige, vale PLANTILLAS_DIAS).
+export const TIPOS_DIA = [
+  { valor: 'empuje', etiqueta: 'Empuje', plantilla: EMPUJE },
+  { valor: 'tiron', etiqueta: 'Tirón', plantilla: TIRON },
+  { valor: 'torso', etiqueta: 'Torso (pecho primero)', plantilla: TORSO },
+  { valor: 'torso_b', etiqueta: 'Torso (espalda primero)', plantilla: TORSO_B },
+  { valor: 'pierna', etiqueta: 'Pierna (cuádriceps)', plantilla: PIERNA },
+  { valor: 'pierna_b', etiqueta: 'Pierna (glúteo e isquios)', plantilla: PIERNA_B },
+  { valor: 'full', etiqueta: 'Cuerpo completo A', plantilla: FULL },
+  { valor: 'full_b', etiqueta: 'Cuerpo completo B', plantilla: FULL_B },
+]
+
+// El tipo que trae por defecto cada posición.
+export const tiposPorDefecto = (dias) => (PLANTILLAS_DIAS[dias] ?? []).map((p) => TIPOS_DIA.find((t) => t.plantilla === p).valor)
+
 const MARCAS_VALIDAS_KG = { min: 1, max: 1000 }
 
 const sinTildes = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -314,7 +329,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       if (ej) usados.add(ej.id)
     }
   }
-  const plantilla = PLANTILLAS_DIAS[dias]
+  const plantilla = PLANTILLAS_DIAS[dias].map((porDefecto, i) => TIPOS_DIA.find((t) => t.valor === entrada.tiposDia?.[i])?.plantilla ?? porDefecto)
 
   // Espacios de cada día (copias): primero se ubican los ejercicios que el entrenador quiere incluir; después, con la
   // preferencia «compuestos», los espacios de aislamiento de músculos grandes pasan a compuestos secundarios.

@@ -21,7 +21,7 @@ import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO } from '../lib/fechas'
 import { cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
 import { umbralesDe } from '../lib/umbralesVolumen'
-import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
+import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
@@ -129,6 +129,7 @@ function entradaGenerador(f, datos, variacion) {
   return {
       nombre: f.nombre,
       diasSemana: f.diasSemana,
+      tiposDia: f.tiposDia,
       prioridad: f.prioridad,
       musculosPrioritarios: [],
       objetivosSeries: objetivosDe(f.objetivos),
@@ -163,7 +164,7 @@ export default function AsistenteRutina() {
   const [sinGuardar, setSinGuardar] = useState(null) // id de la rutina creada si las respuestas no se pudieron guardar
 
   const [f, setF] = useState({
-    nombre: '', diasSemana: 4, prioridad: 'equilibrado', objetivos: {}, nivel: 'intermedio', articulaciones: null,
+    nombre: '', diasSemana: 4, tiposDia: null, prioridad: 'equilibrado', objetivos: {}, nivel: 'intermedio', articulaciones: null,
     haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
@@ -274,6 +275,20 @@ export default function AsistenteRutina() {
   const usar = (p) => { setPlantilla(p); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }
   const quitarPlantilla = () => { setPlantilla(null); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }
 
+  // Cambiar los días o su tipo arma otra propuesta: los ajustes van por posición, así que se descartan.
+  function cambiarDias(cambio) {
+    if (Object.keys(ajustes).length > 0 && !window.confirm('Se perderán los cambios que hiciste a mano en los ejercicios. ¿Continuar?')) return
+    setAjustes({})
+    setVariacion({ descartados: [], fijados: [] })
+    Object.entries(cambio).forEach(([campo, valor]) => poner(campo, valor))
+  }
+  const tiposDia = f.tiposDia ?? tiposPorDefecto(f.diasSemana)
+  const ponerTipo = (i, valor) => cambiarDias({ tiposDia: tiposDia.map((t, k) => (k === i ? valor : t)) })
+  const moverDia = (i, delta) => {
+    const nuevo = [...tiposDia]
+    ;[nuevo[i], nuevo[i + delta]] = [nuevo[i + delta], nuevo[i]]
+    cambiarDias({ tiposDia: nuevo })
+  }
   const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
   const [agregando, setAgregando] = useState(null) // `${día}|${opción}` mientras se elige un ejercicio para añadir
   const quitarFila = (clave) => {
@@ -449,7 +464,7 @@ export default function AsistenteRutina() {
             <p className="text-sm text-suave">Días de entrenamiento por semana</p>
             <div className="grid grid-cols-5 gap-2" role="group" aria-label="Días por semana">
               {Array.from({ length: MAX_DIAS - MIN_DIAS + 1 }, (_, i) => MIN_DIAS + i).map((n) => (
-                <button key={n} type="button" aria-pressed={f.diasSemana === n} onClick={() => poner('diasSemana', n)} className={claseToggle(f.diasSemana === n)}>{n}</button>
+                <button key={n} type="button" aria-pressed={f.diasSemana === n} onClick={() => cambiarDias({ diasSemana: n, tiposDia: null })} className={claseToggle(f.diasSemana === n)}>{n}</button>
               ))}
             </div>
             <p className="text-sm text-suave">Objetivo</p>
@@ -459,6 +474,23 @@ export default function AsistenteRutina() {
               ))}
             </div>
           </Seccion>
+
+          {!plantilla && (
+            <Seccion titulo="Orden de los días" ayuda="Elige qué se entrena cada día y súbelo o bájalo. La propuesta cambia al instante.">
+              <ol className="flex flex-col gap-2">
+                {tiposDia.map((tipo, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="w-12 shrink-0 text-sm font-semibold">Día {i + 1}</span>
+                    <select aria-label={`Tipo del día ${i + 1}`} value={tipo} onChange={(e) => ponerTipo(i, e.target.value)} className={`${CAMPO} min-w-0 flex-1`}>
+                      {TIPOS_DIA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
+                    </select>
+                    <button type="button" onClick={() => moverDia(i, -1)} disabled={i === 0} aria-label={`Subir el día ${i + 1}`} className={BOTON_SEC}>↑</button>
+                    <button type="button" onClick={() => moverDia(i, 1)} disabled={i === tiposDia.length - 1} aria-label={`Bajar el día ${i + 1}`} className={BOTON_SEC}>↓</button>
+                  </li>
+                ))}
+              </ol>
+            </Seccion>
+          )}
 
 
           <Seccion titulo="Series por grupo muscular" ayuda={`Elige cómo quieres cada músculo. Auto = ${porDefecto} series por semana (según el objetivo). Mantener y Crecer fijan un rango (referencia de tu nivel) que puedes editar. El asistente completa o recorta para quedar dentro del rango.`}>

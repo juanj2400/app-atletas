@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Nuevo diseño del inicio de sesión
+- `style`: `PaginaCentrada` (login, recuperar, restablecer y avisos) con pantalla dividida en computador y barras de progreso en celular; marca «My**Progress**»; login sin tarjeta y campos más altos. Sin SQL.
+
 ## 2026-12-26 — Paleta negro y amarillo, y estado de guardado
 - `style`: tokens de `src/index.css` (negro/amarillo; avisos naranja rojizo), nuevo `text-sobre-primario` sobre fondos amarillos, `theme-color` y favicon.
 - `feat`: `EntrenarDia` muestra si todo está guardado o cuántos registros faltan por subir. Sin SQL.

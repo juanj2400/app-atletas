@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import PaginaCentrada from '../components/PaginaCentrada'
-import { BOTON, CAMPO, TARJETA } from '../lib/estilos'
+import { BOTON, CAMPO } from '../lib/estilos'
 
 // Supabase devuelve errores en inglés; los traducimos para el atleta.
 function traducirError(error) {
@@ -50,13 +50,14 @@ export default function Login() {
   return (
     <PaginaCentrada>
       <div className="text-center">
-        <h1 className="text-xl font-bold">Inicia sesión</h1>
+        <h1 className="text-2xl font-bold lg:hidden">Cada serie cuenta.</h1>
+        <h1 className="hidden text-2xl font-bold lg:block">Inicia sesión</h1>
         <p className="mt-1 text-sm text-suave">
           Ve tu plan y registra tu entrenamiento.
         </p>
       </div>
 
-      <form onSubmit={manejarEnvio} className={`${TARJETA} flex flex-col gap-3 p-5 shadow-lg shadow-black/20`}>
+      <form onSubmit={manejarEnvio} className="flex flex-col gap-3">
         <label htmlFor="email" className="text-sm font-medium text-suave">Correo</label>
         <input
           id="email"
@@ -65,7 +66,7 @@ export default function Login() {
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={CAMPO}
+          className={`${CAMPO} min-h-14`}
         />
 
         <label htmlFor="password" className="text-sm font-medium text-suave">Contraseña</label>
@@ -77,7 +78,7 @@ export default function Login() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={`${CAMPO} pr-24`}
+            className={`${CAMPO} min-h-14 pr-24`}
           />
           <button
             type="button"
@@ -95,7 +96,7 @@ export default function Login() {
 
         {error && <p role="alert" className="rounded-xl border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm text-alerta">{error}</p>}
 
-        <button type="submit" disabled={enviando} className={`${BOTON} mt-1`}>
+        <button type="submit" disabled={enviando} className={`${BOTON} mt-1 min-h-14 text-lg`}>
           {enviando ? 'Entrando...' : 'Entrar'}
         </button>
       </form>

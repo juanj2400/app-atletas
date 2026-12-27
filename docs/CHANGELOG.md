@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Nueva rutina base más cómoda en computador
+- `feat`: desde 1280 px, «Series por músculo» y la proyección van en una columna fija a la derecha. Sin SQL.
+- `change`: se quitan «Nivel» y «Articulaciones a cuidar» de la rutina base (queda nivel intermedio y sin articulaciones marcadas). Las lesiones del atleta se siguen aplicando al asignarle una plantilla.
+
 ## 2026-12-27 — Resumen al terminar el día
 - `feat`: en el día realizado, `LogrosDelDia` muestra series, kg movidos, días realizados en la semana y las mejores marcas (`v_athlete_prs`) logradas en ese día. Sin SQL.
 

@@ -19,8 +19,8 @@ import { MODALIDADES } from '../lib/cardio'
 import { IMPACTOS_CARDIO, MAX_DIAS_CARDIO, MOMENTOS_CARDIO, OBJETIVOS_CARDIO } from '../lib/planCardio'
 import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO } from '../lib/fechas'
-import { ARTICULACIONES, cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
-import { NIVELES, umbralesDe } from '../lib/umbralesVolumen'
+import { cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
+import { umbralesDe } from '../lib/umbralesVolumen'
 import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, SERIES_SEMANALES, generarRutina } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
@@ -440,7 +440,7 @@ export default function AsistenteRutina() {
   return (
     <MarcoAdmin>
       <Encabezado titulo={modoBase ? 'Nueva rutina base' : `Asignar «${plantilla.nombre}» · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver={textoVolverA} />
-      <main className={`${CONTENIDO_ADMIN} grid gap-4 ${modoBase ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : ''}`}>
+      <main className={`${CONTENIDO_ADMIN} grid gap-4 ${modoBase ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:max-w-[100rem] xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_minmax(0,21rem)]' : ''}`}>
         {/* ------------------ Zona 1: respuestas ------------------ */}
         {modoBase && <div className="flex flex-col gap-4">
           <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
@@ -460,30 +460,8 @@ export default function AsistenteRutina() {
             </div>
           </Seccion>
 
-          <Seccion titulo="Nivel y articulaciones" ayuda="El nivel pone topes de series semanales. Las articulaciones marcadas descartan ejercicios por su nombre: no es criterio médico, revisa la rutina.">
-            {datos.estadoPreferencias === 'cargadas' && <p role="status" className="text-sm text-suave">Nivel, articulaciones y cardio precargados de la última vez.</p>}
-            {datos.estadoPreferencias === 'error' && <p role="alert" className="text-sm text-alerta">No se pudieron cargar las respuestas guardadas. Puedes crear la rutina, pero estas respuestas no se guardarán.</p>}
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Nivel de experiencia">
-              {NIVELES.map((n) => (
-                <button key={n.valor} type="button" aria-pressed={f.nivel === n.valor} onClick={() => poner('nivel', n.valor)} className={claseToggle(f.nivel === n.valor)}>{n.etiqueta}</button>
-              ))}
-            </div>
-            <p className="text-sm text-suave">
-              Articulaciones a cuidar{datos.lesiones.length > 0 && ` · lesiones activas: ${datos.lesiones.map((l) => l.zona).join(', ')}`}
-            </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Articulaciones a cuidar">
-              {ARTICULACIONES.map((z) => {
-                const marcadas = f.articulaciones ?? zonasDeLesiones(datos.lesiones)
-                const activo = marcadas.includes(z.valor)
-                return (
-                  <button key={z.valor} type="button" aria-pressed={activo} className={claseToggle(activo)}
-                    onClick={() => poner('articulaciones', activo ? marcadas.filter((v) => v !== z.valor) : [...marcadas, z.valor])}>{z.etiqueta}</button>
-                )
-              })}
-            </div>
-          </Seccion>
 
-          <Seccion titulo="Series por grupo muscular" ayuda={`Elige cómo quieres cada músculo. Auto = ${porDefecto} series por semana (según objetivo y nivel). Mantener y Crecer fijan un rango (referencia de tu nivel) que puedes editar. El asistente completa o recorta para quedar dentro del rango.`}>
+          <Seccion titulo="Series por grupo muscular" ayuda={`Elige cómo quieres cada músculo. Auto = ${porDefecto} series por semana (según el objetivo). Mantener y Crecer fijan un rango (referencia de tu nivel) que puedes editar. El asistente completa o recorta para quedar dentro del rango.`}>
             <ul className="flex flex-col gap-3">
               {datos.grupos.map((g) => {
                 const o = f.objetivos[g.codigo]
@@ -672,7 +650,7 @@ export default function AsistenteRutina() {
         </div>}
 
         {/* ------------------ Zonas 2 y 3: vista previa y avisos ------------------ */}
-        <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
+        <div className={`flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start ${modoBase ? 'xl:static' : ''}`}>
           <section className={`${TARJETA} flex flex-col gap-3`} aria-label="Vista previa de la rutina">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -760,6 +738,32 @@ export default function AsistenteRutina() {
             </section>
           )}
 
+          {rutina.dias.some((d) => d.ejercicios.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
+            <details className="rounded-xl border border-borde p-3">
+              <summary className="min-h-11 cursor-pointer font-semibold">Plan por semanas (fuerza y halterofilia)</summary>
+              <div className="mt-3">
+                <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
+                  <PlanSemanas
+                    rutina={{
+                      id: 'propuesta',
+                      routine_days: rutina.dias.map((d, i) => ({
+                        id: `d${i}`, nombre: d.nombre,
+                        routine_exercises: d.ejercicios.map((f, k) => ({ ...f, id: ajustada.claves[i][k], exercises: { nombre: nombres.get(f.exercise_id) ?? 'Ejercicio' } })),
+                      })),
+                    }}
+                    onLocal={({ planes, meta }) => setAjustes((x) => ({
+                      ...x, ...(meta ? { __meta: meta } : {}),
+                      ...Object.fromEntries(Object.entries(planes).map(([clave, plan]) => [clave, { ...x[clave], plan }])),
+                    }))}
+                  />
+                </Suspense>
+              </div>
+            </details>
+          )}
+        </div>
+
+        {/* ------------------ Volumen y proyección: a un lado y siempre a la vista en pantallas anchas ------------------ */}
+        <div className={`flex flex-col gap-4 ${modoBase ? 'lg:col-start-2 xl:sticky xl:top-4 xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto' : ''}`}>
           <section className={`${TARJETA} flex flex-col gap-2`} aria-label="Volumen semanal">
             <h2 className="font-bold">Series por músculo (opción A)</h2>
             <ul className="flex flex-col gap-1 text-sm">
@@ -788,28 +792,6 @@ export default function AsistenteRutina() {
             </ul>
             <p className="text-xs text-suave">Real / objetivo. Los compuestos reparten su volumen entre varios músculos (las indirectas cuentan la mitad). Se actualiza al cambiar series, ejercicios o reemplazos. Es una guía de partida: tu criterio manda.</p>
           </section>
-          {rutina.dias.some((d) => d.ejercicios.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
-            <details className="rounded-xl border border-borde p-3">
-              <summary className="min-h-11 cursor-pointer font-semibold">Plan por semanas (fuerza y halterofilia)</summary>
-              <div className="mt-3">
-                <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
-                  <PlanSemanas
-                    rutina={{
-                      id: 'propuesta',
-                      routine_days: rutina.dias.map((d, i) => ({
-                        id: `d${i}`, nombre: d.nombre,
-                        routine_exercises: d.ejercicios.map((f, k) => ({ ...f, id: ajustada.claves[i][k], exercises: { nombre: nombres.get(f.exercise_id) ?? 'Ejercicio' } })),
-                      })),
-                    }}
-                    onLocal={({ planes, meta }) => setAjustes((x) => ({
-                      ...x, ...(meta ? { __meta: meta } : {}),
-                      ...Object.fromEntries(Object.entries(planes).map(([clave, plan]) => [clave, { ...x[clave], plan }])),
-                    }))}
-                  />
-                </Suspense>
-              </div>
-            </details>
-          )}
           <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando proyección…</p>}>
             <ProyeccionRutina
               dias={rutina.dias}

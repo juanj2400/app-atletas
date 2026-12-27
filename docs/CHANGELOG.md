@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Mejor uso del espacio en computador
+- `style`: desde 1280 px el contenido llega a 100rem; editor de rutina, comidas, biblioteca y alimentos muestran la guía o los filtros en una columna fija; notas, usuarios y listas base usan varias columnas. Sin SQL.
+
 ## 2026-12-27 — Filtros por categoría y pliometría
 - `feat`: la biblioteca y el selector de ejercicios filtran por Básicos, Aislados, Halterofilia, Estiramientos y Pliometría (`lib/filtrosEjercicio.js`, `FiltroCategoria`).
 - `db`: 11 ejercicios de pliometría, sin músculos (no suman volumen ni los elige el asistente). **SQL: `migracion_81_pliometria.sql`.**

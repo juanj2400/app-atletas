@@ -204,8 +204,8 @@ export default function Ejercicios() {
         </p>
 
         {/* Escritorio: «Nuevo ejercicio» siempre a la izquierda (fijo al hacer scroll) y la lista a la derecha. */}
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <aside aria-label="Nuevo ejercicio" className="lg:sticky lg:top-4">
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6 xl:grid-cols-[19rem_minmax(0,1fr)_16rem] xl:grid-rows-none">
+          <aside aria-label="Nuevo ejercicio" className="lg:sticky lg:top-4 lg:row-span-2 xl:row-span-1">
             {formEj !== 'nuevo' && (
               <button type="button" onClick={() => setFormEj('nuevo')} className={`${BOTON} w-full lg:hidden`}>Nuevo ejercicio</button>
             )}
@@ -219,11 +219,11 @@ export default function Ejercicios() {
             </div>
           </aside>
 
-          <section className="flex min-w-0 flex-col gap-3" aria-label="Lista de ejercicios">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div role="search" aria-label="Filtros de ejercicios" className="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:sticky xl:top-4 xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 xl:flex-col xl:items-stretch">
               <input
                 value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar ejercicio..." aria-label="Buscar ejercicio" className={`${CAMPO} md:min-w-48 md:flex-1`}
+                placeholder="Buscar ejercicio..." aria-label="Buscar ejercicio" className={`${CAMPO} md:min-w-48 md:flex-1 xl:flex-none`}
               />
               <label className="flex min-h-11 items-center gap-2 text-sm text-suave">
                 <input type="checkbox" checked={soloSin} onChange={(e) => setSoloSin(e.target.checked)} />
@@ -240,7 +240,9 @@ export default function Ejercicios() {
             </div>
 
             <FiltroCategoria ejercicios={ejercicios.filter((e) => verEliminados || !e.eliminado)} valor={categoria} onCambiar={setCategoria} />
+          </div>
 
+          <section className="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:row-start-1" aria-label="Lista de ejercicios">
             {cargando && <p className="text-suave">Cargando...</p>}
             {error && <p role="alert" className="text-alerta">{error}</p>}
             {!cargando && !error && visibles.length === 0 && <p className="text-suave">No hay ejercicios que mostrar.</p>}

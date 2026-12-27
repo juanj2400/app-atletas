@@ -71,7 +71,8 @@ export default function NotasAtletas() {
       <Encabezado titulo="Notas a atletas" volverA="/admin" textoVolver="Atletas" />
       <main className={`${CONTENIDO_ADMIN} flex flex-col gap-4`}>
         <p className="max-w-xl text-sm text-suave">Escribe una nota o recomendación para un atleta. Le aparece como ventana emergente en su pantalla de Entrenar solo el día que la envías.</p>
-        <form onSubmit={enviar} className={`${TARJETA} flex flex-col gap-3`}>
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <form onSubmit={enviar} className={`${TARJETA} flex flex-col gap-3 lg:sticky lg:top-4`}>
           <div>
             <label htmlFor="nota-atleta" className="text-sm font-semibold">Atleta</label>
             <select id="nota-atleta" value={atletaId} onChange={(e) => setAtletaId(e.target.value)} className={CAMPO}>
@@ -89,6 +90,7 @@ export default function NotasAtletas() {
           <button type="submit" disabled={enviando} className={BOTON}>{enviando ? 'Enviando...' : 'Enviar nota'}</button>
         </form>
 
+        <section aria-label="Notas enviadas" className="flex min-w-0 flex-col gap-4">
         <h2 className="font-bold">Enviadas recientemente</h2>
         {!notas && !error && <p role="status" className="text-suave">Cargando...</p>}
         {notas?.length === 0 && <p className="text-suave">Todavía no has enviado notas.</p>}
@@ -101,6 +103,8 @@ export default function NotasAtletas() {
             </li>
           ))}
         </ul>
+        </section>
+        </div>
       </main>
     </MarcoAdmin>
   )

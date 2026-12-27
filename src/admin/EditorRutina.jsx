@@ -1478,9 +1478,9 @@ export default function EditorRutina() {
         )}
 
         {/* Celular y tablet: una columna en el orden de siempre (config → días → volumen/copiar) usando `order`.
-            Desde xl (1280 px): días a la izquierda y, a la derecha, un panel fijo con la configuración, el volumen y copiar. */}
-        <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-6">
-          <div className="order-2 flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1">
+            Desde xl (1280 px): configuración a la izquierda, días al centro y, a la derecha, el volumen siempre a la vista. */}
+        <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_minmax(0,21rem)] xl:items-start xl:gap-6">
+          <div className="order-2 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-1">
             <h3 className="text-lg font-bold">Días y ejercicios</h3>
             {rutina.routine_days.length === 0 && <p className="text-suave">Empieza agregando el primer día.</p>}
             {rutina.routine_days.map((dia, i) => (
@@ -1516,8 +1516,7 @@ export default function EditorRutina() {
 
           </div>
 
-          <aside aria-label="Configuración y volumen de la rutina" className="contents xl:col-start-2 xl:row-start-1 xl:sticky xl:top-4 xl:flex xl:max-h-[calc(100dvh-2rem)] xl:flex-col xl:gap-4 xl:overflow-y-auto xl:pr-1">
-            <div className="order-1 flex min-w-0 flex-col gap-4">
+          <aside aria-label="Configuración de la rutina" className="order-1 flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:pr-1">
               <div className={`${TARJETA} flex flex-col gap-3`}>
                 <p>
                   Estado: <span className="font-semibold">{textoEstadoRutina(rutina.estado)}</span>
@@ -1549,9 +1548,9 @@ export default function EditorRutina() {
               <OpcionesAB rutina={rutina} aplicar={aplicar} />
 
               <ObjetivosVolumen rutina={rutina} />
+          </aside>
 
-            </div>
-            <div className="order-3 flex min-w-0 flex-col gap-4">
+          <aside aria-label="Volumen de la rutina" className="order-3 flex min-w-0 flex-col gap-4 xl:col-start-3 xl:row-start-1 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:pr-1">
               {/* Se recalcula solo cada vez que cambias algo en la rutina (version) */}
               <VolumenMuscular rutinaId={rutina.id} version={version} titulo={usaOpciones(rutina) ? 'Volumen semanal de esta rutina (opción A)' : 'Volumen semanal de esta rutina'} />
 
@@ -1567,7 +1566,6 @@ export default function EditorRutina() {
                 <p className="text-sm text-suave">Para mandar esta rutina a otro atleta, guárdala como rutina base desde «Rutinas base» y asígnala.</p>
                 <button type="button" onClick={eliminar} className={`${BOTON_SEC} text-alerta`}>Eliminar esta rutina</button>
               </div>
-            </div>
           </aside>
         </div>
       </main>

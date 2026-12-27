@@ -455,7 +455,7 @@ export default function AsistenteRutina() {
   return (
     <MarcoAdmin>
       <Encabezado titulo={modoBase ? 'Nueva rutina base' : `Asignar «${plantilla.nombre}» · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver={textoVolverA} />
-      <main className={`${CONTENIDO_ADMIN} grid gap-4 ${modoBase ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:max-w-[100rem] xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_minmax(0,21rem)]' : ''}`}>
+      <main className={`${CONTENIDO_ADMIN} grid gap-4 ${modoBase ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:max-w-[100rem] xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_minmax(0,21rem)]' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]'}`}>
         {/* ------------------ Zona 1: respuestas ------------------ */}
         {modoBase && <div className="flex flex-col gap-4">
           <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
@@ -468,7 +468,7 @@ export default function AsistenteRutina() {
               ))}
             </div>
             <p className="text-sm text-suave">Objetivo</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Objetivo">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Objetivo">
               {PRIORIDADES.map((p) => (
                 <button key={p.valor} type="button" aria-pressed={f.prioridad === p.valor} onClick={() => { poner('prioridad', p.valor); if (p.valor === 'halterofilia') poner('haltActiva', true) }} className={claseToggle(f.prioridad === p.valor)}>{p.etiqueta}</button>
               ))}
@@ -795,7 +795,7 @@ export default function AsistenteRutina() {
         </div>
 
         {/* ------------------ Volumen y proyección: a un lado y siempre a la vista en pantallas anchas ------------------ */}
-        <div className={`flex flex-col gap-4 ${modoBase ? 'lg:col-start-2 xl:sticky xl:top-4 xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto' : ''}`}>
+        <div className={`flex flex-col gap-4 xl:sticky xl:top-4 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto ${modoBase ? 'lg:col-start-2 xl:col-start-3' : 'xl:col-start-2'}`}>
           <section className={`${TARJETA} flex flex-col gap-2`} aria-label="Volumen semanal">
             <h2 className="font-bold">Series por músculo (opción A)</h2>
             <ul className="flex flex-col gap-1 text-sm">

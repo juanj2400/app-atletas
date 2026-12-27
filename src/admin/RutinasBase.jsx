@@ -107,7 +107,7 @@ export default function RutinasBase() {
         {error && <p role="alert" className="text-alerta">{error}</p>}
         {!error && !datos && <p role="status" className="text-suave">Cargando...</p>}
         {datos?.bases.length === 0 && <p className="text-suave">Aún no tienes rutinas base. Crea una con «Nueva rutina base» y guárdala en «Mis plantillas».</p>}
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:items-start">
           {datos?.bases.map((b) => (
             <TarjetaBase key={b.id} base={b} atletas={datos.atletas} avisoAsignaciones={datos.avisoAsignaciones}
               asignadas={datos.asignaciones.filter((a) => a.template_id === b.id)} />

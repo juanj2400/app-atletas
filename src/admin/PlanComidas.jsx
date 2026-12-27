@@ -596,6 +596,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             {actualizado && ` · guardado el ${fechaCortaDeTimestamp(actualizado)}`}
           </p>
 
+          <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-6">
+          <aside aria-label="Objetivo y micronutrientes" className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
           <ObjetivoDieta
             plan={plan}
             cargandoPlan={cargandoPlan}
@@ -612,6 +614,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
           />
 
           <BarraMicros comidas={borrador} atletaId={modoBase ? null : atletaId} />
+          </aside>
+          <div className="flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-start-1">
 
           {modoBase && (
             <div className={TARJETA}>
@@ -693,6 +697,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             Al guardar, el menú anterior se reemplaza por este y el atleta ve el nuevo al instante. Se guardan los macros
             de cada alimento tal como están ahora: si luego cambias el catálogo, este menú no se modifica.
           </p>}
+          </div>
+          </div>
         </>
       )}
     </section>

@@ -107,7 +107,7 @@ export default function DietasBase() {
         {error && <p role="alert" className="text-alerta">{error}</p>}
         {!error && !datos && <p role="status" className="text-suave">Cargando...</p>}
         {datos?.dietas.length === 0 && <p className="text-suave">Aún no tienes dietas base. Crea una con «Nueva dieta base» o guarda un menú de un atleta con «Guardar como base».</p>}
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:items-start">
           {datos?.dietas.map((d) => (
             <TarjetaDieta key={d.id} dieta={d} atletas={datos.atletas} onEliminar={eliminar}
               asignadas={datos.asignaciones.filter((a) => a.template_id === d.id)} />

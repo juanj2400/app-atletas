@@ -58,8 +58,8 @@ export default function Alimentos() {
 
         {/* Escritorio: el formulario de «Nuevo alimento» queda SIEMPRE a la izquierda (fijo al hacer scroll)
             y la lista a la derecha, así puedes crear uno tras otro sin bajar. En celular se abre con el botón. */}
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <aside aria-label="Nuevo alimento" className="lg:sticky lg:top-4">
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6 xl:grid-cols-[19rem_minmax(0,1fr)_16rem] xl:grid-rows-none">
+          <aside aria-label="Nuevo alimento" className="lg:sticky lg:top-4 lg:row-span-2 xl:row-span-1">
             {formAbierto !== 'nuevo' && (
               <button type="button" onClick={() => setFormAbierto('nuevo')} className={`${BOTON} w-full lg:hidden`}>Nuevo alimento</button>
             )}
@@ -73,17 +73,17 @@ export default function Alimentos() {
             </div>
           </aside>
 
-          <section className="flex min-w-0 flex-col gap-3" aria-label="Lista de alimentos">
-            <div className="flex flex-wrap items-center gap-2">
+          <div role="search" aria-label="Filtros de alimentos" className="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:sticky xl:top-4 xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
+            <div className="flex flex-wrap items-center gap-2 xl:flex-col xl:items-stretch">
               <input value={busqueda} onChange={(e) => filtrar(setBusqueda)(e.target.value)}
-                placeholder="Buscar alimento..." aria-label="Buscar alimento" className={`${CAMPO} md:min-w-48 md:flex-1`} />
+                placeholder="Buscar alimento..." aria-label="Buscar alimento" className={`${CAMPO} md:min-w-48 md:flex-1 xl:flex-none`} />
               <select value={categoria} onChange={(e) => filtrar(setCategoria)(e.target.value)}
-                aria-label="Categoría" className={`${CAMPO} min-w-0 flex-1 md:w-auto md:flex-none`}>
+                aria-label="Categoría" className={`${CAMPO} min-w-0 flex-1 md:w-auto md:flex-none xl:w-full`}>
                 <option value="">Todas las categorías</option>
                 {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
               </select>
               <select value={estado} onChange={(e) => filtrar(setEstado)(e.target.value)}
-                aria-label="Estado" className={`${CAMPO} min-w-0 flex-1 md:w-auto md:flex-none`}>
+                aria-label="Estado" className={`${CAMPO} min-w-0 flex-1 md:w-auto md:flex-none xl:w-full`}>
                 <option value="">Crudo y cocido</option>
                 {ESTADOS.map((s) => <option key={s.valor} value={s.valor}>{s.etiqueta}</option>)}
               </select>
@@ -93,7 +93,9 @@ export default function Alimentos() {
                 Ver eliminados
               </label>
             </div>
+          </div>
 
+          <section className="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:row-start-1" aria-label="Lista de alimentos">
             {cargando && <p role="status" className="text-suave">Cargando...</p>}
             {error && <p role="alert" className="text-alerta">{error}</p>}
             {errorAccion && <p role="alert" className="text-alerta">{errorAccion}</p>}

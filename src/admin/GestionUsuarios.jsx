@@ -68,11 +68,11 @@ export default function GestionUsuarios() {
           </p>
         )}
 
-        <ul className="divide-y divide-borde-suave overflow-hidden rounded-2xl border border-borde bg-superficie">
+        <ul className="divide-y divide-borde-suave overflow-hidden rounded-2xl border border-borde bg-superficie xl:grid xl:grid-cols-2 xl:gap-px xl:divide-y-0 xl:bg-borde-suave">
           {atletas.map((a) => {
             const abierto = editandoId === a.id
             return (
-              <li key={a.id} className="px-3 py-2.5">
+              <li key={a.id} className={`px-3 py-2.5 xl:bg-superficie ${abierto ? 'xl:col-span-2' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{a.nombre_completo || 'Sin nombre'}</p>

@@ -179,3 +179,5 @@ Se guarda en `escalera` (objeto con `plan`), que ya copian duplicar y versionar.
 
 ## Ajustes del asistente (quitar, orden, extras)
 `ajustes` guarda, además de un cambio por fila, las claves `__quitar`, `__orden`, `__extra` y `__meta` (ver `lib/ajustesAsistente.js`). `aplicarAjustes` devuelve también `claves[día]` en el orden final; la pantalla las usa para identificar cada fila.
+
+- **Micronutrientes (migración 80):** columnas opcionales por 100 g en `foods` (`null` = sin dato). El menú no guarda copia: `BarraMicros` los lee del catálogo por `foodId` o nombre+estado.

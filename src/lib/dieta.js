@@ -50,7 +50,7 @@ const TOLERANCIA_G = 0.001
 // ---------------------------------------------------------------------
 
 // Gramos escritos en la fila (0 si está vacío o no es un número válido).
-function gramosDe(fila) {
+export function gramosDe(fila) {
   const g = aNumero(fila.cantidad)
   return g !== null && Number.isFinite(g) && g > 0 ? g : 0
 }

@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Micronutrientes en la dieta
+- `feat`: barras de fibra, minerales, vitaminas y sodio al armar la dieta (`BarraMicros`, `lib/micros.js`), y campos opcionales por 100 g en el alimento. **SQL: `migracion_80_micronutrientes.sql` antes del código.**
+
 ## 2026-12-27 — Nueva rutina base más cómoda en computador
 - `feat`: desde 1280 px, «Series por músculo» y la proyección van en una columna fija a la derecha. Sin SQL.
 - `change`: se quitan «Nivel» y «Articulaciones a cuidar» de la rutina base (queda nivel intermedio y sin articulaciones marcadas). Las lesiones del atleta se siguen aplicando al asignarle una plantilla.

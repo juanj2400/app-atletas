@@ -44,6 +44,7 @@ import { TEXTO_MACRO, textoEstado } from '../lib/alimentos'
 import { fechaCortaDeTimestamp } from '../lib/records'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 import BuscadorAlimentos from './BuscadorAlimentos'
+import BarraMicros from '../components/BarraMicros'
 import ObjetivoDieta from './ObjetivoDieta'
 import Plegable from '../components/Plegable'
 import ReemplazosAtleta from './ReemplazosAtleta'
@@ -609,6 +610,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             onLiberar={liberarFijados}
             onPesoComida={cambiarPesoComida}
           />
+
+          <BarraMicros comidas={borrador} atletaId={modoBase ? null : atletaId} />
 
           {modoBase && (
             <div className={TARJETA}>

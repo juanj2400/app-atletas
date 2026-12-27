@@ -6,7 +6,7 @@
 // carbohidratos, 9 por g de grasa). La macro dominante la calcula la base de datos sola.
 // Se valida aquí (lib/alimentos.js) y otra vez en la base de datos (CHECK).
 // =====================================================================
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { aNumero } from '../lib/numeros'
 import {
@@ -14,6 +14,7 @@ import {
   avisoCalorias, formDeAlimento, macroDominante, validarAlimento,
 } from '../lib/alimentos'
 import { kcalDeMacros } from '../lib/nutricion'
+import { MICROS, CAMPOS_MICROS } from '../lib/micros'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
 
 export default function FormAlimento({ alimento, onCancelar, onGuardado }) {
@@ -21,6 +22,20 @@ export default function FormAlimento({ alimento, onCancelar, onGuardado }) {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const pre = alimento ? `alimento-${alimento.id}` : 'alimento-nuevo'
+
+  // Micronutrientes: null = no disponibles (falta la migración o falló la lectura) y entonces NO se guardan,
+  // para no borrar lo que ya tenga el alimento.
+  const [micros, setMicros] = useState(null)
+  useEffect(() => {
+    let cancelado = false
+    const consulta = supabase.from('foods').select(CAMPOS_MICROS)
+    ;(alimento ? consulta.eq('id', alimento.id) : consulta.limit(1)).then(({ data, error: errorBD }) => {
+      if (cancelado || errorBD) return
+      const fila = alimento ? data[0] ?? {} : {}
+      setMicros(Object.fromEntries(MICROS.map((m) => [m.campo, fila[m.campo] == null ? '' : String(fila[m.campo]).replace('.', ',')])))
+    })
+    return () => { cancelado = true }
+  }, [alimento])
 
   const cambiar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); setError('') }
 
@@ -37,6 +52,14 @@ export default function FormAlimento({ alimento, onCancelar, onGuardado }) {
     evento.preventDefault()
     const { error: problema, datos } = validarAlimento(form)
     if (problema) return setError(problema)
+
+    if (micros) {
+      for (const m of MICROS) {
+        const n = aNumero(micros[m.campo])
+        if (n !== null && !(n >= 0 && n < 1e8)) return setError(`${m.nombre}: escribe solo un número, o deja la casilla vacía.`)
+        datos[m.campo] = n
+      }
+    }
 
     setGuardando(true)
     // .select('id'): si la política RLS bloquea la operación, no llega ninguna fila (no falla en silencio).
@@ -121,6 +144,22 @@ export default function FormAlimento({ alimento, onCancelar, onGuardado }) {
         </div>
       </div>
       <p className="text-xs text-suave">Lo que suele pesar una unidad o porción. El atleta la usa en su check-in para anotar «2 huevos» sin pesarlos.</p>
+
+      {micros && (
+        <details className="rounded-xl border border-borde p-3">
+          <summary className="min-h-11 cursor-pointer text-sm font-semibold">Micronutrientes por 100 g · opcional</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {MICROS.map((m) => (
+              <div key={m.campo}>
+                <label htmlFor={`${pre}-${m.campo}`} className="text-xs text-suave">{m.nombre} ({m.unidad})</label>
+                <input id={`${pre}-${m.campo}`} inputMode="decimal" value={micros[m.campo]}
+                  onChange={(e) => { setMicros((x) => ({ ...x, [m.campo]: e.target.value })); setError('') }} className={CAMPO} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-suave">Deja vacío lo que no sepas: no cuenta como cero.</p>
+        </details>
+      )}
 
       {dominante && (
         <p className="text-sm text-suave">

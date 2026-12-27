@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Iconos de la app instalada
+- `style`: iconos PWA y `apple-touch-icon` en amarillo y negro. Sin SQL.
+
 ## 2026-12-27 — Lista de atletas con resumen del día
 - `feat`: `ListaAtletas` muestra activos, cuántos completaron su día hoy y con alertas, y un botón «Registrar» por atleta. Sin SQL.
 

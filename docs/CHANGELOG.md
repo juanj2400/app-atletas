@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Filtros por categoría y pliometría
+- `feat`: la biblioteca y el selector de ejercicios filtran por Básicos, Aislados, Halterofilia, Estiramientos y Pliometría (`lib/filtrosEjercicio.js`, `FiltroCategoria`).
+- `db`: 11 ejercicios de pliometría, sin músculos (no suman volumen ni los elige el asistente). **SQL: `migracion_81_pliometria.sql`.**
+
 ## 2026-12-27 — Elegir y ordenar los días en el generador
 - `feat`: en «Nueva rutina base» se elige el tipo de cada día (empuje, tirón, torso, pierna, cuerpo completo) y se reordenan. Sin SQL.
 

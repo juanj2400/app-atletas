@@ -12,6 +12,8 @@ import { textoTipo } from '../lib/tiposEjercicio'
 import { etiquetaImplemento } from '../lib/implementos'
 import FormEjercicio from './FormEjercicio'
 import EliminarEjercicio from './EliminarEjercicio'
+import FiltroCategoria from '../components/FiltroCategoria'
+import { enCategoria } from '../lib/filtrosEjercicio'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { ARTICULACIONES, propuestaPorNombre } from '../lib/restricciones'
 
@@ -142,6 +144,7 @@ export default function Ejercicios() {
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [busqueda, setBusqueda] = useState('')
+  const [categoria, setCategoria] = useState('')
   const [soloSin, setSoloSin] = useState(false)
   const [verEliminados, setVerEliminados] = useState(false)
   const [editando, setEditando] = useState(null) // id del ejercicio cuyos MÚSCULOS se editan
@@ -187,6 +190,7 @@ export default function Ejercicios() {
   const gruposExistentes = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
 
   const visibles = ejercicios.filter((e) =>
+    enCategoria(e, categoria) &&
     normalizar(e.nombre).includes(normalizar(busqueda)) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado) && (!soloSinRevisar || !e.articulaciones_revisadas)
   )
 
@@ -210,7 +214,7 @@ export default function Ejercicios() {
                 key={claveNuevo}
                 ejercicio={null} gruposExistentes={gruposExistentes}
                 onCancelar={() => { setFormEj(null); setClaveNuevo((k) => k + 1) }}
-                onGuardado={(id) => { setFormEj(null); setClaveNuevo((k) => k + 1); setEditando(id); setBusqueda(''); setSoloSin(false); setVersion((v) => v + 1) }}
+                onGuardado={(id) => { setFormEj(null); setClaveNuevo((k) => k + 1); setEditando(id); setBusqueda(''); setCategoria(''); setSoloSin(false); setVersion((v) => v + 1) }}
               />
             </div>
           </aside>
@@ -234,6 +238,8 @@ export default function Ejercicios() {
                 Solo con articulaciones sin revisar ({sinRevisar})
               </label>
             </div>
+
+            <FiltroCategoria ejercicios={ejercicios.filter((e) => verEliminados || !e.eliminado)} valor={categoria} onCambiar={setCategoria} />
 
             {cargando && <p className="text-suave">Cargando...</p>}
             {error && <p role="alert" className="text-alerta">{error}</p>}

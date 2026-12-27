@@ -114,6 +114,8 @@ No existe una "migración 01": el esquema inicial hace de base. La numeración s
 - La 77 (ejercicios eliminados) agrega `exercises.eliminado` (borrado lógico); aplícala antes del código.
 - La 78 (articulaciones por ejercicio) crea `exercise_joints`, `exercises.articulaciones_revisadas` y la RPC `set_exercise_joints`; aplícala antes del código.
 
+- La 81 (ejercicios de pliometría) requiere la 40 y la 46; solo carga datos, sin sentencias destructivas. Se puede repetir.
+
 ## Reglas
 
 1. **Nunca edites un script ya aplicado.** Un cambio nuevo es un archivo nuevo: `migracion_07_descripcion.sql`, luego `08`, etc.

@@ -30,6 +30,24 @@ import ListaComidas from '../components/ListaComidas'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
 import CaloriasSemana from '../components/CaloriasSemana'
 
+// Cuánto cubre el menú de hoy de un objetivo. Sin objetivo (vacío o 0) no se dibuja.
+function Barra({ nombre, total, meta, unidad }) {
+  if (!(Number(meta) > 0)) return null
+  const pct = Math.min(Math.round((total / meta) * 100), 100)
+  const num = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 })
+  return (
+    <div>
+      <div className="flex justify-between gap-2 text-sm">
+        <span className="font-semibold">{nombre}</span>
+        <span className="text-suave">{num(total)} / {num(meta)} {unidad}</span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-hundido" role="progressbar" aria-label={nombre} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div className="h-full rounded-full bg-primario" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
 export default function Nutricion() {
   const { perfil } = useAuth()
   const { hoy } = useOutletContext() // día local del atleta (lo calcula PantallaAtleta)
@@ -173,25 +191,24 @@ export default function Nutricion() {
             </p>
           )}
         </div>
-        {comidas.length === 0 ? (
-          <div className={TARJETA}>
-            <p className="text-sm text-suave">Tu entrenador aún no ha armado tus comidas del día.</p>
-          </div>
-        ) : (
-          <ListaComidas comidas={comidasHoy} comidasPerm={comidasPerm} conectado={conectado} onReemplazar={guardarReemplazo}
-            onAgregar={agregarAlimento} onQuitar={quitarAlimento} onRestaurar={restaurarAlimento}
-            contexto={{ totalDia: totalComidas, objetivo: objetivoHoy }} />
-        )}
-        {errorReemplazo && <p role="alert" className="text-sm text-alerta">{errorReemplazo}</p>}
         {totalComidas && (
           <div className={TARJETA}>
             <p className="text-sm text-suave">Total de tus comidas del día</p>
             <p className="text-2xl font-bold">
               {num(totalComidas.calorias)} <span className="text-base font-normal text-suave">kcal</span>
             </p>
-            <p className="text-sm text-suave">
-              Proteína {num(totalComidas.proteina)} g · Carbohidratos {num(totalComidas.carbohidratos)} g · Grasas {num(totalComidas.grasas)} g
-            </p>
+            {objetivoHoy ? (
+              <div className="mt-2 flex flex-col gap-2">
+                <Barra nombre="Calorías" total={totalComidas.calorias} meta={objetivoHoy.kcal} unidad="kcal" />
+                <Barra nombre="Proteína" total={totalComidas.proteina} meta={objetivoHoy.proteina} unidad="g" />
+                <Barra nombre="Carbohidratos" total={totalComidas.carbohidratos} meta={objetivoHoy.carbohidratos} unidad="g" />
+                <Barra nombre="Grasas" total={totalComidas.grasas} meta={objetivoHoy.grasas} unidad="g" />
+              </div>
+            ) : (
+              <p className="text-sm text-suave">
+                Proteína {num(totalComidas.proteina)} g · Carbohidratos {num(totalComidas.carbohidratos)} g · Grasas {num(totalComidas.grasas)} g
+              </p>
+            )}
             {falta && (
               <div role="status" className="mt-2 rounded-xl bg-hundido p-3 text-sm">
                 {Math.abs(falta.calorias) < 5 ? (
@@ -214,6 +231,16 @@ export default function Nutricion() {
             )}
           </div>
         )}
+        {comidas.length === 0 ? (
+          <div className={TARJETA}>
+            <p className="text-sm text-suave">Tu entrenador aún no ha armado tus comidas del día.</p>
+          </div>
+        ) : (
+          <ListaComidas comidas={comidasHoy} comidasPerm={comidasPerm} conectado={conectado} onReemplazar={guardarReemplazo}
+            onAgregar={agregarAlimento} onQuitar={quitarAlimento} onRestaurar={restaurarAlimento}
+            contexto={{ totalDia: totalComidas, objetivo: objetivoHoy }} />
+        )}
+        {errorReemplazo && <p role="alert" className="text-sm text-alerta">{errorReemplazo}</p>}
       </section>
 
       {plan && (

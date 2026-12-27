@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Nutrición del atleta: el día de un vistazo
+- `style`: el total del menú de hoy sube encima de las comidas, con barras de calorías y macros frente al objetivo del día. Sin SQL.
+
 ## 2026-12-27 — Micronutrientes en la dieta
 - `feat`: barras de fibra, minerales, vitaminas y sodio al armar la dieta (`BarraMicros`, `lib/micros.js`), y campos opcionales por 100 g en el alimento. **SQL: `migracion_80_micronutrientes.sql` antes del código.**
 

@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Limpieza de la biblioteca de ejercicios
+- `refactor`: el filtro usa categorías sin solaparse (Compuestos incluye fuerza; se quita «Básicos»).
+- `db`: repetidos marcados como eliminados; tipos, nombres e implementos corregidos. **SQL: `migracion_82_limpieza_ejercicios.sql` (después de la 81).**
+
 ## 2026-12-27 — Mejor uso del espacio en computador
 - `style`: desde 1280 px el contenido llega a 100rem; editor de rutina, comidas, biblioteca y alimentos muestran la guía o los filtros en una columna fija; notas, usuarios y listas base usan varias columnas. Sin SQL.
 

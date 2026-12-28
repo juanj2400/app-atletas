@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Búsqueda de ejercicios
+- `feat`: las palabras se buscan en cualquier orden (`lib/buscarEjercicios.js`) y el selector tiene «Ver más» (antes cortaba en 30). Sin SQL.
+
 ## 2026-12-27 — Limpieza de la biblioteca de ejercicios
 - `refactor`: el filtro usa categorías sin solaparse (Compuestos incluye fuerza; se quita «Básicos»).
 - `db`: repetidos marcados como eliminados; tipos, nombres e implementos corregidos. **SQL: `migracion_82_limpieza_ejercicios.sql` (después de la 81).**

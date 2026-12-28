@@ -14,10 +14,9 @@ import FormEjercicio from './FormEjercicio'
 import EliminarEjercicio from './EliminarEjercicio'
 import FiltroCategoria from '../components/FiltroCategoria'
 import { enCategoria } from '../lib/filtrosEjercicio'
+import { coincideNombre } from '../lib/buscarEjercicios'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { ARTICULACIONES, propuestaPorNombre } from '../lib/restricciones'
-
-const normalizar = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Opciones del selector de cada músculo
 const OPCIONES = [
@@ -191,7 +190,7 @@ export default function Ejercicios() {
 
   const visibles = ejercicios.filter((e) =>
     enCategoria(e, categoria) &&
-    normalizar(e.nombre).includes(normalizar(busqueda)) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado) && (!soloSinRevisar || !e.articulaciones_revisadas)
+    coincideNombre(e.nombre, busqueda) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado) && (!soloSinRevisar || !e.articulaciones_revisadas)
   )
 
   return (

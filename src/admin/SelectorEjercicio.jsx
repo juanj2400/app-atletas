@@ -7,9 +7,9 @@ import { supabase } from '../lib/supabase'
 import { CAMPO, BOTON_SEC, TARJETA } from '../lib/estilos'
 import FiltroCategoria from '../components/FiltroCategoria'
 import { enCategoria } from '../lib/filtrosEjercicio'
+import { coincideNombre } from '../lib/buscarEjercicios'
 
-// Quita tildes y mayúsculas para que "sentadilla" encuentre "Sentadilla" y "Bíceps" se halle con "biceps".
-const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const PAGINA = 30 // cuántos resultados se pintan de una vez; «Ver más» agrega otros tantos
 
 // avisarRestringidos: pide confirmación si el ejercicio es restringido (lo usa el editor de rutinas).
 // Se desactiva cuando el propio selector sirve para AGREGAR a la lista negra.
@@ -29,6 +29,7 @@ export default function SelectorEjercicio({
   const [busqueda, setBusqueda] = useState('')
   const [grupo, setGrupo] = useState(grupoInicial)
   const [categoria, setCategoria] = useState('')
+  const [limite, setLimite] = useState(PAGINA)
 
   useEffect(() => {
     supabase
@@ -45,12 +46,11 @@ export default function SelectorEjercicio({
 
   // Lista de grupos sin repetir: Set elimina duplicados; filter(Boolean) quita los vacíos.
   const grupos = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
-  const texto = normalizar(busqueda)
   // Lo que este selector puede ofrecer (antes de buscar); las cuentas de las categorías salen de aquí.
   const disponibles = ejercicios.filter((e) => e.id !== excluirId && (esIsometrico === null || Boolean(e.es_isometrico) === esIsometrico))
-  const resultados = disponibles
-    .filter((e) => enCategoria(e, categoria) && (!grupo || e.grupo_muscular === grupo) && normalizar(e.nombre).includes(texto))
-    .slice(0, 30) // mostramos máximo 30 para que la lista no sea eterna
+  const coincidencias = disponibles
+    .filter((e) => enCategoria(e, categoria) && (!grupo || e.grupo_muscular === grupo) && coincideNombre(e.nombre, busqueda))
+  const resultados = coincidencias.slice(0, limite)
 
   function elegir(ejercicio) {
     const aviso = ejercicio.restringido
@@ -70,15 +70,15 @@ export default function SelectorEjercicio({
       </div>
 
       <input
-        value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
+        value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setLimite(PAGINA) }}
         placeholder="Buscar por nombre..." aria-label="Buscar ejercicio" className={CAMPO}
       />
-      <select value={grupo} onChange={(e) => setGrupo(e.target.value)} aria-label="Grupo muscular" className={CAMPO}>
+      <select value={grupo} onChange={(e) => { setGrupo(e.target.value); setLimite(PAGINA) }} aria-label="Grupo muscular" className={CAMPO}>
         <option value="">Todos los grupos</option>
         {grupos.map((g) => <option key={g} value={g}>{g}</option>)}
       </select>
 
-      <FiltroCategoria ejercicios={disponibles} valor={categoria} onCambiar={(v) => { setCategoria(v); setGrupo('') }} />
+      <FiltroCategoria ejercicios={disponibles} valor={categoria} onCambiar={(v) => { setCategoria(v); setGrupo(''); setLimite(PAGINA) }} />
 
       {cargando && <p className="text-suave">Cargando ejercicios...</p>}
       {error && <p role="alert" className="text-alerta">{error}</p>}
@@ -101,6 +101,12 @@ export default function SelectorEjercicio({
           </li>
         ))}
       </ul>
+
+      {coincidencias.length > resultados.length && (
+        <button type="button" onClick={() => setLimite((l) => l + PAGINA)} className={BOTON_SEC}>
+          Ver más ({coincidencias.length - resultados.length} restantes)
+        </button>
+      )}
     </div>
   )
 }

@@ -7,7 +7,8 @@ import { supabase } from '../lib/supabase'
 import { CAMPO, BOTON_SEC, TARJETA } from '../lib/estilos'
 import FiltroCategoria from '../components/FiltroCategoria'
 import { enCategoria } from '../lib/filtrosEjercicio'
-import { coincideNombre } from '../lib/buscarEjercicios'
+import { coincideNombre, trabajaMusculo } from '../lib/buscarEjercicios'
+import FiltroMusculo from '../components/FiltroMusculo'
 
 const PAGINA = 30 // cuántos resultados se pintan de una vez; «Ver más» agrega otros tantos
 
@@ -29,12 +30,14 @@ export default function SelectorEjercicio({
   const [busqueda, setBusqueda] = useState('')
   const [grupo, setGrupo] = useState(grupoInicial)
   const [categoria, setCategoria] = useState('')
+  const [musculo, setMusculo] = useState('')
+  const [musculosCatalogo, setMusculosCatalogo] = useState([])
   const [limite, setLimite] = useState(PAGINA)
 
   useEffect(() => {
     supabase
       .from('exercises')
-      .select('id, nombre, grupo_muscular, restringido, implemento, es_isometrico, tipo_ejercicio, basico_de')
+      .select('id, nombre, grupo_muscular, restringido, implemento, es_isometrico, tipo_ejercicio, basico_de, exercise_muscles(muscle, factor)')
       .eq('eliminado', false)
       .order('nombre')
       .then(({ data, error }) => {
@@ -44,12 +47,21 @@ export default function SelectorEjercicio({
       })
   }, [])
 
+  // Si falla, el selector sigue funcionando sin el filtro por músculo.
+  useEffect(() => {
+    let cancelado = false
+    supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden').then(({ data }) => {
+      if (!cancelado && data) setMusculosCatalogo(data)
+    })
+    return () => { cancelado = true }
+  }, [])
+
   // Lista de grupos sin repetir: Set elimina duplicados; filter(Boolean) quita los vacíos.
   const grupos = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
   // Lo que este selector puede ofrecer (antes de buscar); las cuentas de las categorías salen de aquí.
   const disponibles = ejercicios.filter((e) => e.id !== excluirId && (esIsometrico === null || Boolean(e.es_isometrico) === esIsometrico))
   const coincidencias = disponibles
-    .filter((e) => enCategoria(e, categoria) && (!grupo || e.grupo_muscular === grupo) && coincideNombre(e.nombre, busqueda))
+    .filter((e) => enCategoria(e, categoria) && trabajaMusculo(e.exercise_muscles, musculo) && (!grupo || e.grupo_muscular === grupo) && coincideNombre(e.nombre, busqueda))
   const resultados = coincidencias.slice(0, limite)
 
   function elegir(ejercicio) {
@@ -77,6 +89,8 @@ export default function SelectorEjercicio({
         <option value="">Todos los grupos</option>
         {grupos.map((g) => <option key={g} value={g}>{g}</option>)}
       </select>
+
+      <FiltroMusculo grupos={musculosCatalogo} valor={musculo} onCambiar={(v) => { setMusculo(v); setGrupo(''); setLimite(PAGINA) }} />
 
       <FiltroCategoria ejercicios={disponibles} valor={categoria} onCambiar={(v) => { setCategoria(v); setGrupo(''); setLimite(PAGINA) }} />
 

@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-27 — Filtro de ejercicios por músculo
+- `feat`: biblioteca y selector filtran por músculo principal (`FiltroMusculo`).
+- `fix`: la biblioteca trae `exercise_muscles` por páginas (Supabase corta en 1.000 filas). Sin SQL.
+
 ## 2026-12-27 — Búsqueda de ejercicios
 - `feat`: las palabras se buscan en cualquier orden (`lib/buscarEjercicios.js`) y el selector tiene «Ver más» (antes cortaba en 30). Sin SQL.
 

@@ -14,7 +14,9 @@ import FormEjercicio from './FormEjercicio'
 import EliminarEjercicio from './EliminarEjercicio'
 import FiltroCategoria from '../components/FiltroCategoria'
 import { enCategoria } from '../lib/filtrosEjercicio'
-import { coincideNombre } from '../lib/buscarEjercicios'
+import { coincideNombre, trabajaMusculo } from '../lib/buscarEjercicios'
+import FiltroMusculo from '../components/FiltroMusculo'
+import { traerTodo } from '../lib/cargarAlertas'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { ARTICULACIONES, propuestaPorNombre } from '../lib/restricciones'
 
@@ -144,6 +146,7 @@ export default function Ejercicios() {
   const [version, setVersion] = useState(0)
   const [busqueda, setBusqueda] = useState('')
   const [categoria, setCategoria] = useState('')
+  const [musculo, setMusculo] = useState('')
   const [soloSin, setSoloSin] = useState(false)
   const [verEliminados, setVerEliminados] = useState(false)
   const [editando, setEditando] = useState(null) // id del ejercicio cuyos MÚSCULOS se editan
@@ -155,7 +158,9 @@ export default function Ejercicios() {
     let cancelado = false
     Promise.all([
       supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, calcula_1rm, es_isometrico, implemento, basico_de, descripcion, pista_sensacion, video_url, restringido, eliminado, articulaciones_revisadas').order('nombre'),
-      supabase.from('exercise_muscles').select('exercise_id, muscle, factor'),
+      // Puede pasar de 1.000 filas (tope de Supabase por consulta): se trae por páginas.
+      traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id').order('muscle'))
+        .then((data) => ({ data }), (error) => ({ error })),
       supabase.from('exercise_joints').select('exercise_id, articulacion, carga'),
       supabase.from('muscle_groups').select('codigo, nombre, orden').order('orden'),
     ]).then(([ej, mus, art, gru]) => {
@@ -189,7 +194,7 @@ export default function Ejercicios() {
   const gruposExistentes = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
 
   const visibles = ejercicios.filter((e) =>
-    enCategoria(e, categoria) &&
+    enCategoria(e, categoria) && trabajaMusculo(asignadosDe(e.id), musculo) &&
     coincideNombre(e.nombre, busqueda) && (!soloSin || asignadosDe(e.id).length === 0) && (verEliminados || !e.eliminado) && (!soloSinRevisar || !e.articulaciones_revisadas)
   )
 
@@ -213,7 +218,7 @@ export default function Ejercicios() {
                 key={claveNuevo}
                 ejercicio={null} gruposExistentes={gruposExistentes}
                 onCancelar={() => { setFormEj(null); setClaveNuevo((k) => k + 1) }}
-                onGuardado={(id) => { setFormEj(null); setClaveNuevo((k) => k + 1); setEditando(id); setBusqueda(''); setCategoria(''); setSoloSin(false); setVersion((v) => v + 1) }}
+                onGuardado={(id) => { setFormEj(null); setClaveNuevo((k) => k + 1); setEditando(id); setBusqueda(''); setCategoria(''); setMusculo(''); setSoloSin(false); setVersion((v) => v + 1) }}
               />
             </div>
           </aside>
@@ -237,6 +242,8 @@ export default function Ejercicios() {
                 Solo con articulaciones sin revisar ({sinRevisar})
               </label>
             </div>
+
+            <FiltroMusculo grupos={grupos} valor={musculo} onCambiar={setMusculo} />
 
             <FiltroCategoria ejercicios={ejercicios.filter((e) => verEliminados || !e.eliminado)} valor={categoria} onCambiar={setCategoria} />
           </div>

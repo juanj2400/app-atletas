@@ -4,6 +4,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-29 — Ejercicios por día en el asistente
+- `feat`: la sección «Duración y estilo» se reemplaza por «Ejercicios por día» (Auto o 3–10 por día). Se quitan la duración de sesión, la preferencia y el recorte de series por tiempo. Sin SQL.
+- `fix`: la opción B ya no repite un ejercicio en el mismo día al agregar extras de volumen.
+
 ## 2026-12-27 — Filtro de ejercicios por músculo
 - `feat`: biblioteca y selector filtran por músculo principal (`FiltroMusculo`).
 - `fix`: la biblioteca trae `exercise_muscles` por páginas (Supabase corta en 1.000 filas). Sin SQL.

@@ -2,7 +2,7 @@
 // AsistenteRutina — creación guiada de una rutina BASE para un atleta (solo entrenador, pensado para escritorio).
 //
 // Una sola pantalla: a la izquierda las respuestas (días, prioridad, músculos, halterofilia, fuerza base,
-// cardio, opciones A/B, duración, preferencia, implementos y ejercicios incluidos/excluidos) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
+// cardio, opciones A/B, ejercicios por día, implementos y ejercicios incluidos/excluidos) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
 // puro). Nada se guarda hasta pulsar «Crear rutina»: entonces la RPC `crear_rutina_guiada` (migración 42) crea
 // todo en una sola operación, en BORRADOR, y se abre el editor de siempre para ajustarla.
 // Nivel, articulaciones y cardio se precargan y se guardan por atleta (migración 57); si eso falla,
@@ -21,7 +21,7 @@ import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO } from '../lib/fechas'
 import { cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
 import { umbralesDe } from '../lib/umbralesVolumen'
-import { DURACIONES, EJERCICIOS_POR_DURACION, FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
+import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
@@ -48,11 +48,6 @@ const PRIORIDADES = [
   { valor: 'hipertrofia', etiqueta: 'Hipertrofia' },
   { valor: 'equilibrado', etiqueta: 'Híbrido' },
   { valor: 'halterofilia', etiqueta: 'Halterofilia' },
-]
-const PREFERENCIAS = [
-  { valor: 'equilibrada', etiqueta: 'Equilibrada', ayuda: 'Mezcla compuestos y aislados como siempre.' },
-  { valor: 'compuestos', etiqueta: 'Más compuestos', ayuda: 'Los aislados de pecho, espalda, cuádriceps e isquios pasan a ser compuestos.' },
-  { valor: 'maquinas', etiqueta: 'Más máquinas', ayuda: 'Prefiere máquinas y poleas a la barra (útil con lesiones o para principiantes).' },
 ]
 const ENFASIS = [
   { valor: 'arranque', etiqueta: 'Arranque' },
@@ -142,8 +137,7 @@ function entradaGenerador(f, datos, variacion) {
       inventario: datos.inventario,
       nivel: f.nivel,
       articulaciones: f.articulaciones ?? zonasDeLesiones(datos.lesiones),
-      duracionMin: f.duracionMin || null,
-      preferencia: f.preferencia,
+      ejerciciosPorDia: f.porDia,
       implementos: f.implementos,
       ejerciciosIncluir: f.incluir,
       ejerciciosExcluir: [...f.excluir, ...variacion.descartados, ...variacion.fijados],
@@ -169,7 +163,7 @@ export default function AsistenteRutina() {
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
-    duracionMin: 0, preferencia: 'equilibrada', implementos: [], incluir: [], excluir: [],
+    porDia: [], implementos: [], incluir: [], excluir: [],
   })
   const [planLargo, setPlanLargo] = useState(null) // plan por semanas (mesociclos y descargas), se aplica al crear
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
@@ -287,8 +281,12 @@ export default function AsistenteRutina() {
   const moverDia = (i, delta) => {
     const nuevo = [...tiposDia]
     ;[nuevo[i], nuevo[i + delta]] = [nuevo[i + delta], nuevo[i]]
-    cambiarDias({ tiposDia: nuevo })
+    // La cantidad de ejercicios viaja con el día.
+    const porDia = nuevo.map((_, k) => f.porDia[k] ?? null)
+    ;[porDia[i], porDia[i + delta]] = [porDia[i + delta], porDia[i]]
+    cambiarDias({ tiposDia: nuevo, porDia })
   }
+  const ponerCantidad = (i, n) => cambiarDias({ porDia: tiposDia.map((_, k) => (k === i ? n : f.porDia[k] ?? null)) })
   const cambiarFila = (clave, cambio) => { setAjustes((x) => ({ ...x, [clave]: { ...x[clave], ...cambio } })); setError('') }
   const [agregando, setAgregando] = useState(null) // `${día}|${opción}` mientras se elige un ejercicio para añadir
   const quitarFila = (clave) => {
@@ -464,7 +462,7 @@ export default function AsistenteRutina() {
             <p className="text-sm text-suave">Días de entrenamiento por semana</p>
             <div className="grid grid-cols-5 gap-2" role="group" aria-label="Días por semana">
               {Array.from({ length: MAX_DIAS - MIN_DIAS + 1 }, (_, i) => MIN_DIAS + i).map((n) => (
-                <button key={n} type="button" aria-pressed={f.diasSemana === n} onClick={() => cambiarDias({ diasSemana: n, tiposDia: null })} className={claseToggle(f.diasSemana === n)}>{n}</button>
+                <button key={n} type="button" aria-pressed={f.diasSemana === n} onClick={() => cambiarDias({ diasSemana: n, tiposDia: null, porDia: [] })} className={claseToggle(f.diasSemana === n)}>{n}</button>
               ))}
             </div>
             <p className="text-sm text-suave">Objetivo</p>
@@ -531,24 +529,21 @@ export default function AsistenteRutina() {
             )}
           </Seccion>
 
-          <Seccion titulo="Duración y estilo" ayuda="Afina cuántos ejercicios caben por día y qué tipo se prefiere.">
-            <p className="text-sm text-suave">Duración de la sesión</p>
-            <div className="grid grid-cols-5 gap-2" role="group" aria-label="Duración de la sesión">
-              <button type="button" aria-pressed={f.duracionMin === 0} onClick={() => poner('duracionMin', 0)} className={claseToggle(f.duracionMin === 0)}>Libre</button>
-              {DURACIONES.map((m) => (
-                <button key={m} type="button" aria-pressed={f.duracionMin === m} onClick={() => poner('duracionMin', m)} className={claseToggle(f.duracionMin === m)}>{m}</button>
+          <Seccion titulo="Ejercicios por día" ayuda="Cuántos ejercicios genera cada día, sin contar el cardio. Auto usa la plantilla del día.">
+            <ul className="flex flex-col gap-2">
+              {tiposDia.map((tipo, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <label htmlFor={`cantidad-${i}`} className="min-w-0 flex-1 text-sm">
+                    <span className="font-semibold">Día {i + 1}</span>
+                    <span className="text-suave"> · {TIPOS_DIA.find((t) => t.valor === tipo)?.etiqueta}</span>
+                  </label>
+                  <select id={`cantidad-${i}`} value={f.porDia[i] ?? ''} onChange={(e) => ponerCantidad(i, e.target.value ? Number(e.target.value) : null)} className={`${CAMPO} !w-24 shrink-0`}>
+                    <option value="">Auto</option>
+                    {Array.from({ length: MAX_EJERCICIOS_DIA - MIN_EJERCICIOS_DIA + 1 }, (_, k) => MIN_EJERCICIOS_DIA + k).map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </li>
               ))}
-            </div>
-            <p className="text-xs text-suave">
-              {f.duracionMin ? `${f.duracionMin} min: hasta ${EJERCICIOS_POR_DURACION[f.duracionMin]} ejercicios por día (criterio de partida). Se quitan primero los aislados menos importantes.` : 'Sin límite de duración: se usan las plantillas completas.'}
-            </p>
-            <p className="text-sm text-suave">Preferencia de ejercicios</p>
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Preferencia de ejercicios">
-              {PREFERENCIAS.map((x) => (
-                <button key={x.valor} type="button" aria-pressed={f.preferencia === x.valor} onClick={() => poner('preferencia', x.valor)} className={claseToggle(f.preferencia === x.valor)}>{x.etiqueta}</button>
-              ))}
-            </div>
-            <p className="text-xs text-suave">{PREFERENCIAS.find((x) => x.valor === f.preferencia)?.ayuda}</p>
+            </ul>
           </Seccion>
 
           <Seccion titulo="Implementos disponibles" ayuda="Solo para la opción A (gimnasio). Sin marcar ninguno se usa el inventario de gimnasio del atleta (o todos si no tiene). Los ejercicios sin implemento clasificado no se eligen si filtras.">

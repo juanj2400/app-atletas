@@ -16,10 +16,3 @@ export function umbralesDe(nivel) {
   if (!n) return null
   return Object.fromEntries(Object.entries(BASE).map(([k, v]) => [k, Math.round(v * n.factor)]))
 }
-
-// Duración estimada de una sesión (criterio propio).
-export const SEG_TRABAJO_POR_SERIE = 45
-export const MIN_CALENTAMIENTO = 8
-export const minutosEstimados = (filas) => Math.round(
-  MIN_CALENTAMIENTO + (filas ?? []).reduce((t, f) => t + f.series * (SEG_TRABAJO_POR_SERIE + (f.descanso_seg ?? 90)), 0) / 60,
-)

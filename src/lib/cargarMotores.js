@@ -21,6 +21,14 @@ async function cargarHermanasFuerza(rutinaId) {
   return res.data.map(({ routine_days: dia, ...f }) => ({ ...f, diaOrden: dia?.orden ?? 0 }))
 }
 
+// Plan de competencia: el reparto de series necesita todos los ejercicios de halterofilia de la rutina.
+async function cargarFilasPlan(rutinaId) {
+  const res = await supabase.from('routine_exercises')
+    .select('id, exercise_id, opcion, orden, progresion_tipo, exercises ( nombre ), routine_days!inner ( orden, routine_id )')
+    .eq('routine_days.routine_id', rutinaId).eq('progresion_tipo', 'halterofilia').limit(300)
+  return res.error ? res : { data: res.data.map(({ routine_days: dia, ...f }) => ({ ...f, diaOrden: dia?.orden ?? 0 })) }
+}
+
 const SELECT_LOGS = 'id, exercise_id, con_pausa, routine_exercise_id, numero_serie, repeticiones, peso_kg, fallos, en_descarga, realizado_en'
 // Fuerza y halterofilia: solo la fila (su ciclo empieza con el bloque). Hipertrofia y triple: todo el historial del
 // ejercicio (misma variante con/sin pausa), aunque venga de una rutina o fila anterior (ver metaMotor › sesionesDe).
@@ -105,7 +113,13 @@ async function cargarBaseMotores(usuarioId, filas, antes, bloqueInicio = null, r
 }
 
 // Añade la calibración (migración 68). Si falla (sin conexión o sin migrar), se entrena sin ella.
-export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null, rutinaId = null) {
+export async function cargarDatosMotores(usuarioId, filas, antes, bloqueInicio = null, rutinaId = null, planCompetencia = null) {
+  for (const fila of filas ?? []) fila.plan_competencia = planCompetencia // migración 83
+  if (planCompetencia && rutinaId) {
+    const todas = await cargarFilasPlan(rutinaId)
+    if (todas.error) return todas.error
+    for (const fila of filas ?? []) fila.filasPlan = todas.data
+  }
   const error = await cargarBaseMotores(usuarioId, filas, antes, bloqueInicio, rutinaId)
   const [activas, hechas] = await Promise.all([
     supabase.from('calibracion_ejercicios').select('exercise_id').eq('user_id', usuarioId),

@@ -4,6 +4,13 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-29 — Plan de competencia
+- `feat`: en el editor, fecha de competencia con % de arranque/envión, despegues y sentadilla por semana, editables y con gráficas. Manda sobre el bloque y las descargas, y baja las series de los accesorios. Cada ejercicio de halterofilia tiene un papel (competitivo, variante, auxiliar, tirón), un RM de referencia y un %; arranque y envión comparten un tope semanal de repeticiones. **SQL: `migracion_83_plan_competencia.sql` antes del código.**
+
+## 2026-12-29 — Gráficas de proyección
+- `fix`: las curvas aplican pesado/ligero/medio en fuerza repetida y ya no recortan porcentajes bajos.
+- `fix`: «Plan por semanas» partía de porcentajes redondeados, perdía la marca de descarga y aplicaba dos veces la semana inicial. Sin SQL.
+
 ## 2026-12-29 — Ejercicios por día en el asistente
 - `feat`: la sección «Duración y estilo» se reemplaza por «Ejercicios por día» (Auto o 3–10 por día). Se quitan la duración de sesión, la preferencia y el recorte de series por tiempo. Sin SQL.
 - `fix`: la opción B ya no repite un ejercicio en el mismo día al agregar extras de volumen.

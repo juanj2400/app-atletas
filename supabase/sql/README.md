@@ -117,6 +117,7 @@ No existe una "migración 01": el esquema inicial hace de base. La numeración s
 - La 81 (ejercicios de pliometría) requiere la 40 y la 46; solo carga datos, sin sentencias destructivas. Se puede repetir.
 
 - La 82 (limpieza de la biblioteca) va después de la 81 (y requiere la 77). Modifica ejercicios existentes y marca repetidos como eliminados; no borra filas. Se puede repetir.
+- La 83 (plan de competencia) requiere la 04 y la 52; agrega una columna y una validación a `routines`. Aplícala **antes** del código. Puede mostrar el aviso por el `drop constraint if exists`; no borra datos. Se puede repetir.
 
 ## Reglas
 

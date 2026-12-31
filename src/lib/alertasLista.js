@@ -38,7 +38,7 @@ export function alertasPorAtleta(rutinas, logs, hoy, equipo = [], descargas = []
       const historial = porFila.get(fila.id)
       if (!historial) continue
       const pesoMaxKg = topeEnCasa(fila, fila.exercises?.implemento, suEquipo)
-      const meta = calcularMetaMotor({ ...fila, bloque_inicio: rutina.bloque_inicio, motorDatos: { historial, base: null, pesoMaxKg } }, undefined, hoy)
+      const meta = calcularMetaMotor({ ...fila, bloque_inicio: rutina.bloque_inicio, plan_competencia: rutina.plan_competencia, motorDatos: { historial, base: null, pesoMaxKg } }, undefined, hoy)
       if (!meta?.estado) continue
       for (const a of alertasEntrenador([meta.estado])) {
         alertas.push({ nombre: fila.exercises?.nombre ?? 'Ejercicio', tipo: a.tipo, texto: a.texto })

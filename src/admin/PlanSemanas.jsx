@@ -8,7 +8,7 @@ import { COLOR } from '../lib/coloresGrafico'
 import { TICK, REJILLA, CAJA, CURSOR } from '../lib/estiloGrafico'
 import { BOTON, BOTON_SEC, CAMPO, TARJETA } from '../lib/estilos'
 import { planDeFila, SEMANAS_PLAN } from '../lib/motores/fuerza'
-import { proyectarFila, proyectarRutina } from '../lib/proyeccion'
+import { prepararDias, proyectarFila, proyectarRutina } from '../lib/proyeccion'
 import { opcionDe } from '../lib/opcionesRutina'
 
 const FASES = ['Acumulación', 'Intensificación', 'Descarga', 'Pico']
@@ -29,15 +29,28 @@ function resumen(filas, w) {
   return { nl, z, conPct, inol: Math.round(inol * 10) / 10, media: conPct ? Math.round(suma / conPct) : null }
 }
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v))
-const planInicial = (f) => planDeFila(f) ?? Array.from({ length: SEMANAS_PLAN }, (_, w) => {
-  const p = proyectarFila(f, w)
-  return { pct: p.pct ?? 70, series: p.series || 3, reps: p.reps || 1, descarga: false }
-})
+// El plan se guarda en posiciones del ciclo; en fuerza el motor le aplica la semana inicial. `posicion` traduce la
+// semana que se ve en pantalla (0–3) a la posición guardada, para no aplicar el desfase dos veces.
+const posicion = (f, w) => {
+  const inicial = Number(f.fuerza_semana_inicial)
+  return (w + (f.progresion_tipo === 'fuerza' && inicial >= 1 && inicial <= 4 ? inicial - 1 : 0)) % SEMANAS_PLAN
+}
+const planInicial = (f) => {
+  const guardado = planDeFila(f)
+  if (guardado) return guardado
+  const plan = Array.from({ length: SEMANAS_PLAN })
+  for (let w = 0; w < SEMANAS_PLAN; w++) {
+    const p = proyectarFila(f, w)
+    plan[posicion(f, w)] = { pct: p.pct ?? 70, series: p.series || 3, reps: p.reps || 1, descarga: Boolean(p.descarga) }
+  }
+  return plan
+}
 
 // Con `onLocal` (generador, la rutina aún no existe) no se llama a la base: el plan queda en la propuesta y viaja
 // dentro de crear_rutina_guiada. Con `aplicar` (editor) se guarda con set_plan_semanas.
 export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
-  const dias = rutina.routine_days
+  // Con el papel de cada día (pesado/ligero) para que curvas y valores iniciales salgan como los ve el atleta.
+  const dias = useMemo(() => prepararDias(rutina.routine_days, 'routine_exercises'), [rutina])
   const filas = dias.flatMap((d) => d.routine_exercises).filter((f) => EDITABLES.includes(f.progresion_tipo))
   const [edits, setEdits] = useState({}) // idFila -> plan editado (solo las filas tocadas)
   const [W, setW] = useState(0)
@@ -59,11 +72,11 @@ export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
   const datos = despues.map((s, i) => ({ semana: s.semana, reps: s.reps, repsAntes: antes[i].reps, intensidad: s.intensidad, intensidadAntes: antes[i].intensidad, objReps: meta.objetivo.reps[i], objInt: meta.objetivo.intensidad[i] }))
 
   function cambiar(f, w, campo, valor) {
-    const plan = planDe(f).map((p, i) => (i === w ? { ...p, [campo]: valor } : p))
+    const plan = planDe(f).map((p, i) => (i === posicion(f, w) ? { ...p, [campo]: valor } : p))
     setEdits((e) => ({ ...e, [f.id]: plan }))
   }
   function marcarDescarga(valor) {
-    setEdits((e) => Object.fromEntries(filas.map((f) => [f.id, planDe(f).map((p, i) => (i === W ? { ...p, descarga: valor } : p))])
+    setEdits((e) => Object.fromEntries(filas.map((f) => [f.id, planDe(f).map((p, i) => (i === posicion(f, W) ? { ...p, descarga: valor } : p))])
       .concat(Object.entries(e).filter(([id]) => !filas.some((f) => f.id === id)))))
   }
 
@@ -71,15 +84,15 @@ export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
   const avisos = []
   filas.forEach((f) => {
     const plan = planDe(f)
-    const ant = plan[W - 1], act = plan[W]
+    const ant = W > 0 ? plan[posicion(f, W - 1)] : null, act = plan[posicion(f, W)]
     const nombre = f.exercises?.nombre ?? 'Ejercicio'
     if (W > 0 && !act.descarga && !ant.descarga && Math.abs(act.pct - ant.pct) > 10) avisos.push(`${nombre}: ${act.pct > ant.pct ? 'sube' : 'baja'} ${Math.abs(act.pct - ant.pct)} puntos frente a la semana anterior`)
     const z = zona(act.pct), nl = act.series * act.reps
     if (nl > ZONAS[z].max) avisos.push(`${nombre}: ${nl} repeticiones superan las ${ZONAS[z].max} sugeridas en la zona ${ZONAS[z].n} %`)
   })
-  const marcada = filas.length > 0 && filas.every((f) => planDe(f)[W].descarga)
+  const marcada = filas.length > 0 && filas.every((f) => planDe(f)[posicion(f, W)].descarga)
   if (marcada) {
-    const otras = despues.filter((_, i) => !filas.every((f) => planDe(f)[i].descarga))
+    const otras = despues.filter((_, i) => !filas.every((f) => planDe(f)[posicion(f, i)].descarga))
     const media = otras.length ? otras.reduce((a, s) => a + s.reps, 0) / otras.length : 0
     if (media && despues[W].reps > media * 0.6) avisos.push('La descarga no baja las repeticiones al 60 % o menos del promedio de las otras semanas')
   }
@@ -115,7 +128,7 @@ export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
         {despues.map((s, i) => (
           <button key={i} type="button" aria-pressed={W === i} onClick={() => setW(i)} className={W === i ? BOTON : BOTON_SEC}>
             <span className="block">S{s.semana}</span>
-            <span className="block truncate text-xs font-normal opacity-80">{meta.fases[i] ?? (filas.length > 0 && filas.every((f) => planDe(f)[i].descarga) ? 'Descarga' : '—')}</span>
+            <span className="block truncate text-xs font-normal opacity-80">{meta.fases[i] ?? (filas.length > 0 && filas.every((f) => planDe(f)[posicion(f, i)].descarga) ? 'Descarga' : '—')}</span>
           </button>
         ))}
       </div>
@@ -134,7 +147,7 @@ export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
       <CajaGrafico etiqueta="Intensidad media por semana: guardado y modificado" altura={130}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={datos} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid {...REJILLA} /><XAxis dataKey="semana" tick={TICK} stroke={COLOR.rejilla} /><YAxis width={46} tick={TICK} stroke={COLOR.rejilla} domain={[50, 100]} unit="%" />
+            <CartesianGrid {...REJILLA} /><XAxis dataKey="semana" tick={TICK} stroke={COLOR.rejilla} /><YAxis width={46} tick={TICK} stroke={COLOR.rejilla} domain={[(min) => Math.min(50, Math.floor(min / 10) * 10), (max) => Math.max(100, Math.ceil(max / 10) * 10)]} unit="%" />
             <Tooltip cursor={CURSOR} content={tip} />
             <Line dataKey="intensidadAntes" name="Guardado" stroke="var(--color-texto)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} connectNulls />
  <Line dataKey="objInt" name="Objetivo" stroke="#f47230" strokeDasharray="2 3" strokeWidth={2} dot connectNulls />
@@ -198,7 +211,7 @@ export default function PlanSemanas({ rutina, aplicar, onLocal = null }) {
               )
             })()}
             {edit.map((f) => {
-              const p = planDe(f)[W]
+              const p = planDe(f)[posicion(f, W)]
               const paso = (campo, v, a, b) => cambiar(f, W, campo, limitar(v, a, b))
               return (
                 <div key={f.id} className="flex flex-wrap items-center justify-end gap-2 border-t border-borde pt-2">

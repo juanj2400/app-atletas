@@ -5,6 +5,7 @@
 // una serie, la meta se corrige sola.
 // =====================================================================
 import { diasEntre } from '../ciclos.js'
+import { categoriaPlan, enFechasDelPlan, prescripcionFila, semanaDelPlan } from '../planCompetencia.js'
 import { fechaLocalISO, inicioSemanaISO } from '../fechas.js'
 import { formatearKg, mejoraDeLaSemana } from '../progresion.js'
 import { redondearACarga, sesionValida, trainingMax } from './comun.js'
@@ -54,6 +55,8 @@ function sesionesDe(fila, historial, ultimaVez, hoy) {
     if (fecha >= hoy || (fila.motor_desde && fecha < fila.motor_desde)) continue
     // Fuerza y halterofilia: el ciclo empieza con el bloque de la rutina
     if (!['hipertrofia', 'triple'].includes(fila.progresion_tipo) && fila.bloque_inicio && fecha < fila.bloque_inicio) continue
+    // Lo entrenado dentro de un plan de competencia no alimenta el ciclo: esas cargas las fijó el plan.
+    if (categoriaPlan(fila, fila.plan_competencia) && enFechasDelPlan(fila.plan_competencia, fecha)) continue
     if (!dias.has(fecha)) dias.set(fecha, [])
     dias.get(fecha).push(s)
   }
@@ -186,7 +189,7 @@ function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
   const rol = frec?.rol ?? 'unico'
   const propia = !frec || frec.autoridad.fila.id === fila.id
   // Configuración (esquema y semana inicial) y series que cuentan: las del día que manda
-  const aut = propia ? fila : { ...frec.autoridad.fila, bloque_inicio: fila.bloque_inicio, progresion_tipo: 'fuerza', exercises: frec.autoridad.fila.exercises ?? fila.exercises }
+  const aut = propia ? fila : { ...frec.autoridad.fila, bloque_inicio: fila.bloque_inicio, plan_competencia: fila.plan_competencia, progresion_tipo: 'fuerza', exercises: frec.autoridad.fila.exercises ?? fila.exercises }
   const { planes, desfase, esquema, semanaInicial } = configFuerza(aut)
   const sesionesAut = propia ? sesiones : sesionesDe(aut, frec.autoridad.historial, undefined, hoy)
   const calibraciones = fila.calibraciones ?? []
@@ -259,8 +262,32 @@ function metaHalterofilia(fila, sesiones, base, hoy, incrementoKg) {
 }
 
 // fila.motorDatos = { historial, base, pesoMaxKg } (lo carga lib/cargarMotores.js)
+// Meta durante el plan de competencia: % del plan sobre el 1RM que había al empezarlo.
+function metaCompetencia(fila, ultimaVez, hoy, sem) {
+  const plan = fila.plan_competencia
+  const q = prescripcionFila(sem, fila, plan, fila.filasPlan ?? [fila], fila.fuerzaFrecuencia?.rol)
+  const previa = calcularMetaMotor({ ...fila, plan_competencia: null }, ultimaVez, plan.inicio)
+  const estado = { ...previa?.estado, exercise_id: fila.exercise_id }
+  const cabecera = `Semana ${sem.indice + 1} de ${sem.total} para competir (${sem.fase})`
+  if (q.omitido) return meta(fila, { series: 0, reps: null, peso_kg: null, enPlan: true, omitido: true, estado, nota: `${cabecera}: este ejercicio no se hace.` })
+  const tm = numero(previa?.estado?.training_max_kg)
+  const propio = tm != null ? tm / (trainingMax(100) / 100)
+    : numero(previa?.estado?.estimado_1rm_kg) ?? numero(fila.rm_referencia_kg) ?? numero(fila.motorDatos?.base?.estimado_1rm_kg)
+  const rm = q.marca != null ? (q.marca * q.factor) / 100 : propio
+  const peso = rm == null ? null : redondearACarga((rm * q.pct) / 100, Number(fila.incremento_kg) || 2.5)
+  const faltan = diasEntre(hoy, plan.competencia)
+  const aviso = faltan === 0 ? ' Hoy es la competencia.' : faltan <= 2 ? ' A 2 días o menos: descansa o haz solo movilidad.' : ''
+  const base = q.marca != null
+    ? `${formatearKg(q.factor)} % de tu RM de ${q.referencia === 'envion' ? 'envión' : 'arranque'} (${formatearKg(q.marca)} kg)`
+    : `tu RM (${formatearKg(redondearACarga(rm ?? 0, 0.5))} kg)`
+  const carga = peso == null ? 'aún no hay marca, usa un peso que domines' : `${formatearKg(q.pct)} % de ${base}`
+  return meta(fila, { series: q.series, reps: q.reps, peso_kg: peso, enPlan: true, estado, nota: `${cabecera}: ${carga}.${aviso}` })
+}
+
 export function calcularMetaMotor(fila, ultimaVez, hoy = fechaLocalISO()) {
   if (!esFilaConMotor(fila)) return null
+  const sem = semanaDelPlan(fila.plan_competencia, hoy)
+  if (sem && categoriaPlan(fila, fila.plan_competencia)) return metaCompetencia(fila, ultimaVez, hoy, sem)
   const { historial, base } = fila.motorDatos ?? {}
   const sesiones = sesionesDe(fila, historial, ultimaVez, hoy)
   const incrementoKg = Number(fila.incremento_kg) || 2.5

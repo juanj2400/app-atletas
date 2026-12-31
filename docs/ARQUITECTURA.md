@@ -184,3 +184,9 @@ Se guarda en `escalera` (objeto con `plan`), que ya copian duplicar y versionar.
 `ajustes` guarda, además de un cambio por fila, las claves `__quitar`, `__orden`, `__extra` y `__meta` (ver `lib/ajustesAsistente.js`). `aplicarAjustes` devuelve también `claves[día]` en el orden final; la pantalla las usa para identificar cada fila.
 
 - **Micronutrientes (migración 80):** columnas opcionales por 100 g en `foods` (`null` = sin dato). El menú no guarda copia: `BarraMicros` los lee del catálogo por `foodId` o nombre+estado.
+
+## Plan de competencia (migración 83)
+
+`routines.plan_competencia` (jsonb, solo escribe el entrenador, no se copia al duplicar): `inicio` (lunes), `competencia` y una entrada por semana (3 a 16). `lib/planCompetencia.js` (puro) genera la propuesta, clasifica las filas (halterofilia: olímpicos o despegues/tirones; fuerza con «sentadilla» en el nombre) y alimenta las gráficas (`admin/PlanCompetencia.jsx`) y la meta del atleta. Entre `inicio` y `competencia`: esas filas usan el % del plan sobre el 1RM que había al empezar (`metaCompetencia` en `motores/metaMotor.js`), los accesorios bajan series (`metaDelDia`), no se aplica la semana de descarga y lo levantado no alimenta los ciclos. Después vuelve el bloque de 4 semanas, contado por calendario como siempre.
+
+Dentro del jsonb, sin columnas nuevas: `marcas` {arranque, envion} y `ejercicios` {exercise_id: {papel, referencia, factor}}. El papel se sugiere por el nombre (`papelPorDefecto`). Los auxiliares siguen su progresión, bajan series como accesorios y no se hacen en la semana de competencia; las variantes tampoco. `repartirSeries` distribuye `olimpicos.total` (mínimo 1 serie por ejercicio, el resto primero a los competitivos); para eso `cargarDatosMotores` carga todas las filas de halterofilia de la rutina (`filasPlan`).

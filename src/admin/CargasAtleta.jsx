@@ -204,7 +204,7 @@ export default function CargasAtleta({ atletaId }) {
       const res = await supabase
         .from('routines')
         .select(`
-          id, nombre, modo_hibrido, bloque_inicio, usa_opciones, opcion_a_nombre, opcion_b_nombre,
+          id, nombre, modo_hibrido, bloque_inicio, plan_competencia, usa_opciones, opcion_a_nombre, opcion_b_nombre,
           routine_days (
             id, orden, nombre,
             routine_exercises (
@@ -231,7 +231,7 @@ export default function CargasAtleta({ atletaId }) {
         if (r.error) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
         logs = r.data
       }
-      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO(), res.data.bloque_inicio, res.data.id)
+      const errorMotores = await cargarDatosMotores(atletaId, res.data.routine_days.flatMap((d) => d.routine_exercises), inicioDeHoyISO(), res.data.bloque_inicio, res.data.id, res.data.plan_competencia)
       if (cancelado) return
       if (errorMotores) { setError('No se pudieron cargar las cargas del atleta.'); setCargando(false); return }
       setRutina(res.data)

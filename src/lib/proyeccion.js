@@ -1,12 +1,41 @@
 // Proyección semana a semana de una rutina (solo lectura, se calcula al vuelo, sin SQL).
 // Escenario «cumple todo lo programado»: en fuerza y halterofilia es exacto (el plan fija la carga);
 // en hipertrofia, series→reps→peso, carga o sin progresión es una simulación sin rendimiento real.
-import { ESQUEMAS_FUERZA, ESQUEMA_POR_DEFECTO, planDeFila } from './motores/fuerza.js'
+import { configFuerza, planDeFila } from './motores/fuerza.js'
+import { ajusteDeRol, rolesParaFrecuencia } from './motores/frecuenciaFuerza.js'
 import { calcularVolumen } from './volumen.js'
 import { opcionDe } from './opcionesRutina.js'
 
 export const HORIZONTES = [4, 8, 12]
 const FACTOR_TM = 0.9 // el esquema de fuerza usa % del Training Max (= 90 % del 1RM)
+const a1RM = (pctTM) => Math.round(pctTM * FACTOR_TM * 10) / 10
+
+// Fuerza repetida en varios días: el motor reparte pesado/ligero/medio y los demás días siguen la configuración
+// del primero. Sin esto las gráficas contaban todos los días como pesados.
+export function prepararDias(dias, clave = 'ejercicios') {
+  const grupos = new Map()
+  for (const d of dias) {
+    for (const f of d[clave]) {
+      if (f.progresion_tipo !== 'fuerza') continue
+      const k = `${f.exercise_id}|${opcionDe(f)}`
+      grupos.set(k, [...(grupos.get(k) ?? []), f])
+    }
+  }
+  const marcas = new Map()
+  for (const lista of grupos.values()) {
+    const roles = rolesParaFrecuencia(lista.length)
+    lista.forEach((f, i) => marcas.set(f, { rol: roles[i], autoridad: lista[0] }))
+  }
+  return dias.map((d) => ({ ...d, [clave]: d[clave].map((f) => (marcas.has(f) ? { ...f, frecuencia: marcas.get(f) } : f)) }))
+}
+
+// Semana `w` (0 = semana 1 del bloque) de una fila de fuerza sin plan propio, tal como la calcula el motor.
+function proyectarFuerza(f, w) {
+  const { planes, desfase } = configFuerza(f.frecuencia?.autoridad ?? f)
+  const p = planes[(w + desfase) % planes.length]
+  const aj = p.descarga ? { pct: 0, series: 0 } : ajusteDeRol(f.frecuencia?.rol ?? 'unico')
+  return { series: aj.series ? Math.max(2, p.series + aj.series) : p.series, reps: p.reps, pct: a1RM(p.pct + aj.pct), descarga: p.descarga }
+}
 
 function repsBase(f) { return Number(f.reps_min ?? f.reps_max) || 0 }
 
@@ -14,12 +43,8 @@ function repsBase(f) { return Number(f.reps_min ?? f.reps_max) || 0 }
 export function proyectarFila(f, w) {
   const series = Number(f.series) || 0
   const propio = planDeFila(f)
-  if (propio) { const p = propio[(w + (f.progresion_tipo === 'fuerza' ? (Number(f.fuerza_semana_inicial) || 1) - 1 : 0)) % propio.length]; return { series: p.series, reps: p.reps, pct: p.pct } }
-  if (f.progresion_tipo === 'fuerza') {
-    const esquema = ESQUEMAS_FUERZA[f.fuerza_esquema ?? ESQUEMA_POR_DEFECTO] ?? ESQUEMAS_FUERZA[ESQUEMA_POR_DEFECTO]
-    const s = esquema.semanas[((Number(f.fuerza_semana_inicial) || 1) - 1 + w) % esquema.semanas.length]
-    return { series: s.series, reps: s.reps, pct: Math.round(s.pct * FACTOR_TM) }
-  }
+  if (propio) { const p = propio[(w + (f.progresion_tipo === 'fuerza' ? (Number(f.fuerza_semana_inicial) || 1) - 1 : 0)) % propio.length]; return { series: p.series, reps: p.reps, pct: p.pct, descarga: p.descarga } }
+  if (f.progresion_tipo === 'fuerza') return proyectarFuerza(f, w)
   if (f.progresion_tipo === 'halterofilia') return { series, reps: repsBase(f), pct: f.porcentaje_rm == null ? null : Number(f.porcentaje_rm) }
   const min = repsBase(f), max = Number(f.reps_max) || min
   if (f.progresion_tipo === 'hipertrofia' && max > min) return { series, reps: min + (w % (max - min + 1)), pct: null }
@@ -38,10 +63,10 @@ export function proyectarFila(f, w) {
 
 // dias: [{ ejercicios: [...] }]; musculos/grupos como en calcularVolumen. Devuelve una entrada por semana.
 export function proyectarRutina({ dias, semanas, musculos, grupos }) {
-  const filas = dias.flatMap((d) => d.ejercicios).filter((f) => opcionDe(f) === 'A')
+  const preparados = prepararDias(dias)
   return Array.from({ length: semanas }, (_, w) => {
     let nl = 0, series = 0, ponderado = 0, conPct = 0
-    const porDia = dias.map((d) => ({
+    const porDia = preparados.map((d) => ({
       routine_exercises: d.ejercicios.map((f) => {
         const p = proyectarFila(f, w)
         if (opcionDe(f) === 'A') {

@@ -46,7 +46,7 @@ export default function ProyeccionRutina({ dias, musculos, grupos, titulo = 'Pro
               <ComposedChart data={datos} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid {...REJILLA} />
                 <XAxis dataKey="semana" tick={TICK} stroke={COLOR.rejilla} />
-                <YAxis width={36} tick={TICK} stroke={COLOR.rejilla} domain={[50, 100]} unit="%" />
+                <YAxis width={36} tick={TICK} stroke={COLOR.rejilla} domain={[(min) => Math.min(50, Math.floor(min / 10) * 10), (max) => Math.max(100, Math.ceil(max / 10) * 10)]} unit="%" />
                 <Tooltip cursor={CURSOR} content={caja(() => ' %')} />
                 <Line dataKey="intensidad" name="Intensidad" stroke="var(--color-enlace)" strokeWidth={2} dot connectNulls />
               </ComposedChart>

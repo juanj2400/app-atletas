@@ -25,6 +25,7 @@ import { kgPorcentajeDe } from '../lib/porcentajeRm'
 import { textoMeta } from '../lib/progresion'
 import { esFilaIsometrica, validarTiempo } from '../lib/isometricos'
 import { metaDelDia, prescripcionDescarga, textoMetaDescarga } from '../lib/descarga'
+import { semanaDelPlan } from '../lib/planCompetencia'
 import Calibracion from './Calibracion'
 import { cargarDatosMotores } from '../lib/cargarMotores'
 import { cargarDescargaVigente } from '../lib/cargarDescarga'
@@ -238,13 +239,23 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
   }
 
   const ej = fila.exercises
+  // Plan de competencia: hoy este ejercicio no se hace (cuenta como completo).
+  if (meta?.omitido && seriesHoy.length === 0) {
+    return (
+      <li id={`ejercicio-${fila.id}`} className={`${TARJETA} scroll-mt-4 flex flex-col gap-1`}>
+        <h3 className="text-lg font-bold leading-tight text-suave">{ej.nombre}</h3>
+        <p className="font-semibold">{textoDeMeta.titulo}</p>
+        <p className="text-sm text-suave">{textoDeMeta.nota}</p>
+      </li>
+    )
+  }
   return (
     <li id={`ejercicio-${fila.id}`} className={`${TARJETA} scroll-mt-4 flex flex-col gap-3`}>
       {!desplegado && (
         <button type="button" aria-expanded={false} onClick={() => setManual(true)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
           <span className="min-w-0">
             <span className="block text-lg font-bold leading-tight">{ej.nombre}</span>
-            <span className="block text-sm text-suave">{bloque === 'halterofilia' ? 'Halterofilia · ' : ''}{textoDeMeta?.titulo ?? textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</span>
+            <span className="block text-sm text-suave">{bloque === 'halterofilia' ? 'Halterofilia · ' : ''}{textoDeMeta?.titulo ?? textoPrescripcion((descarga || meta?.enPlan) && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</span>
             {textoRango(fila) && <span className="block text-sm text-enlace">{textoRango(fila)}</span>}
           </span>
           <span className={`whitespace-nowrap font-bold ${completado ? 'text-exito' : cerrado ? 'text-alerta' : 'text-suave'}`}>
@@ -275,7 +286,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
             {seriesHoy.length} de {seriesObjetivo}{completado ? ' ✓' : cerrado ? ' · finalizado' : ''}
           </span>
         </div>
-        <p className="text-base text-suave">{textoPrescripcion(descarga && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
+        <p className="text-base text-suave">{textoPrescripcion((descarga || meta?.enPlan) && meta ? prescripcionDescarga(fila, meta) : fila, meta)}</p>
         {textoRango(fila) && <p className="text-sm font-semibold text-enlace">{textoRango(fila)}</p>}
         {fila.pausa_estiramiento && <p className="text-sm font-semibold text-enlace">Con pausa en el máximo estiramiento</p>}
         {textoDeMeta && (
@@ -496,7 +507,7 @@ export default function EntrenarDia({ atleta = null }) {
           .from('routine_days')
           .select(`
             id, routine_id, nombre, notas,
-            routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, bloque_inicio ),
+            routines ( modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, bloque_inicio, plan_competencia ),
             routine_exercises (
               id, orden, bloque, opcion, exercise_id, series, reps_min, reps_max, descanso_seg, peso_sugerido_kg, notas,
               progresion_tipo, escalera, motor_desde, fuerza_esquema, fuerza_semana_inicial, incremento_kg, peso_inicial_kg, porcentaje_rm, rm_referencia_kg, pausa_estiramiento,
@@ -543,7 +554,7 @@ export default function EntrenarDia({ atleta = null }) {
         const errorBD = previos.error ?? cierres.error ?? completado.error ?? des.errorBD
         if (errorBD) return { error: errorBD }
 
-        const errorMotores = await cargarDatosMotores(usuarioId, d.routine_exercises, inicio, d.routines?.bloque_inicio, d.routine_id)
+        const errorMotores = await cargarDatosMotores(usuarioId, d.routine_exercises, inicio, d.routines?.bloque_inicio, d.routine_id, d.routines?.plan_competencia)
         if (errorMotores) return { error: errorMotores }
 
         // Los músculos son un extra: si fallan, el día se entrena igual (solo sin esa parte de la tarjeta).
@@ -611,7 +622,8 @@ export default function EntrenarDia({ atleta = null }) {
       setLogsHoy(u.logsHoy)
       setCierresHoy(u.cierresHoy)
       setRealizado(u.completado)
-      setDescarga(base.descarga)
+      // Con plan de competencia vigente no se muestra la descarga: la del plan es la única.
+      setDescarga(semanaDelPlan(d.routines?.plan_competencia, hoyISO) ? null : base.descarga)
       setUltimaVez(calcularUltimaVez(u.previos, semanaISO))
       setGuardadoEn(r.desdeCache ? r.guardadoEn : null)
       setError('')

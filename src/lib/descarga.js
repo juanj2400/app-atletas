@@ -16,6 +16,7 @@
 // Fechas: todas son "YYYY-MM-DD" LOCAL (nunca new Date("YYYY-MM-DD")).
 // =====================================================================
 import { bloqueDe } from './bloques.js'
+import { auxiliarFuera, categoriaPlan, semanaDelPlan, seriesAccesorio } from './planCompetencia.js'
 import { diasEntre } from './ciclos.js'
 import { fechaLocalISO, formatearFecha } from './fechas.js'
 import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor.js'
@@ -126,6 +127,21 @@ export function calcularMetaDescarga(fila, seriesUltimaVez) {
 
 // La meta que ve el atleta hoy: la de descarga si hay una vigente; si no, la progresión normal.
 export function metaDelDia(fila, ultimaVez, descarga) {
+  // El plan de competencia manda sobre la descarga: la suya es la única.
+  const sem = semanaDelPlan(fila.plan_competencia, fechaLocalISO())
+  if (sem) {
+    const normal = esFilaConMotor(fila) ? calcularMetaMotor(fila, ultimaVez) : calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
+    if (categoriaPlan(fila, fila.plan_competencia)) return normal
+    if (auxiliarFuera(fila, sem, fila.plan_competencia)) {
+      return { sistema: 'plan', motivo: 'motor', enPlan: true, omitido: true, series: 0, reps: null, peso_kg: null, nota: 'Semana de competencia: este auxiliar no se hace.' }
+    }
+    if (!(sem.accesorios_pct < 100)) return normal
+    const series = seriesAccesorio(normal?.series ?? fila.series, sem.accesorios_pct)
+    const nota = `Semana de ${sem.fase.toLowerCase()} antes de competir: hoy haces menos series.`
+    return normal
+      ? { ...normal, series, motivo: 'motor', nota, enPlan: true }
+      : { sistema: 'plan', motivo: 'motor', enPlan: true, series, reps: fila.reps_max ?? fila.reps_min ?? null, tiempo_seg: fila.tiempo_seg ?? null, peso_kg: null, nota }
+  }
   if (descarga) return calcularMetaDescarga(fila, ultimaVez?.series)
   return esFilaConMotor(fila) ? calcularMetaMotor(fila, ultimaVez) : calcularMeta(fila, ultimaVez?.series, ultimaVez?.semana)
 }

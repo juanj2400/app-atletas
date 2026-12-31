@@ -19,6 +19,7 @@ import BasicosRapidos from './BasicosRapidos'
 import Plegable from '../components/Plegable'
 import VolumenMuscular from './VolumenMuscular'
 const PlanSemanas = lazy(() => import('./PlanSemanas'))
+const PlanCompetencia = lazy(() => import('./PlanCompetencia'))
 import ObjetivosVolumen from './ObjetivosVolumen'
 import BloqueCardio from './BloqueCardio'
 import SelectorOpcion from '../components/SelectorOpcion'
@@ -1343,7 +1344,7 @@ export default function EditorRutina() {
       const { data, error } = await supabase
         .from('routines')
         .select(`
-          id, user_id, nombre, objetivo, notas, estado, origen, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre,
+          id, user_id, nombre, objetivo, notas, estado, origen, modo_hibrido, plan_competencia, usa_opciones, opcion_a_nombre, opcion_b_nombre,
           routine_days (
             id, orden, nombre, notas,
             routine_exercises (
@@ -1558,6 +1559,14 @@ export default function EditorRutina() {
                 <Plegable titulo="Plan por semanas" resumen="Porcentajes, series y repeticiones por semana (fuerza y halterofilia)">
                   <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
                     <PlanSemanas key={`${rutina.id}-${version}`} rutina={rutina} aplicar={aplicar} />
+                  </Suspense>
+                </Plegable>
+              )}
+
+              {rutina.routine_days.some((d) => d.routine_exercises.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
+                <Plegable titulo="Plan de competencia" resumen="Porcentajes de halterofilia y sentadilla hasta una fecha">
+                  <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
+                    <PlanCompetencia key={`${rutina.id}-${version}`} rutina={rutina} aplicar={aplicar} />
                   </Suspense>
                 </Plegable>
               )}

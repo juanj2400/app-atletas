@@ -104,6 +104,7 @@ function calcularMetaCarga(fila, seriesUltimaVez, semana) {
 
 // Meta -> { titulo, nota } listos para mostrar al atleta.
 export function textoMeta(meta) {
+  if (meta.omitido) return { titulo: 'Hoy no toca', nota: meta.nota } // plan de competencia
   const peso = meta.peso_kg == null
     ? ''
     : meta.peso_kg === 0 ? ' con peso corporal' : ` con ${formatearKg(meta.peso_kg)} kg`

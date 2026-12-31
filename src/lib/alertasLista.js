@@ -3,6 +3,7 @@
 // entrenador. Funciones puras: repiten los motores sobre las series registradas, igual
 // que «Cargas y progresión» (no leen contadores guardados).
 // =====================================================================
+import { sesionesPerdidas } from './seguimientoPlan.js'
 import { alertasEntrenador } from './motores/alertas.js'
 import { calcularMetaMotor, esFilaConMotor } from './motores/metaMotor.js'
 import { frecuenciaFuerzaPorFila } from './motores/frecuenciaFuerza.js'
@@ -44,6 +45,10 @@ export function alertasPorAtleta(rutinas, logs, hoy, equipo = [], descargas = []
         alertas.push({ nombre: fila.exercises?.nombre ?? 'Ejercicio', tipo: a.tipo, texto: a.texto })
       }
     }
+    // Plan de competencia: la semana pasada quedó corta y el entrenador aún no decidió qué hacer.
+    const filas = (rutina.routine_days ?? []).flatMap((d) => (d.routine_exercises ?? []).map((f) => ({ ...f, diaOrden: d.orden })))
+    const perdidas = sesionesPerdidas(rutina.plan_competencia, filas, filas.flatMap((f) => porFila.get(f.id) ?? []), hoy)
+    if (perdidas) alertas.push({ tipo: 'sesiones', ...perdidas })
     const semanas = semanasSinDescarga(descargas.filter((d) => d.user_id === rutina.user_id), rutina.bloque_inicio, hoy)
     if (semanas) alertas.push({ tipo: 'descarga', semanas })
     if (alertas.length) salida.set(rutina.user_id, alertas)
@@ -56,12 +61,14 @@ const MOTIVO = { estancamiento: 'sin avanzar', fallos_tecnicos: 'fallos técnico
 // «Progresión: Sentadilla (sin avanzar) · Arranque (fallos técnicos) · y 1 más»
 export function textoAlertasLista(alertas) {
   if (!alertas?.length) return ''
-  const progresion = alertas.filter((a) => a.tipo !== 'descarga')
+  const progresion = alertas.filter((a) => a.tipo !== 'descarga' && a.tipo !== 'sesiones')
   const partes = progresion.slice(0, MAX_NOMBRES_EN_LISTA).map((a) => `${a.nombre} (${MOTIVO[a.tipo] ?? a.tipo})`)
   const resto = progresion.length - partes.length
   if (resto > 0) partes.push(`y ${resto} más`)
   const descarga = alertas.find((a) => a.tipo === 'descarga')
+  const sesiones = alertas.find((a) => a.tipo === 'sesiones')
   return [
+    sesiones ? `Competencia: ${sesiones.hechas} de ${sesiones.esperadas} sesiones la semana pasada` : '',
     partes.length ? `Progresión: ${partes.join(' · ')}` : '',
     descarga ? `${descarga.semanas} semanas sin descarga` : '',
   ].filter(Boolean).join(' · ')

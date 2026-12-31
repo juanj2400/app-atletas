@@ -4,10 +4,11 @@ import { useMemo, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import { supabase } from '../lib/supabase'
 import CajaGrafico from '../components/CajaGrafico'
+import SeguimientoPlan from './SeguimientoPlan'
 import { COLOR } from '../lib/coloresGrafico'
 import { TICK, REJILLA, CAJA, CURSOR } from '../lib/estiloGrafico'
 import { BOTON, BOTON_SEC, CAMPO } from '../lib/estilos'
-import { formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
+import { fechaLocalISO, formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { prepararDias } from '../lib/proyeccion'
 import { opcionDe } from '../lib/opcionesRutina'
 import { CATEGORIAS, PAPELES, REFERENCIAS, ajusteFila, auxiliarFuera, categoriaPlan, fechaDeSemana, generarPlanCompetencia, papelPorDefecto, prescripcionFila, proyectarPlan, seriesAccesorio, validarPlanCompetencia } from '../lib/planCompetencia'
@@ -18,8 +19,9 @@ export default function PlanCompetencia({ rutina, aplicar }) {
   const [W, setW] = useState(0)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const filas = useMemo(() => prepararDias(rutina.routine_days, 'routine_exercises')
-    .flatMap((d, i) => d.routine_exercises.map((f) => ({ ...f, diaOrden: rutina.routine_days[i].orden }))).filter((f) => opcionDe(f) === 'A'), [rutina])
+  const todas = useMemo(() => prepararDias(rutina.routine_days, 'routine_exercises')
+    .flatMap((d, i) => d.routine_exercises.map((f) => ({ ...f, diaOrden: rutina.routine_days[i].orden }))), [rutina])
+  const filas = useMemo(() => todas.filter((f) => opcionDe(f) === 'A'), [todas])
   const categorias = CATEGORIAS.filter((c) => filas.some((f) => categoriaPlan(f, plan) === c.clave))
   const haltero = [...new Map(filas.filter((f) => f.progresion_tipo === 'halterofilia').map((f) => [f.exercise_id, f])).values()]
   const gobernables = filas.some((f) => f.progresion_tipo === 'halterofilia' || categoriaPlan(f) === 'sentadilla')
@@ -36,7 +38,7 @@ export default function PlanCompetencia({ rutina, aplicar }) {
     setW(0)
     // Marcas de partida: el RM escrito en las filas del snatch y del clean & jerk. Se conservan las ya puestas.
     const marcaDe = (patron) => Number(haltero.find((f) => papelPorDefecto(f) === 'competitivo' && patron.test((f.exercises?.nombre ?? '').toLowerCase()))?.rm_referencia_kg) || null
-    setPlan({ ...r.plan, ejercicios: plan?.ejercicios ?? {}, marcas: plan?.marcas ?? { arranque: marcaDe(/arranque|snatch/), envion: marcaDe(/envi[oó]n|jerk/) } })
+    setPlan({ ...r.plan, creado: fechaLocalISO(), ejercicios: plan?.ejercicios ?? {}, marcas: plan?.marcas ?? { arranque: marcaDe(/arranque|snatch/), envion: marcaDe(/envi[oó]n|jerk/) } })
   }
   const cambiarEjercicio = (f, cambio) => setPlan((x) => ({ ...x, ejercicios: { ...x.ejercicios, [f.exercise_id]: { ...x.ejercicios?.[f.exercise_id], ...cambio } } }))
   const cambiarMarca = (clave, v) => setPlan((x) => ({ ...x, marcas: { ...x.marcas, [clave]: v > 0 ? v : null } }))
@@ -79,6 +81,10 @@ export default function PlanCompetencia({ rutina, aplicar }) {
       </div>
       <button type="button" onClick={generar} className={BOTON_SEC}>{plan ? 'Volver a generar' : 'Generar propuesta'}</button>
       {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+
+      {rutina.plan_competencia && rutina.user_id && (
+        <SeguimientoPlan rutina={rutina} filas={todas} bloqueado={sucio || guardando} onDecidir={guardar} />
+      )}
 
       {plan && (
         <>

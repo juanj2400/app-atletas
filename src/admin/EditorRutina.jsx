@@ -1344,7 +1344,7 @@ export default function EditorRutina() {
       const { data, error } = await supabase
         .from('routines')
         .select(`
-          id, user_id, nombre, objetivo, notas, estado, origen, modo_hibrido, plan_competencia, usa_opciones, opcion_a_nombre, opcion_b_nombre,
+          id, user_id, nombre, objetivo, notas, estado, origen, modo_hibrido, plan_competencia, bloque_inicio, usa_opciones, opcion_a_nombre, opcion_b_nombre,
           routine_days (
             id, orden, nombre, notas,
             routine_exercises (

@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-30 — Seguimiento del plan de competencia
+- `feat`: planeado contra hecho (sesiones, repeticiones, intensidad y fallos por semana) y aviso de sesiones perdidas (menos de 2/3 la semana anterior) con tres opciones: seguir, repetir la semana o bajar 5 puntos. Aparece también en la lista de atletas. Sin SQL.
+
 ## 2026-12-29 — Plan de competencia
 - `feat`: en el editor, fecha de competencia con % de arranque/envión, despegues y sentadilla por semana, editables y con gráficas. Manda sobre el bloque y las descargas, y baja las series de los accesorios. Cada ejercicio de halterofilia tiene un papel (competitivo, variante, auxiliar, tirón), un RM de referencia y un %; arranque y envión comparten un tope semanal de repeticiones. **SQL: `migracion_83_plan_competencia.sql` antes del código.**
 

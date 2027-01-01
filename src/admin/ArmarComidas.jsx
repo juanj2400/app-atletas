@@ -1,6 +1,6 @@
 // =====================================================================
-// ArmarComidas — dos formas de pedirle a la app que proponga desayuno, almuerzo y cena (un plato por comida;
-// lógica en lib/armarComidas.js):
+// ArmarComidas — dos formas de pedirle a la app que proponga las comidas del día (de 2 a 6, un plato por comida;
+// lógica en lib/armarComidas.js), con alimentos obligatorios y prohibidos (ParametrosComidas.jsx):
 //   1. «Con mi lista»: el entrenador elige una LISTA de alimentos del catálogo.
 //   2. «Por cantidades»: dice cuántos alimentos de cada grupo quiere y la app los escoge (ArmarPorCantidades.jsx).
 // Las dos terminan en el mismo motor y en el mismo borrador.
@@ -9,8 +9,10 @@
 // `onAplicar`), donde el entrenador revisa, cambia alimentos, ajusta gramos y recién entonces pulsa
 // «Guardar comidas». Los objetivos salen del Plan nutricional vigente (no se escriben aquí).
 // =====================================================================
-import { useState } from 'react'
-import { armarComidas, MAX_ALIMENTOS_LISTA } from '../lib/armarComidas'
+import { useCallback, useMemo, useState } from 'react'
+import { armarComidas, MAX_ALIMENTOS_LISTA, REPARTOS } from '../lib/armarComidas'
+import { motivoExclusion, PARAMETROS_INICIALES } from '../lib/parametrosComidas'
+import ParametrosComidas from './ParametrosComidas'
 import { objetivoDePlan } from '../lib/dieta'
 import { textoEstado } from '../lib/alimentos'
 import { BOTON, BOTON_SEC, TARJETA, claseToggle } from '../lib/estilos'
@@ -24,6 +26,10 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState('')
   const [resultado, setResultado] = useState(null) // { avisos } de la última propuesta
+
+  const [parametros, setParametros] = useState(PARAMETROS_INICIALES)
+  const permitido = useCallback((a) => !motivoExclusion(a, parametros), [parametros])
+  const clavesComidas = useMemo(() => REPARTOS[parametros.numComidas].map((c) => c.clave), [parametros.numComidas])
 
   const sinPlan = !cargandoPlan && !objetivoDePlan(plan)
   const lleno = lista.length >= MAX_ALIMENTOS_LISTA
@@ -47,25 +53,40 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
     setResultado(null)
   }
 
+  function cambiarParametros(nuevos) {
+    setParametros(nuevos)
+    setError('')
+    setResultado(null)
+  }
+
   // Las dos formas llaman aquí con SU lista de alimentos: mismo motor, mismo aviso de reemplazo y mismo borrador.
   function generarCon(alimentos) {
     setError('')
-    const r = armarComidas({ alimentos, plan, paso })
+    const { obligatorios, numComidas } = parametros
+    // Lista final: la elegida + los obligatorios, sin lo prohibido.
+    const todos = [...obligatorios, ...alimentos.filter((a) => !obligatorios.some((o) => o.id === a.id))]
+    const usables = todos.filter(permitido)
+    const quitados = todos.filter((a) => !permitido(a)).map((a) => `${a.nombre} (${motivoExclusion(a, parametros)})`)
+    if (usables.length === 0 && todos.length > 0) return setError('Todos los alimentos quedan excluidos por tus restricciones.')
+    const r = armarComidas({ alimentos: usables, plan, paso, numComidas, obligatorios: obligatorios.filter(permitido).map((a) => a.id) })
     if (r.error) {
       setResultado(null)
       return setError(r.error)
     }
     if (hayComidas && !window.confirm(
-      `Vas a REEMPLAZAR las comidas del borrador actual por la propuesta (desayuno, almuerzo y cena). `
+      `Vas a REEMPLAZAR las comidas del borrador actual por la propuesta (${numComidas} comidas). `
       + 'No se guarda nada hasta que pulses «Guardar comidas»; si no te gusta, usa «Descartar cambios». ¿Continuar?',
     )) return
-    onAplicar(r)
-    setResultado({ avisos: r.avisos })
+    const avisos = quitados.length > 0 ? [`No se usaron por tus restricciones: ${quitados.join(', ')}.`, ...r.avisos] : r.avisos
+    onAplicar({ ...r, avisos })
+    setResultado({ avisos })
   }
 
   return (
-    <Plegable titulo="Armar comidas automáticamente" resumen={modo === 'lista' && lista.length > 0 ? `${lista.length} alimentos en tu lista` : 'Propone desayuno, almuerzo y cena'}>
+    <Plegable titulo="Armar comidas automáticamente" resumen={modo === 'lista' && lista.length > 0 ? `${lista.length} alimentos en tu lista` : `Propone ${parametros.numComidas} comidas al día`}>
       <div className="flex flex-col gap-3">
+        <ParametrosComidas parametros={parametros} onCambiar={cambiarParametros} />
+
         <div role="group" aria-label="Forma de armar las comidas" className="grid grid-cols-2 gap-2">
           <button type="button" aria-pressed={modo === 'lista'} onClick={() => cambiarModo('lista')} className={claseToggle(modo === 'lista')}>Con mi lista</button>
           <button type="button" aria-pressed={modo === 'cantidades'} onClick={() => cambiarModo('cantidades')} className={claseToggle(modo === 'cantidades')}>Por cantidades</button>
@@ -78,13 +99,13 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
           </p>
         )}
 
-        {modo === 'cantidades' && <ArmarPorCantidades cargandoPlan={cargandoPlan} sinPlan={sinPlan} onGenerar={generarCon} />}
+        {modo === 'cantidades' && <ArmarPorCantidades cargandoPlan={cargandoPlan} sinPlan={sinPlan} permitido={permitido} comidas={clavesComidas} onGenerar={generarCon} />}
 
         {modo === 'lista' && (<>
         <p className="text-sm text-suave">
-          Elige los alimentos que quieres usar y la app arma el desayuno, el almuerzo y la cena. Cuida que cada alimento vaya en la comida que le corresponde (la avena en el desayuno,
+          Elige los alimentos que quieres usar y la app arma las comidas del día. Cuida que cada alimento vaya en la comida que le corresponde (la avena en el desayuno,
           las lentejas en el almuerzo...) y no mezcla combinaciones raras. Usa las calorías y los macros del Plan
-          nutricional y se reparten entre las 3 comidas (el almuerzo lleva un poco más). El menú se arma con el objetivo
+          nutricional y se reparten entre las comidas (el almuerzo lleva más; las meriendas, menos). El menú se arma con el objetivo
           completo del plan (día de entreno o trabajo); si en el plan configuraste una reducción para los días libres, esa
           rebaja solo cambia el objetivo que ve el atleta ese día. Es una propuesta: la revisas y la ajustas antes de guardar.
         </p>
@@ -124,7 +145,7 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
           </p>
         )}
 
-        <button type="button" onClick={() => generarCon(lista)} disabled={lista.length === 0 || cargandoPlan || sinPlan} className={BOTON}>
+        <button type="button" onClick={() => generarCon(lista)} disabled={(lista.length === 0 && parametros.obligatorios.length === 0) || cargandoPlan || sinPlan} className={BOTON}>
           Generar propuesta
         </button>
         </>)}

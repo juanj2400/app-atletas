@@ -3,6 +3,17 @@
 Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`, `refactor`, `db`, `docs`, `chore`).
 
 ---
+## 2027-01-01 — Parámetros del generador de comidas
+- `feat`: comidas al día (2 a 6, con meriendas), «Usar sí o sí» (hasta 10), «No usar», palabras a evitar y restricciones rápidas. Sin SQL.
+- **Límites:** los parámetros no se guardan; las restricciones se deducen del nombre (no garantizan alergias) y no limitan los reemplazos del atleta.
+- **Sin verificar:** pantallas en navegador ni catálogo real.
+
+## 2027-01-01 — Sentadillas con pausa en las metodologías
+- `feat`: en el asistente se elige «con pausa» o «sin pausa» para la sentadilla trasera y la frontal de la metodología, por separado. Sin SQL.
+
+## 2027-01-01 — RM de fuerza al asignar una base
+- `db`: migración 84, `rm_referencia_kg` ya no exige `porcentaje_rm`.
+- `feat`: al asignar se pide el RM (opcional) de las sentadillas trasera y frontal (con y sin pausa), banca y peso muerto que tenga la base; en fuerza manda sobre el calculado con las series.
 
 ## 2027-01-01 — Metodologías de halterofilia
 - `feat`: estilos ruso, búlgaro, chino, clásico y estándar (`lib/metodologias.js`), con condiciones del entrenador: máximo de repeticiones (olímpicos, tirones, sentadilla), % máximo, series máximas, accesorios, volumen y frecuencia de descarga. Al bajar repeticiones suben las series para conservar el volumen. Se puede planificar sin competencia (3–16 semanas). El asistente elige los ejercicios de cada sesión según el estilo y añade la sentadilla. Son estilos propios, no tablas oficiales. Sin SQL.

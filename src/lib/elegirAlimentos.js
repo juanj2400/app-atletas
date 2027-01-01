@@ -131,7 +131,7 @@ const consumirFranja = (franjas, item) => {
 //   semilla      número: misma semilla = misma elección
 //   fijos        [{ alimento, grupo }] que se conservan y cuentan para su grupo
 // Devuelve { seleccion: [{ alimento, grupo, fijo }], avisos } o { error } en español.
-export function elegirAlimentos({ pool, cantidades, semilla = 1, fijos = [] }) {
+export function elegirAlimentos({ pool, cantidades, semilla = 1, fijos = [], comidas = ['desayuno', 'almuerzo', 'cena'] }) {
   const v = validarCantidades(cantidades)
   if (v.error) return { error: v.error }
   if (!Array.isArray(pool) || pool.length === 0) return { error: 'No hay alimentos en el catálogo para elegir.' }
@@ -154,7 +154,7 @@ export function elegirAlimentos({ pool, cantidades, semilla = 1, fijos = [] }) {
     const base = densos.filter((x) => !excluidos.has(x.alimento.id)).length >= faltan ? densos : todos
     const barajados = barajar(base, Number(semilla) * 7919 + indice * 104729)
 
-    const franjas = [...grupo.comidas]
+    const franjas = grupo.comidas.filter((c) => comidas.includes(c))
     for (const f of fijosDelGrupo) {
       const c = clasificarAlimento(f.alimento)
       if (c) consumirFranja(franjas, { clase: c })
@@ -192,10 +192,10 @@ export function reemplazarAlimento({ pool, seleccion, id, semilla = 1 }) {
 
 // Avisos de COBERTURA: ¿cada comida tiene con qué armar un plato? (misma clasificación que el generador).
 // Devuelve una lista de textos en español (vacía si todo cubre).
-export function coberturaPorComida(alimentos) {
+export function coberturaPorComida(alimentos, comidas = COMIDAS_ARMABLES.map((c) => c.clave)) {
   const clases = alimentos.map((a) => clasificarAlimento(a)).filter(Boolean)
   const avisos = []
-  for (const comida of COMIDAS_ARMABLES) {
+  for (const comida of COMIDAS_ARMABLES.filter((c) => comidas.includes(c.clave))) {
     const deLaComida = clases.filter((c) => c.comidas.includes(comida.clave))
     if (deLaComida.some((c) => c.funcion === 'plato')) continue
     const faltan = []

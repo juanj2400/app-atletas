@@ -124,6 +124,10 @@ export const SESIONES_METODO = {
   clasico: { levantamientos: null, extras: (t) => [fijo(NOMBRES.colgante[t], 4, 3, 70, 120), fijo(NOMBRES.tiron[t], 4, 3, 95, 150)], sentadillas: [0, 1] },
 }
 
+// Versión con pausa de las sentadillas de la metodología: el entrenador la elige por separado (`halterofilia.pausa`).
+const SENTADILLA_CON_PAUSA = { [NOMBRES.sentadilla[0]]: ['trasera', 'Sentadilla trasera con pausa'], [NOMBRES.sentadilla[1]]: ['frontal', 'Sentadilla frontal con pausa'] }
+const conPausaElegida = (nombre, pausa) => (pausa?.[SENTADILLA_CON_PAUSA[nombre][0]] ? SENTADILLA_CON_PAUSA[nombre][1] : nombre)
+
 // Plantillas de días de musculación. Cada espacio: músculo y rol ('principal' | 'secundario' | 'aislado').
 const e = (musculo, rol) => ({ musculo, rol })
 const EMPUJE = { nombre: 'Empuje', espacios: [e('pecho', 'principal'), e('hombro_frontal', 'secundario'), e('pecho', 'aislado'), e('hombro_lateral', 'aislado'), e('triceps', 'aislado')] }
@@ -281,7 +285,7 @@ const cantidadHalt = (v) => {
 //     edad?: años (para las pulsaciones del cardio),
 //     nivel?: 'principiante'|'intermedio'|'avanzado' (activa los topes de volumen), articulaciones?: [codigo]
 //     (lib/restricciones.js: esos ejercicios nunca se eligen),
-//     halterofilia: { activa, sesiones, enfasis: 'arranque'|'envion'|'ambos', marcas: { arranque, envion } } | null,
+//     halterofilia: { activa, sesiones, enfasis: 'arranque'|'envion'|'ambos', pausa?: { trasera, frontal }, marcas: { arranque, envion } } | null,
 //     fuerzaBase: { activa, marcas: { sentadilla, banca, peso_muerto } } | null,
 //     opciones: { activa, nombreA, nombreB } | null, listaNegra: [exercise_id],
 //     ejerciciosPorDia?: [n|null] (por posición del día; n = cantidad exacta de ejercicios de musculación; la halterofilia va en halterofilia.ejercicios; null = Auto),
@@ -436,8 +440,9 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       for (const c of candidatos) {
         if (pedidos !== null && agregados >= pedidos) break
         if (c.sentadilla) {
-          const ej = buscarPorNombre(biblioteca, c.sentadilla, prohibidos)
-          if (!ej) avisos.push(`«${c.sentadilla}» no está disponible (no existe o está excluido): un día quedó sin la sentadilla de la metodología.`)
+          const nombre = conPausaElegida(c.sentadilla, halt.pausa)
+          const ej = buscarPorNombre(biblioteca, nombre, prohibidos)
+          if (!ej) avisos.push(`«${nombre}» no está disponible (no existe o está excluido): un día quedó sin la sentadilla de la metodología.`)
           if (!ej || !seguroEnGimnasio(ej)) continue
           // Con el motor de fuerza, para que el plan por semanas la gobierne.
           filaSentadilla = { ...filaMusculacion(ej, { series: 4, repsMin: 3, repsMax: 5, descanso: 180 }), progresion_tipo: 'fuerza', opcion: 'A' }

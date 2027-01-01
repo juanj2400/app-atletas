@@ -26,7 +26,7 @@ function Dato({ titulo, children }) {
 
 export default function AsignarBase({
   paso, onPaso, atletaId, datos, rutina, nombreBase, comp, onComp, plan, errorPlan, gobernable, curvas,
-  avisosPlan, planLargo, onPlanLargo, objetivoPlanLargo, onCrear, puedeCrear, textoCrear,
+  rms, onRm, conRm, avisosPlan, planLargo, onPlanLargo, objetivoPlanLargo, onCrear, puedeCrear, textoCrear,
 }) {
   const marcada = (clave, etiqueta) => {
     const r = datos.marcas?.[clave]
@@ -65,6 +65,19 @@ export default function AsignarBase({
             ))}
           </Dato>
           <Dato titulo={`Días de «${nombreBase}»`}>{rutina.dias.length} por semana</Dato>
+          {conRm.length > 0 && (
+            <Dato titulo="RM de fuerza (opcional)">
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {conRm.map((e) => (
+                  <div key={e.id}>
+                    <label htmlFor={`rm-${e.id}`} className="text-xs text-suave">{e.nombre}</label>
+                    <input id={`rm-${e.id}`} inputMode="decimal" value={rms[e.id] ?? ''} onChange={(ev) => onRm(e.id, ev.target.value)} placeholder="kg" className={CAMPO} />
+                  </div>
+                ))}
+              </div>
+              <p className="mt-1 text-xs">Solo salen los que tiene esta base. Sin RM, se calcula con lo que registre el atleta.</p>
+            </Dato>
+          )}
           <p className="text-xs text-suave">Si algo no está al día, corrígelo en <Link to={`/admin/atletas/${atletaId}`} className="font-semibold text-enlace">la ficha del atleta</Link> antes de crear la rutina.</p>
         </section>
       )}

@@ -18,7 +18,7 @@ import { BOTON, BOTON_SEC, claseToggle } from '../lib/estilos'
 
 const LIMITE_POR_CATEGORIA = 150
 
-export default function ArmarPorCantidades({ cargandoPlan, sinPlan, onGenerar }) {
+export default function ArmarPorCantidades({ cargandoPlan, sinPlan, permitido, comidas, onGenerar }) {
   const [cantidades, setCantidades] = useState(cantidadesIniciales)
   const [pool, setPool] = useState(null) // alimentos del catálogo ya cargados (null = aún no)
   const [cargandoPool, setCargandoPool] = useState(false)
@@ -29,7 +29,7 @@ export default function ArmarPorCantidades({ cargandoPlan, sinPlan, onGenerar })
   const [error, setError] = useState('')
 
   const total = GRUPOS_CANTIDAD.reduce((suma, g) => suma + cantidades[g.clave], 0)
-  const cobertura = useMemo(() => coberturaPorComida(seleccion.map((s) => s.alimento)), [seleccion])
+  const cobertura = useMemo(() => coberturaPorComida(seleccion.map((s) => s.alimento).filter(permitido), comidas), [seleccion, permitido, comidas])
 
   function cambiarCantidad(clave, delta, max) {
     setError('')
@@ -57,10 +57,11 @@ export default function ArmarPorCantidades({ cargandoPlan, sinPlan, onGenerar })
     const alimentos = await cargarPool()
     if (!alimentos) return
     const r = elegirAlimentos({
-      pool: alimentos,
+      pool: alimentos.filter(permitido),
+      comidas,
       cantidades,
       semilla: nuevaSemilla,
-      fijos: seleccion.filter((s) => s.fijo).map((s) => ({ alimento: s.alimento, grupo: s.grupo })),
+      fijos: seleccion.filter((s) => s.fijo && permitido(s.alimento)).map((s) => ({ alimento: s.alimento, grupo: s.grupo })),
     })
     if (r.error) return setError(r.error)
     setSemilla(nuevaSemilla)
@@ -71,7 +72,7 @@ export default function ArmarPorCantidades({ cargandoPlan, sinPlan, onGenerar })
 
   function cambiarUno(id) {
     setError('')
-    const r = reemplazarAlimento({ pool, seleccion, id, semilla: semilla + Math.floor(Math.random() * 1000) })
+    const r = reemplazarAlimento({ pool: pool.filter(permitido), seleccion, id, semilla: semilla + Math.floor(Math.random() * 1000) })
     if (r.error) return setError(r.error)
     setSeleccion(r.seleccion)
   }

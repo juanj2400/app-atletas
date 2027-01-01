@@ -21,6 +21,7 @@ import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO, inicioSemanaISO, sumarDiasISO } from '../lib/fechas'
 import { cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
 import { umbralesDe } from '../lib/umbralesVolumen'
+import { aplicarRm, ejerciciosConRm } from '../lib/rmFuerza'
 import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_EJERCICIOS_HALT, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
@@ -138,7 +139,7 @@ function entradaGenerador(f, datos, variacion) {
       objetivosSeries: objetivosDe(f.objetivos),
       cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
       edad: datos.atleta?.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
-      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, ejercicios: f.haltEjercicios, metodo: f.metodo, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
+      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, ejercicios: f.haltEjercicios, pausa: { trasera: f.pausaTrasera, frontal: f.pausaFrontal }, metodo: f.metodo, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
       listaNegra: datos.listaNegra,
@@ -167,7 +168,7 @@ export default function AsistenteRutina() {
 
   const [f, setF] = useState({
     nombre: '', diasSemana: 4, tiposDia: null, prioridad: 'equilibrado', objetivos: {}, nivel: 'intermedio', articulaciones: null,
-    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', haltEjercicios: null, metodo: 'estandar', marcaArranque: '', marcaEnvion: '',
+    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', haltEjercicios: null, pausaTrasera: false, pausaFrontal: false, metodo: 'estandar', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
@@ -177,6 +178,7 @@ export default function AsistenteRutina() {
   const [paso, setPaso] = useState(0)
   const [comp, setComp] = useState({ compite: null, fecha: '', semana: 0, arranque: '', envion: '', metodo: 'estandar', usaMetodo: false, semanas: 8, condiciones: CONDICIONES_POR_DEFECTO })
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
+  const [rms, setRms] = useState({}) // RM escritos al asignar: { exercise_id: texto }
   const [variacion, setVariacion] = useState({ descartados: [], fijados: [] }) // «Regenerar»: ejercicios que el generador evita
   const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
   const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
@@ -273,7 +275,13 @@ export default function AsistenteRutina() {
   // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
   const ajustada = (() => {
     if (!propuesta) return null
-    const { rutina, errores, claves } = aplicarAjustes(propuesta.rutina, ajustes, datos.biblioteca)
+    const ajustado = aplicarAjustes(propuesta.rutina, ajustes, datos.biblioteca)
+    const { claves } = ajustado
+    const kilos = modoBase ? {} : Object.fromEntries(Object.entries(rms).map(([id, t]) => [id, marca(t)]))
+    const rutina = aplicarRm(ajustado.rutina, kilos)
+    const errores = [...ajustado.errores, ...ejerciciosConRm(ajustado.rutina, nombres)
+      .filter((e) => (rms[e.id] ?? '').trim() && !(kilos[e.id] >= 1 && kilos[e.id] <= 1000))
+      .map((e) => `RM de ${e.nombre}: escribe un número entre 1 y 1000.`)]
     const volumen = calcularVolumen({
       dias: rutina.dias.map((d) => ({ routine_exercises: d.ejercicios })),
       musculos: datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m }))),
@@ -499,6 +507,7 @@ export default function AsistenteRutina() {
         {/* ------------------ Zona 1: respuestas ------------------ */}
         {!modoBase && (
           <AsignarBase paso={paso} onPaso={setPaso} atletaId={atletaId} datos={datos} rutina={rutina} nombreBase={plantilla.nombre}
+            rms={rms} onRm={(id, v) => { setRms((x) => ({ ...x, [id]: v })); setError('') }} conRm={ejerciciosConRm(rutina, nombres)}
             comp={comp} onComp={(c) => { setComp((x) => ({ ...x, ...c })); setError('') }} avisosPlan={propuestaPlan?.avisos ?? []} plan={planCompetencia} errorPlan={propuestaPlan?.error} gobernable={gobernable}
             curvas={planCompetencia && { datos: proyectarPlan(planCompetencia, filasPlan), categorias: CATEGORIAS.filter((c) => filasPlan.some((x) => categoriaPlan(x, planCompetencia) === c.clave)) }}
             planLargo={planLargo} onPlanLargo={setPlanLargo} objetivoPlanLargo={{ fuerza: 'fuerza', halterofilia: 'halterofilia' }[f.prioridad] ?? 'hipertrofia'}
@@ -660,6 +669,16 @@ export default function AsistenteRutina() {
                   </select>
                   <p className="mt-1 text-xs text-suave">Incluye levantamientos, tirones y la sentadilla de la metodología. Se suman a los de musculación.</p>
                 </div>
+                {[['pausaTrasera', 'Sentadilla trasera'], ['pausaFrontal', 'Sentadilla frontal']].map(([campo, titulo]) => (
+                  <div key={campo}>
+                    <p className="text-sm text-suave">{titulo}</p>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label={titulo}>
+                      {[[false, 'Sin pausa'], [true, 'Con pausa']].map(([valor, etiqueta]) => (
+                        <button key={etiqueta} type="button" aria-pressed={f[campo] === valor} onClick={() => poner(campo, valor)} className={claseToggle(f[campo] === valor)}>{etiqueta}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
                 <GuiaMetodos elegido={f.metodo} onElegir={(m) => poner('metodo', m)} />
                 <p className="text-sm text-suave">Qué mejorar</p>
                 <div className="grid grid-cols-3 gap-2" role="group" aria-label="Énfasis">

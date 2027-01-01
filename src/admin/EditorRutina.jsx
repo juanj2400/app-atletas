@@ -178,7 +178,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
       .update({
         series, reps_min: repsMin, reps_max: repsMax, rpe_objetivo: null, pide_rpe: false, // la app ya no usa RPE; la pausa ya no se guarda aquí (migración 56: es un ejercicio aparte)
         bloque: hibrido ? f.bloque : 'musculacion',
-        porcentaje_rm: trabajo.porcentaje, rm_referencia_kg: trabajo.rm,
+        porcentaje_rm: trabajo.porcentaje, ...(esHalter ? { rm_referencia_kg: trabajo.rm } : {}), // en fuerza se conserva el RM puesto al asignar
         descanso_seg: descanso, notas: f.notas.trim() || null,
       })
       .eq('id', fila.id).select('id')

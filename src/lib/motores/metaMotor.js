@@ -200,6 +200,10 @@ function metaFuerza(fila, sesiones, base, hoy, incrementoKg) {
     baseAut = { ...baseAut, estimado_1rm_kg: Number(primera.e1rm_kg) }
   }
 
+  // El RM que escribió el entrenador manda sobre el calculado con las series.
+  const rmEntrenador = numero(aut.rm_referencia_kg) ?? numero(fila.rm_referencia_kg)
+  if (rmEntrenador != null) baseAut = baseDelMotor(baseAut, rmEntrenador)
+
   const inicio = inicioDeCiclo(aut, sesionesAut, hoy)
   const actual = Math.max(0, indiceSemana(inicio, hoy)) + desfase
   const estado = estadoFuerza({ ...aut, calibraciones }, sesionesAut, baseAut, inicio, actual, desfase, planes, incrementoKg)

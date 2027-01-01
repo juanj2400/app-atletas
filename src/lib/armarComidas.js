@@ -1,5 +1,5 @@
 // =====================================================================
-// src/lib/armarComidas.js — ARMADO AUTOMÁTICO de desayuno, almuerzo y cena (una opción por comida)
+// src/lib/armarComidas.js — ARMADO AUTOMÁTICO de las comidas del día (2 a 6; una opción por comida)
 // (100 % JavaScript, determinista, sin IA ni consultas a la base de datos).
 //
 // Qué resuelve: el entrenador elige una LISTA de alimentos del catálogo y este módulo propone, para
@@ -31,8 +31,8 @@
 // Verduras y frutas van con gramos FIJOS (su porción del catálogo o una estándar): aportan casi
 // nada y, si fueran variables, el motor les asignaría cientos de gramos para "cubrir" carbohidratos.
 //
-// Límites: solo desayuno, almuerzo y cena (los snacks no se generan) y los objetivos del día son
-// los del Plan nutricional, repartidos entre las comidas generadas.
+// Meriendas: proteína o lácteo, base, fruta y frutos secos, todos opcionales. Los objetivos del día son
+// los del Plan nutricional, repartidos según el peso de cada comida (REPARTOS).
 // =====================================================================
 import {
   aplicarGramos, ajustarAlPlan, calcularGramos, objetivoDePlan, totalesComida,
@@ -41,12 +41,29 @@ import { comidaNueva, filaDeCatalogo } from './comidas'
 
 export const MAX_ALIMENTOS_LISTA = 40
 
-// Comidas que sabe armar: nombre en pantalla y peso en el reparto del día (el almuerzo pesa más).
+// Comidas principales: nombre en pantalla y peso en el reparto del día (el almuerzo pesa más).
 export const COMIDAS_ARMABLES = [
   { clave: 'desayuno', nombre: 'Desayuno', peso: 1 },
   { clave: 'almuerzo', nombre: 'Almuerzo', peso: 1.4 },
   { clave: 'cena', nombre: 'Cena', peso: 1.1 },
 ]
+
+// Comidas pequeñas (usan el tipo 'merienda'). Los pesos son criterio propio: cámbialos aquí.
+const MEDIA_MANANA = { clave: 'media_manana', nombre: 'Media mañana', peso: 0.5, tipo: 'merienda' }
+const MEDIA_TARDE = { clave: 'media_tarde', nombre: 'Media tarde', peso: 0.5, tipo: 'merienda' }
+const ANTES_DORMIR = { clave: 'antes_dormir', nombre: 'Antes de dormir', peso: 0.4, tipo: 'merienda' }
+
+const [DESAYUNO, ALMUERZO, CENA] = COMIDAS_ARMABLES
+export const REPARTOS = {
+  2: [ALMUERZO, CENA],
+  3: [DESAYUNO, ALMUERZO, CENA],
+  4: [DESAYUNO, ALMUERZO, MEDIA_TARDE, CENA],
+  5: [DESAYUNO, MEDIA_MANANA, ALMUERZO, MEDIA_TARDE, CENA],
+  6: [DESAYUNO, MEDIA_MANANA, ALMUERZO, MEDIA_TARDE, CENA, ANTES_DORMIR],
+}
+
+// Alimentos que sirven como merienda (heurística por nombre; además las frutas y los lácteos).
+const SIRVE_DE_MERIENDA = /yogur|kefir|cuajada|requeson|queso|leche|whey|proteina en polvo|batido|avena|granola|cereal|muesli|arepa|tostada|\bpan\b|galleta|\bmani\b|mantequilla de mani|nuez|nueces|almendra|semilla|chia/
 
 const MAX_POR_GRUPO = 10      // candidatos por función que se prueban (los de mejor densidad del macro)
 const MAX_GRASAS = 4
@@ -112,6 +129,10 @@ export function clasificarAlimento(alimento) {
   if (categoria !== 'fruta' && categoria !== 'verdura') {
     const regla = REGLAS_COMIDA.find(([re]) => re.test(n))
     if (regla) comidas = regla[1]
+  }
+
+  if (categoria === 'fruta' || (categoria !== 'verdura' && (categoria === 'lacteo' || SIRVE_DE_MERIENDA.test(n)))) {
+    comidas = [...comidas, 'merienda']
   }
 
   const tags = new Set()
@@ -219,18 +240,24 @@ const masDensos = (lista, campo, n) =>
 // 3. Armado de una comida
 // ---------------------------------------------------------------------
 // Combinaciones válidas de la comida `slot` con su puntaje. Devuelve { combos, avisos }.
-function combinacionesDeComida(slot, grupos, objetivo, paso, nombre) {
+// Los alimentos obligatorios entran siempre como candidatos, aunque no estén entre los más densos.
+function combinacionesDeComida(slot, grupos, objetivo, paso, nombre, obligatorios) {
   const avisos = []
-  const principales = masDensos(grupos.principal, 'proteina_g', MAX_POR_GRUPO)
-  const bases = masDensos(grupos.base, 'carbohidratos_g', MAX_POR_GRUPO)
-  const platos = grupos.plato.slice(0, MAX_POR_GRUPO)
-  const grasas = masDensos(grupos.grasa, 'grasas_g', MAX_GRASAS)
-  const verdura = slot === 'desayuno' ? null : grupos.verdura[0] ?? null
-  const fruta = slot === 'desayuno' ? grupos.fruta[0] ?? null : null
+  const esMerienda = slot === 'merienda'
+  const conObligatorios = (elegidos, todos) => [...elegidos, ...todos.filter((x) => obligatorios.has(x.alimento.id) && !elegidos.includes(x))]
+  const principales = conObligatorios(masDensos(grupos.principal, 'proteina_g', MAX_POR_GRUPO), grupos.principal)
+  const bases = conObligatorios(masDensos(grupos.base, 'carbohidratos_g', MAX_POR_GRUPO), grupos.base)
+  const platos = esMerienda ? [] : conObligatorios(grupos.plato.slice(0, MAX_POR_GRUPO), grupos.plato)
+  const grasas = conObligatorios(masDensos(grupos.grasa, 'grasas_g', MAX_GRASAS), grupos.grasa)
+  const conVerdura = slot === 'almuerzo' || slot === 'cena'
+  const verdura = conVerdura ? grupos.verdura[0] ?? null : null
+  const fruta = conVerdura ? null : grupos.fruta[0] ?? null
 
+  if (!esMerienda) {
   if (principales.length === 0 && platos.length === 0) avisos.push(`${nombre}: ninguna fuente de proteína de tu lista tiene sentido en esta comida; la proteína quedará sin cubrir.`)
   if (bases.length === 0 && principales.length > 0) avisos.push(`${nombre}: tu lista no trae una base de carbohidrato adecuada (${slot === 'desayuno' ? 'pan, arepa, avena...' : 'arroz, papa, pasta...'}); los carbohidratos quedarán bajos.`)
-  if (!verdura && slot !== 'desayuno') avisos.push(`${nombre}: agrega una verdura a tu lista para completar el plato.`)
+  if (!verdura && conVerdura) avisos.push(`${nombre}: agrega una verdura a tu lista para completar el plato.`)
+  }
 
   const complementos = [verdura, fruta]
   const combos = []
@@ -248,16 +275,19 @@ function combinacionesDeComida(slot, grupos, objetivo, paso, nombre) {
     })
   }
 
-  for (const principal of principales.length > 0 ? principales : [null]) {
-    for (const base of bases.length > 0 ? bases : [null]) {
-      if (!principal && !base) continue
+  // Una merienda puede ir sin proteína o sin base (p. ej. fruta con frutos secos o yogur con fruta).
+  const opciones = (lista) => (esMerienda ? [null, ...lista] : lista.length > 0 ? lista : [null])
+  for (const principal of opciones(principales)) {
+    for (const base of opciones(bases)) {
+      if (!esMerienda && !principal && !base) continue
       if (!sonCompatibles(principal, base)) continue
       for (const grasa of [null, ...grasas]) {
         // La grasa de cocina (aceite) y los frutos secos suman al plato; no se mezcla con dulces.
         if (grasa && base?.clase.tags.has('dulce')) continue
         // El yogur o el queso no llevan aceite ni aguacate (combinación fuera de contexto).
         if (grasa && principal?.alimento.categoria === 'lacteo' && (grasa.clase.tags.has('aceite') || grasa.clase.tags.has('aguacate'))) continue
-        agregar([principal, base, ...complementos, grasa].filter(Boolean), slot)
+        const partes = [principal, base, ...complementos, grasa].filter(Boolean)
+        if (partes.length > 0) agregar(partes, slot)
       }
     }
   }
@@ -269,7 +299,7 @@ function combinacionesDeComida(slot, grupos, objetivo, paso, nombre) {
 
 // Elige hasta `cantidad` combinaciones: las de mejor puntaje, con variedad frente a las demás comidas
 // del día (`usados`: ids de proteína y de base ya usados en otras comidas).
-function elegirOpciones(combos, cantidad, usados) {
+function elegirOpciones(combos, cantidad, usados, pendientes) {
   const elegidos = []
   for (let k = 0; k < cantidad; k++) {
     let mejor = null
@@ -277,6 +307,8 @@ function elegirOpciones(combos, cantidad, usados) {
     for (const c of combos) {
       if (elegidos.includes(c)) continue
       let s = c.score + c.penal
+      // Premia con fuerza los obligatorios que aún no han salido en ninguna comida.
+      s -= c.partes.filter((x) => x && pendientes.has(x.alimento.id)).length * 2
       if (k === 0) {
         if (c.principalId && usados.principal.has(c.principalId)) s += 0.3
         if (c.baseId && usados.base.has(c.baseId)) s += 0.15
@@ -318,15 +350,16 @@ export function prepararLista(alimentos) {
 // Arma las comidas pedidas (un plato por comida).
 //   alimentos  filas de `foods` (id, nombre, categoria, estado, calorias, proteina_g, carbohidratos_g, grasas_g, porcion_g)
 //   plan       plan nutricional vigente (se usa objetivoDePlan: proteína, carbohidratos y grasas del día)
-//   comidas    claves de COMIDAS_ARMABLES a generar (por defecto, las tres)
+//   numComidas    de 2 a 6 (ver REPARTOS); por defecto 3
+//   obligatorios  ids de alimentos de la lista que deben aparecer al menos una vez
 //   paso       redondeo de gramos (1, 5 o 10)
 // Devuelve { comidas (borrador listo para el formulario), avisos } o { error } en español.
-export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((c) => c.clave), paso = 1 }) {
+export function armarComidas({ alimentos, plan, numComidas = 3, obligatorios = [], paso = 1 }) {
   const objetivoDia = objetivoDePlan(plan)
   if (!objetivoDia) return { error: 'Primero define el Plan nutricional del atleta (con calorías y macros): de ahí salen los objetivos del día.' }
   if (!Array.isArray(alimentos) || alimentos.length === 0) return { error: 'Agrega alimentos a tu lista para armar las comidas.' }
-  const pedidas = COMIDAS_ARMABLES.filter((c) => comidas.includes(c.clave))
-  if (pedidas.length === 0) return { error: 'Elige al menos una comida para armar.' }
+  const pedidas = REPARTOS[numComidas]
+  if (!pedidas) return { error: 'Elige entre 2 y 6 comidas al día.' }
 
   const { items, descartados } = prepararLista(alimentos)
   if (items.length === 0) return { error: 'Ninguno de los alimentos de tu lista tiene calorías y macros válidos.' }
@@ -334,13 +367,18 @@ export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((
   if (descartados.length > 0) avisos.push(`Se ignoraron por no tener calorías o macros válidos: ${descartados.join(', ')}.`)
 
   const sumaPesos = pedidas.reduce((s, c) => s + c.peso, 0)
-  const usados = { principal: new Set(), base: new Set(), plato: new Set(), platosOpcion1: 0 }
+  const sinUsados = () => ({ principal: new Set(), base: new Set(), plato: new Set(), platosOpcion1: 0 })
+  const usados = sinUsados()
   const armadas = []
+  const idsObligatorios = new Set(obligatorios)
+  const pendientes = new Set(obligatorios)
 
   for (const [indice, def] of pedidas.entries()) {
-    const delSlot = items.filter((x) => x.clase.comidas.includes(def.clave))
+    const tipo = def.tipo ?? def.clave
+    const delSlot = items.filter((x) => x.clase.comidas.includes(tipo))
     const grupos = Object.fromEntries(['principal', 'base', 'plato', 'grasa', 'verdura', 'fruta'].map((f) => [f, delSlot.filter((x) => x.clase.funcion === f)]))
-    if (grupos.principal.length + grupos.base.length + grupos.plato.length === 0) {
+    const utiles = grupos.principal.length + grupos.base.length + (tipo === 'merienda' ? grupos.fruta.length + grupos.grasa.length : grupos.plato.length)
+    if (utiles === 0) {
       avisos.push(`${def.nombre}: ningún alimento de tu lista encaja en esta comida (pan, arepa, avena, huevo, yogur... para el desayuno; arroz, pollo, carne, verduras... para almuerzo y cena). Se omitió.`)
       continue
     }
@@ -350,22 +388,24 @@ export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((
       carbohidratos: objetivoDia.carbohidratos * parte,
       grasas: objetivoDia.grasas * parte,
     }
-    const { combos, avisos: avisosCombo } = combinacionesDeComida(def.clave, grupos, objetivo, paso, def.nombre)
+    const { combos, avisos: avisosCombo } = combinacionesDeComida(tipo, grupos, objetivo, paso, def.nombre, idsObligatorios)
     avisos.push(...avisosCombo)
     if (combos.length === 0) {
       avisos.push(`${def.nombre}: no se pudo formar un plato coherente con tu lista. Se omitió.`)
       continue
     }
 
-    const elegidos = elegirOpciones(combos, 1, usados)
+    const elegidos = elegirOpciones(combos, 1, tipo === 'merienda' ? sinUsados() : usados, pendientes)
     const principal = elegidos[0]
-    if (principal.principalId) usados.principal.add(principal.principalId)
-    if (principal.baseId) usados.base.add(principal.baseId)
+    // Repetir yogur o fruta en las meriendas es normal: no cuentan para la variedad de las comidas principales.
+    if (tipo !== 'merienda' && principal.principalId) usados.principal.add(principal.principalId)
+    if (tipo !== 'merienda' && principal.baseId) usados.base.add(principal.baseId)
     if (principal.platoId) { usados.plato.add(principal.platoId); usados.platosOpcion1 += 1 }
     if (principal.score > PUNTAJE_ACEPTABLE) avisos.push(`${def.nombre}: no logra cubrir bien su parte del día con estos alimentos. Revisa los gramos o cambia algún alimento.`)
 
     // Verdura y fruta rotan entre comidas para dar variedad (los gramos fijos no cambian el reparto).
-    const rotar = (lista) => (lista.length > 0 ? lista[indice % lista.length] : null)
+    // Una verdura o fruta obligatoria que aún no salió tiene prioridad.
+    const rotar = (lista) => (lista.length > 0 ? lista.find((x) => pendientes.has(x.alimento.id)) ?? lista[indice % lista.length] : null)
     const partes = principal.partes.map((x) => {
       if (x.clase.funcion === 'verdura') return rotar(grupos.verdura) ?? x
       if (x.clase.funcion === 'fruta') return rotar(grupos.fruta) ?? x
@@ -373,11 +413,15 @@ export function armarComidas({ alimentos, plan, comidas = COMIDAS_ARMABLES.map((
     })
     const comida = comidaNueva(def.nombre)
     comida.peso = aTexto(def.peso)
-    comida.alimentos = partes.map((x) => filaPara(x, def.clave))
+    comida.alimentos = partes.map((x) => filaPara(x, tipo))
+    for (const x of partes) pendientes.delete(x.alimento.id)
     armadas.push(comida)
   }
 
   if (armadas.length === 0) return { error: avisos.join(' ') || 'No se pudo armar ninguna comida con esa lista.' }
+
+  const sinUsar = items.filter((x) => pendientes.has(x.alimento.id)).map((x) => x.alimento.nombre)
+  if (sinUsar.length > 0) avisos.push(`No encontré en qué comida poner: ${sinUsar.join(', ')}. Agrégalo a mano o cambia el número de comidas.`)
 
   // Mismo ajuste que el botón «Reajustar al plan».
   const ajuste = ajustarAlPlan({ comidas: armadas, plan, paso })

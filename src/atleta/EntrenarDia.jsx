@@ -53,6 +53,9 @@ import { CAMPO, BOTON, BOTON_SEC, TARJETA, ETIQUETA_HALTEROFILIA, ETIQUETA_MUSCU
 import ResumenDiaRealizado from '../components/ResumenDiaRealizado'
 import LogrosDelDia from '../components/LogrosDelDia'
 import SeccionCardioAtleta from '../components/SeccionCardioAtleta'
+import CronometroDescanso from '../components/CronometroDescanso'
+import { descansoVigente, nuevoDescanso } from '../lib/descansoSeries'
+import { prepararSonido } from '../lib/pitido'
 import { useDatosCardio } from '../lib/cargarDatosCardio'
 
 const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_serie, repeticiones, peso_kg, rpe, tiempo_seg, fallos, realizado_en'
@@ -60,7 +63,7 @@ const COLUMNAS_LOG = 'id, routine_exercise_id, exercise_id, sesion_id, numero_se
 // ---------------------------------------------------------------------
 // Un ejercicio con su lista de series y el formulario de la siguiente
 // ---------------------------------------------------------------------
-function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, descarga, userId, sesionId, onCambio, esActual }) {
+function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, descarga, userId, sesionId, onCambio, onDescanso, esActual }) {
   // Solo el ejercicio en curso sale desplegado; tocar otro lo abre (manual manda sobre esActual).
   const [manual, setManual] = useState(null)
   const desplegado = manual ?? esActual
@@ -134,6 +137,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
 
     setError('')
     setGuardando(true)
+    prepararSonido() // dentro del toque: si no, el teléfono no deja sonar al terminar el descanso
     // El id y la hora los pone el celular AHORA: si no hay señal, la serie espera en el teléfono y
     // al subir conserva su hora real (de eso depende "día realizado" y la semana lunes–domingo).
     const ahora = new Date()
@@ -172,6 +176,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
     } else {
       // 'subido' o 'en_cola' (sin señal: queda guardada en el teléfono y se sube sola)
       setFallos('')
+      onDescanso(nuevoDescanso({ filaId: fila.id, segundos: fila.descanso_seg, serieGuardada: siguiente, objetivo: seriesObjetivo, ahora: Date.now() }))
       onCambio()
     }
   }
@@ -219,6 +224,7 @@ function EjercicioEntrenamiento({ fila, bloque, seriesHoy, ultimaVez, cierre, de
       // 'subido' (incluye "ya estaba finalizado") o 'en_cola' (sin señal)
       setAbierto(false)
       setNota('')
+      onDescanso(null)
       onCambio()
     }
   }
@@ -483,6 +489,21 @@ export default function EntrenarDia({ atleta = null }) {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  // Descanso entre series en curso. Se guarda en el teléfono para no perderlo al salir de la pantalla.
+  const claveDescanso = `descanso:${usuarioId}:${diaId}`
+  const [descanso, setDescanso] = useState(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(claveDescanso))
+      return descansoVigente(d, Date.now()) ? d : null
+    } catch { return null }
+  })
+  function ponerDescanso(d) {
+    setDescanso(d)
+    try {
+      if (d) localStorage.setItem(claveDescanso, JSON.stringify(d))
+      else localStorage.removeItem(claveDescanso)
+    } catch { /* sin almacenamiento: solo dura mientras se ve la pantalla */ }
+  }
   // Identificador de este entrenamiento. Si ya hay series de hoy, se reutiliza el
   // suyo; si no, se usa este nuevo. (La función dentro de useState se ejecuta solo una vez.)
   const [sesionNueva] = useState(() => crypto.randomUUID())
@@ -913,6 +934,7 @@ export default function EntrenarDia({ atleta = null }) {
                 userId={usuarioId}
                 sesionId={sesionId}
                 onCambio={() => setVersion((v) => v + 1)}
+                onDescanso={ponerDescanso}
               />
             ))}
           </ul>
@@ -923,6 +945,12 @@ export default function EntrenarDia({ atleta = null }) {
       <SeccionCardioAtleta cardio={cardioDia} datos={datosCardio} cargando={cargandoDatosCardio} userId={usuarioId} diaId={diaId} />
 
       {!ancho && cierreDelDia}
+      {descanso && filasDia.some((f) => f.id === descanso.filaId) && (
+        <>
+          <div aria-hidden="true" className="h-52" /> {/* para que la barra no tape el final de la página */}
+          <CronometroDescanso descanso={descanso} onCambio={ponerDescanso} />
+        </>
+      )}
     </DosZonas>
   )
 }

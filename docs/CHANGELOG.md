@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2027-01-01 — Cronómetro de descanso
+- `feat`: al guardar una serie arranca el descanso del ejercicio (no tras la última). Barra abajo con −15 s, +30 s y Saltar; se minimiza al tocar fuera; vibra (no en iPhone) y pita al terminar, con opción de silenciar; mantiene la pantalla encendida donde se puede. Con el teléfono bloqueado no se garantiza el aviso. Sin SQL.
+
 ## 2026-12-31 — Asistente paso a paso
 - `feat`: la rutina base se arma en 7 pasos (base, semana, enfoque, volumen, equipo, extras, revisar), con vista previa al lado y sin perder respuestas al volver. Al asignar una base hay 3 pasos: confirmar los datos guardados del atleta, «¿va a competir?» (fecha y RM de arranque y envión, precargados de sus récords, con curvas antes de crear) y crear. Si compite no se aplica el plan de duración: queda un solo plan con fechas. Sin SQL.
 

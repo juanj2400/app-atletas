@@ -196,3 +196,7 @@ Seguimiento (`lib/seguimientoPlan.js`, `admin/SeguimientoPlan.jsx`): compara las
 ## Asistente paso a paso (2026-12-31)
 
 `AsistenteRutina` guarda todas las respuestas; `admin/Pasos.jsx` solo navega. Sin atleta: 7 pasos. Con atleta: `admin/AsignarBase.jsx` (datos guardados, competencia, crear). Las marcas se precargan de `v_athlete_prs` (`lib/marcasCompetencia.js`: solo ejercicios competitivos, sin pausa; 1RM estimado o una repetición). Si compite: `generarPlanCompetencia` y, tras `crear_rutina_guiada`, `update routines.plan_competencia` (si falla se avisa; la rutina ya existe); no se llama a `aplicar_plan_largo` y sí se guarda el vínculo con la base. Las gráficas del plan están en `admin/CurvasCompetencia.jsx`, compartidas con el editor.
+
+## Cronómetro de descanso (2027-01-01)
+
+`EntrenarDia` guarda el descanso en curso (y una copia en `localStorage` por usuario y día). `lib/descansoSeries.js` (puro) calcula con la hora de fin, no contando ticks; `components/CronometroDescanso.jsx` lo muestra y usa Wake Lock y vibración si existen. `lib/pitido.js`: el audio se prepara en el toque de «Guardar serie» (exigencia de los teléfonos). No hay notificaciones: con la app en segundo plano el aviso no está garantizado.

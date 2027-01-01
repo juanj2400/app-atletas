@@ -269,6 +269,12 @@ function filaMusculacion(ej, presc, { series, pesoInicial = null } = {}) {
 // Reparte N sesiones de halterofilia en los días de entrenamiento, lo más separadas posible.
 const posicionesSesiones = (dias, n) => Array.from({ length: n }, (_, i) => Math.floor((i * dias) / n))
 
+export const MAX_EJERCICIOS_HALT = 6
+const cantidadHalt = (v) => {
+  const n = Math.round(Number(v))
+  return n >= 1 ? Math.min(MAX_EJERCICIOS_HALT, n) : null
+}
+
 // Lo principal. entrada:
 //   { nombre?, objetivo?, diasSemana, prioridad: 'fuerza'|'hipertrofia'|'equilibrado',
 //     musculosPrioritarios: [codigo], cardio: { dias: 0–7, objetivo, impacto, momento, minutos?, maquina? } | null,
@@ -278,7 +284,7 @@ const posicionesSesiones = (dias, n) => Array.from({ length: n }, (_, i) => Math
 //     halterofilia: { activa, sesiones, enfasis: 'arranque'|'envion'|'ambos', marcas: { arranque, envion } } | null,
 //     fuerzaBase: { activa, marcas: { sentadilla, banca, peso_muerto } } | null,
 //     opciones: { activa, nombreA, nombreB } | null, listaNegra: [exercise_id],
-//     ejerciciosPorDia?: [n|null] (por posición del día; n = cantidad exacta de ejercicios, halterofilia incluida; null = Auto),
+//     ejerciciosPorDia?: [n|null] (por posición del día; n = cantidad exacta de ejercicios de musculación; la halterofilia va en halterofilia.ejercicios; null = Auto),
 //     implementos?: [valor de implemento] (solo opción A; vacío = todos),
 //     ejerciciosIncluir?: [exercise_id] (se fuerzan, máx. MAX_INCLUIDOS), ejerciciosExcluir?: [exercise_id] (nunca se eligen),
 //     inventario?: [{ ubicacion: 'gimnasio'|'casa', equipo, peso_max_kg }] (athlete_equipment, migración 53) }
@@ -394,56 +400,76 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const porId = new Map(biblioteca.map((e) => [e.id, e]))
 
   const metodo = halt ? SESIONES_METODO[halt.metodo] ?? null : null
-  let sesionMetodo = 0
+  let sesionHalt = 0
+  const deHalterofilia = new WeakSet() // filas del bloque anterior: no cuentan en la cantidad de musculación
   const diasSalida = plantilla.map((tpl, idx) => {
     patronesA.dia.clear()
     patronesB.dia.clear()
     const ejercicios = []
     const tipoHalt = posHalt.get(idx)
 
-    // --- Bloque de halterofilia ---
+    // --- Bloque de halterofilia (con la sentadilla de la metodología) ---
+    // `halterofilia.ejercicios` = cuántos por sesión (null = los de la metodología). Se cuentan aparte de la
+    // musculación (`ejerciciosPorDia`).
+    let conSentadilla = false
     if (tipoHalt) {
-      const lista = metodo?.levantamientos ?? (tipoHalt === 'ambos' ? ['arranque', 'envion'] : [tipoHalt])
-      for (const clave of lista) {
-        const lev = LEVANTAMIENTOS[clave]
+      const sesion = sesionHalt++
+      const pedidos = cantidadHalt(halt.ejercicios)
+      let lista = metodo?.levantamientos ?? (tipoHalt === 'ambos' ? ['arranque', 'envion'] : [tipoHalt])
+      // Si no caben los dos levantamientos, se turnan entre sesiones.
+      if (pedidos !== null && pedidos < lista.length) lista = [lista[sesion % lista.length]]
+      // Con metodología o cantidad fijada y énfasis en ambos, la asistencia alterna entre arranque y envión.
+      const t = tipoHalt !== 'ambos' ? tipoHalt : metodo || pedidos !== null ? ['arranque', 'envion'][sesion % 2] : 'arranque'
+      const asistencia = metodo ? metodo.extras(t) : [TIRONES[t]]
+      const nombreSentadilla = metodo ? NOMBRES.sentadilla[metodo.sentadillas[sesion % metodo.sentadillas.length]] : null
+      // En orden de importancia: así, al pedir pocos, quedan los que definen la sesión.
+      const candidatos = [
+        ...lista.map((clave) => ({ clave })),
+        ...(nombreSentadilla ? [{ sentadilla: nombreSentadilla }] : []),
+        ...asistencia,
+        // Relleno para cuando se piden más de los que trae la metodología.
+        ...(pedidos === null ? [] : [fijo(NOMBRES.potencia[t], 4, 3, 70, 120), fijo(NOMBRES.colgante[t], 4, 3, 70, 120), fijo(NOMBRES.tiron[t], 4, 3, 90, 150), TIRONES[t], ...(nombreSentadilla ? [] : [{ sentadilla: NOMBRES.sentadilla[sesion % 2] }])]),
+      ]
+      const puestos = new Set()
+      let filaSentadilla = null
+      let agregados = 0
+      for (const c of candidatos) {
+        if (pedidos !== null && agregados >= pedidos) break
+        if (c.sentadilla) {
+          const ej = buscarPorNombre(biblioteca, c.sentadilla, prohibidos)
+          if (!ej) avisos.push(`«${c.sentadilla}» no está disponible (no existe o está excluido): un día quedó sin la sentadilla de la metodología.`)
+          if (!ej || !seguroEnGimnasio(ej)) continue
+          // Con el motor de fuerza, para que el plan por semanas la gobierne.
+          filaSentadilla = { ...filaMusculacion(ej, { series: 4, repsMin: 3, repsMax: 5, descanso: 180 }), progresion_tipo: 'fuerza', opcion: 'A' }
+          rangos.set(filaSentadilla, 0)
+          usados.add(ej.id)
+          puestos.add(ej.id)
+          conSentadilla = true
+          agregados++
+          continue
+        }
+        const lev = c.clave ? LEVANTAMIENTOS[c.clave] : c
         const ej = buscarPorNombre(biblioteca, lev.nombre, prohibidos)
-        if (!ej) { avisos.push(`No se encontró «${lev.nombre}» en la biblioteca: ese espacio quedó sin ejercicio.`); continue }
-        if (gimnasio && !gimnasio.has('barra')) { avisos.push(`«${lev.nombre}» necesita barra y no está en el inventario del gimnasio: no se agregó.`); continue }
-        const rm = marcaValida(marcasHalt[lev.marca]) ? Number(marcasHalt[lev.marca]) : null
+        if (!ej) {
+          if (c.clave) avisos.push(`No se encontró «${lev.nombre}» en la biblioteca: ese espacio quedó sin ejercicio.`)
+          else if (metodo && asistencia.includes(c)) avisos.push(`«${lev.nombre}» no está disponible (no existe o está excluido): la sesión quedó sin él.`)
+          continue
+        }
+        if (puestos.has(ej.id)) continue
+        if (gimnasio && !gimnasio.has('barra')) { if (c.clave) avisos.push(`«${lev.nombre}» necesita barra y no está en el inventario del gimnasio: no se agregó.`); continue }
+        const marca = LEVANTAMIENTOS[c.clave ?? t].marca
+        const rm = marcaValida(marcasHalt[marca]) ? Number(marcasHalt[marca]) : null
         ejercicios.push({
           exercise_id: ej.id, bloque: 'halterofilia', series: lev.series, reps_min: lev.reps, reps_max: lev.reps,
           rpe_objetivo: null, pide_rpe: false, descanso_seg: lev.descanso, progresion_tipo: 'halterofilia',
           porcentaje_rm: lev.pct, rm_referencia_kg: rm,
         })
+        puestos.add(ej.id)
+        agregados++
       }
-      // Con metodología y énfasis en ambos, la asistencia alterna entre arranque y envión.
-      const claveTiron = tipoHalt !== 'ambos' ? tipoHalt : metodo ? ['arranque', 'envion'][sesionMetodo % 2] : 'arranque'
-      const asistencia = metodo ? metodo.extras(claveTiron) : [TIRONES[claveTiron]]
-      const rmT = marcaValida(marcasHalt[LEVANTAMIENTOS[claveTiron].marca]) ? Number(marcasHalt[LEVANTAMIENTOS[claveTiron].marca]) : null
-      for (const tir of asistencia) {
-        const ejT = buscarPorNombre(biblioteca, tir.nombre, prohibidos)
-        if (!ejT && metodo) avisos.push(`«${tir.nombre}» no está disponible (no existe o está excluido): la sesión quedó sin él.`)
-        if (!ejT || (gimnasio && !gimnasio.has('barra'))) continue
-        ejercicios.push({
-          exercise_id: ejT.id, bloque: 'halterofilia', series: tir.series, reps_min: tir.reps, reps_max: tir.reps,
-          rpe_objetivo: null, pide_rpe: false, descanso_seg: tir.descanso, progresion_tipo: 'halterofilia',
-          porcentaje_rm: tir.pct, rm_referencia_kg: rmT,
-        })
-      }
-    }
-
-    // Sentadilla de la metodología: con el motor de fuerza, para que el plan por semanas la gobierne.
-    let conSentadilla = false
-    if (tipoHalt && metodo) {
-      const nombre = NOMBRES.sentadilla[metodo.sentadillas[sesionMetodo++ % metodo.sentadillas.length]]
-      const ej = buscarPorNombre(biblioteca, nombre, prohibidos)
-      if (ej && seguroEnGimnasio(ej)) {
-        const fila = { ...filaMusculacion(ej, { series: 4, repsMin: 3, repsMax: 5, descanso: 180 }), progresion_tipo: 'fuerza', opcion: 'A' }
-        rangos.set(fila, 0)
-        ejercicios.push(fila)
-        usados.add(ej.id)
-        conSentadilla = true
-      } else if (!ej) avisos.push(`«${nombre}» no está disponible (no existe o está excluido): un día quedó sin la sentadilla de la metodología.`)
+      if (filaSentadilla) ejercicios.push(filaSentadilla)
+      if (pedidos !== null && agregados < pedidos) avisos.push(`Halterofilia: pediste ${pedidos} ejercicios por sesión y solo se pudieron poner ${agregados}.`)
+      for (const x of ejercicios) deHalterofilia.add(x)
     }
 
     // --- Musculación (con fuerza base primero) ---
@@ -460,14 +486,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     // Músculos prioritarios: un espacio aislado extra si el día ya trabaja el músculo y hay lugar.
     for (const m of prioritarios) {
       const trabajaHoy = espaciosAUsar.some((x) => x.musculo === m)
-      if (trabajaHoy && espaciosAUsar.length < topeDe(idx) - ejercicios.length) {
+      if (trabajaHoy && espaciosAUsar.length < topeDe(idx) - (cantidades[idx] == null ? ejercicios.length : 0)) {
         espaciosAUsar.push({ musculo: m, rol: 'aislado', fb: null, extra: true })
       }
     }
 
     // Cantidad fijada para el día: si sobran espacios se quitan los menos importantes (los que falten se completan
     // al final, después de los extras de volumen).
-    const cupo = cantidades[idx] == null ? null : Math.max(0, cantidades[idx] - ejercicios.length)
+    const cupo = cantidades[idx]
     const espaciosDia = cupo == null ? espaciosAUsar : recortarEspacios(espaciosAUsar, cupo, prioritarios)
 
     for (const esp of espaciosDia) {
@@ -575,7 +601,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     const yaConM = new Set()
     let guardia = 0
     while ((medirVolumen().filas.find((f) => f.codigo === m)?.total ?? 0) < objetivoDe(m) && guardia++ < dias) {
-      const i = diasSalida.findIndex((d, k) => k < dias && !yaConM.has(k) && d.ejercicios.filter((x) => (x.opcion ?? 'A') === 'A' && (cantidades[k] != null || x.bloque !== 'halterofilia')).length < topeDe(k))
+      const i = diasSalida.findIndex((d, k) => k < dias && !yaConM.has(k) && d.ejercicios.filter((x) => (x.opcion ?? 'A') === 'A' && (cantidades[k] != null ? !deHalterofilia.has(x) : x.bloque !== 'halterofilia')).length < topeDe(k))
       if (i < 0) break
       yaConM.add(i)
       const ej = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'A', usados, prohibidos })
@@ -602,6 +628,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     const dia = diasSalida[i]
     const de = (opcion) => dia.ejercicios.filter((x) => (x.opcion ?? 'A') === opcion)
     const enElDia = (opcion) => new Set([...prohibidos, ...de(opcion).map((x) => x.exercise_id)])
+    const musculacion = () => de('A').filter((x) => !deHalterofilia.has(x))
     const cuantos = (m) => de('A').filter((x) => factorEn(porId.get(x.exercise_id) ?? {}, m) >= 1).length
     const musculosDia = [...new Set(plantilla[i].espacios.map((x) => x.musculo))]
     const buscar = () => {
@@ -613,9 +640,9 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       }
       return null
     }
-    while (de('A').length < n) {
+    while (musculacion().length < n) {
       const hallado = buscar()
-      if (!hallado) { avisos.push(`«${dia.nombre}»: no hay ejercicios suficientes en la biblioteca para llegar a ${n}; quedaron ${de('A').length}.`); break }
+      if (!hallado) { avisos.push(`«${dia.nombre}»: no hay ejercicios suficientes en la biblioteca para llegar a ${n}; quedaron ${musculacion().length}.`); break }
       const { ej, m, rol } = hallado
       usados.add(ej.id)
       const extra = { ...filaMusculacion(ej, presc[rol]), opcion: 'A' }
@@ -630,7 +657,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
         }
       }
     }
-    if (de('A').length > n) avisos.push(`«${dia.nombre}» queda con ${de('A').length} ejercicios y pediste ${n}: la halterofilia o los ejercicios incluidos no se quitan.`)
+    if (musculacion().length > n) avisos.push(`«${dia.nombre}» queda con ${musculacion().length} ejercicios de musculación y pediste ${n}: los ejercicios incluidos no se quitan.`)
   })
 
   // Recortes: solo series de musculación fuera del motor de fuerza, nunca por debajo de 2.

@@ -21,7 +21,7 @@ import { edadEnFecha } from '../lib/cumpleanos'
 import { fechaLocalISO, inicioSemanaISO, sumarDiasISO } from '../lib/fechas'
 import { cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
 import { umbralesDe } from '../lib/umbralesVolumen'
-import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
+import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_EJERCICIOS_HALT, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
 import FilaPropuesta from './FilaPropuesta'
@@ -138,7 +138,7 @@ function entradaGenerador(f, datos, variacion) {
       objetivosSeries: objetivosDe(f.objetivos),
       cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
       edad: datos.atleta?.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
-      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, metodo: f.metodo, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
+      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, ejercicios: f.haltEjercicios, metodo: f.metodo, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
       listaNegra: datos.listaNegra,
@@ -167,7 +167,7 @@ export default function AsistenteRutina() {
 
   const [f, setF] = useState({
     nombre: '', diasSemana: 4, tiposDia: null, prioridad: 'equilibrado', objetivos: {}, nivel: 'intermedio', articulaciones: null,
-    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', metodo: 'estandar', marcaArranque: '', marcaEnvion: '',
+    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', haltEjercicios: null, metodo: 'estandar', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
@@ -580,7 +580,7 @@ export default function AsistenteRutina() {
             )}
           </Seccion>}
 
-          {paso === 1 && <Seccion titulo="Ejercicios por día" ayuda="Cuántos ejercicios genera cada día, sin contar el cardio. Auto usa la plantilla del día.">
+          {paso === 1 && <Seccion titulo="Ejercicios por día" ayuda="Cuántos ejercicios de musculación genera cada día, sin contar halterofilia ni cardio (la halterofilia se elige en su sección). Auto usa la plantilla del día.">
             <ul className="flex flex-col gap-2">
               {tiposDia.map((tipo, i) => (
                 <li key={i} className="flex items-center gap-2">
@@ -651,6 +651,14 @@ export default function AsistenteRutina() {
                     {METODOS.map((m) => <option key={m.clave} value={m.clave}>{m.etiqueta}</option>)}
                   </select>
                   <p className="mt-1 text-xs text-suave">Elige los ejercicios de cada sesión. Las semanas y tus condiciones se fijan al asignarla a un atleta.</p>
+                </div>
+                <div>
+                  <label htmlFor="asist-halt-ejercicios" className="text-xs text-suave">Ejercicios de halterofilia por sesión</label>
+                  <select id="asist-halt-ejercicios" value={f.haltEjercicios ?? ''} onChange={(e) => poner('haltEjercicios', e.target.value ? Number(e.target.value) : null)} className={CAMPO}>
+                    <option value="">Auto (los de la metodología)</option>
+                    {Array.from({ length: MAX_EJERCICIOS_HALT }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-suave">Incluye levantamientos, tirones y la sentadilla de la metodología. Se suman a los de musculación.</p>
                 </div>
                 <GuiaMetodos elegido={f.metodo} onElegir={(m) => poner('metodo', m)} />
                 <p className="text-sm text-suave">Qué mejorar</p>

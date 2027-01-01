@@ -297,7 +297,7 @@ export default function AsistenteRutina() {
       musculos: datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m }))),
       grupos: datos.grupos,
     }).filas
-    return { rutina, errores, volumen, claves }
+    return { rutina, errores, volumen, claves, calibrar: ajustado.calibrar }
   })()
 
   const usar = (p) => { setPlantilla(p); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }

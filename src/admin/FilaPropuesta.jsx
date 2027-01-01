@@ -9,6 +9,7 @@ import SelectorEjercicio from './SelectorEjercicio'
 import { ESQUEMAS_FUERZA, ORDEN_ESQUEMAS } from '../lib/motores/fuerza'
 import { motoresDisponibles } from '../lib/motores/valoresPorMotor'
 import { MOTORES_PROPUESTA } from '../lib/ajustesAsistente'
+import { SISTEMAS_PROGRESION_ISOMETRICO } from '../lib/isometricos'
 
 function Campo({ id, etiqueta, valor, actual, onCambio }) {
   return (
@@ -24,6 +25,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
+  const isometrico = fila.tiempo_seg != null
   const motores = motoresDisponibles({ esHalterofilia }).filter((m) => MOTORES_PROPUESTA.includes(m.valor))
   const fijada = Boolean(ajuste?.fijado)
   const calibrable = ['fuerza', 'halterofilia'].includes(fila.progresion_tipo)
@@ -55,17 +57,25 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Campo id={`${id}-s`} etiqueta="Series" valor={ajuste?.series} actual={fila.series} onCambio={(v) => onCambiar({ series: v })} />
-            <Campo id={`${id}-min`} etiqueta="Reps mín." valor={ajuste?.reps_min} actual={fila.reps_min} onCambio={(v) => onCambiar({ reps_min: v })} />
-            <Campo id={`${id}-max`} etiqueta="Reps máx." valor={ajuste?.reps_max} actual={fila.reps_max} onCambio={(v) => onCambiar({ reps_max: v })} />
-            <Campo id={`${id}-p`} etiqueta={porcentual ? 'RM (kg)' : 'Peso inicial (kg)'} valor={ajuste?.peso}
-              actual={porcentual ? fila.rm_referencia_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
+            {isometrico ? (
+              <Campo id={`${id}-t`} etiqueta="Segundos" valor={ajuste?.tiempo} actual={fila.tiempo_seg} onCambio={(v) => onCambiar({ tiempo: v })} />
+            ) : (
+              <>
+                <Campo id={`${id}-min`} etiqueta="Reps mín." valor={ajuste?.reps_min} actual={fila.reps_min} onCambio={(v) => onCambiar({ reps_min: v })} />
+                <Campo id={`${id}-max`} etiqueta="Reps máx." valor={ajuste?.reps_max} actual={fila.reps_max} onCambio={(v) => onCambiar({ reps_max: v })} />
+              </>
+            )}
+            <Campo id={`${id}-p`} etiqueta={porcentual ? 'RM (kg)' : isometrico ? 'Peso (kg)' : 'Peso inicial (kg)'} valor={ajuste?.peso}
+              actual={porcentual ? fila.rm_referencia_kg : isometrico ? fila.peso_sugerido_kg : fila.peso_inicial_kg} onCambio={(v) => onCambiar({ peso: v })} />
             <Campo id={`${id}-d`} etiqueta="Descanso (s)" valor={ajuste?.descanso} actual={fila.descanso_seg} onCambio={(v) => onCambiar({ descanso: v })} />
             {porcentual && <Campo id={`${id}-pct`} etiqueta="% del RM" valor={ajuste?.porcentaje} actual={fila.porcentaje_rm} onCambio={(v) => onCambiar({ porcentaje: v })} />}
           </div>
           <div>
             <label htmlFor={`${id}-mot`} className="text-xs text-suave">Progresión</label>
             <select id={`${id}-mot`} value={fila.progresion_tipo} onChange={(e) => onCambiar({ progresion: e.target.value })} className={CAMPO}>
-              {motores.map((m) => <option key={m.valor} value={m.valor} disabled={!m.disponible}>{m.titulo}</option>)}
+              {isometrico
+                ? SISTEMAS_PROGRESION_ISOMETRICO.map((s) => <option key={s.valor} value={s.valor}>{s.texto}</option>)
+                : motores.map((m) => <option key={m.valor} value={m.valor} disabled={!m.disponible}>{m.titulo}</option>)}
             </select>
           </div>
           {calibrable && (
@@ -91,7 +101,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
               </div>
             </div>
           )}
-          {sugeridos.length > 0 && (
+          {!isometrico && sugeridos.length > 0 && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-suave">Alternativas con el mismo músculo principal, de más a menos parecidas. El efecto es el cambio en series semanales por músculo.</p>
               <ul className="flex flex-col gap-2">
@@ -112,7 +122,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
               </ul>
             </div>
           )}
-          <p className="text-xs text-suave">Al reemplazar se conservan series, repeticiones y descanso.</p>
+          {!isometrico && <p className="text-xs text-suave">Al reemplazar se conservan series, repeticiones y descanso.</p>}
           {repetidas > 0 && (
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={enTodos} onChange={(e) => setEnTodos(e.target.checked)} />
@@ -120,7 +130,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
             </label>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Buscar otro ejercicio</button>
+            {!isometrico && <button type="button" onClick={() => setEligiendo(true)} className={BOTON_SEC}>Buscar otro ejercicio</button>}
             {ajuste && <button type="button" onClick={onDeshacer} className={BOTON_SEC}>Deshacer cambios</button>}
             {onListaNegra && !enListaNegra && <button type="button" onClick={onListaNegra} className={BOTON_SEC}>No volver a ofrecérselo a este atleta</button>}
           </div>

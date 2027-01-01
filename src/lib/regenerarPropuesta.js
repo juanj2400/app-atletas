@@ -18,6 +18,12 @@ const texto = (n) => (n == null ? '' : String(n).replace('.', ','))
 // Lo que se ve de una fila, en forma de ajuste (textos de campo), para poder reaplicarlo sobre otra fila base.
 export function ajusteDeFila(fila, ajusteActual = {}) {
   const porcentual = fila.porcentaje_rm != null
+  if (fila.tiempo_seg != null) {
+    return {
+      exercise_id: fila.exercise_id, series: texto(fila.series), tiempo: texto(fila.tiempo_seg), descanso: texto(fila.descanso_seg),
+      progresion: fila.progresion_tipo, peso: texto(fila.peso_sugerido_kg), fijado: true,
+    }
+  }
   return {
     exercise_id: fila.exercise_id,
     series: texto(fila.series),
@@ -76,6 +82,14 @@ export function reubicarFijados({ nueva, fijadas, ajustesPrevios, biblioteca }) 
     if (!dia) { sinUbicar.push(f); continue }
     const ej = porId.get(f.ajuste.exercise_id)
     const claves = clavesDeDia(dia.ejercicios, f.dia)
+    // Un isométrico solo existe como ejercicio añadido: nunca ocupa el espacio de uno por repeticiones.
+    if (ej?.es_isometrico) {
+      const ya = ajustes.__extra.find((x) => x.dia === f.dia && x.opcion === f.opcion && x.exercise_id === ej.id)
+      const clave = ya?.clave ?? claveExtra(f.dia, f.opcion, ej.id, ajustes.__extra)
+      if (!ya) ajustes.__extra.push({ clave, dia: f.dia, opcion: f.opcion, exercise_id: ej.id })
+      ajustes[clave] = f.ajuste
+      continue
+    }
     const compuesto = ej?.tipo_ejercicio !== 'aislado'
     const musculos = principales(ej)
     const k = dia.ejercicios.findIndex((x, n) => {

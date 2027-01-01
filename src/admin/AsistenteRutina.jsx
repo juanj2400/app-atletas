@@ -25,6 +25,7 @@ import { aplicarRm, ejerciciosConRm } from '../lib/rmFuerza'
 import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_EJERCICIOS_HALT, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
+import { textoTiempo } from '../lib/isometricos'
 import FilaPropuesta from './FilaPropuesta'
 import { aplicarAjustes, claveExtra } from '../lib/ajustesAsistente'
 import { contarEjercicios, filasFijadas, idsADescartar, reubicarFijados } from '../lib/regenerarPropuesta'
@@ -118,7 +119,7 @@ function CampoMarca({ id, etiqueta, valor, onCambio }) {
 }
 
 function textoFila(fila, nombres) {
-  const reps = fila.reps_min === fila.reps_max ? `${fila.reps_min}` : `${fila.reps_min}–${fila.reps_max}`
+  const reps = fila.tiempo_seg != null ? textoTiempo(fila.tiempo_seg) : fila.reps_min === fila.reps_max ? `${fila.reps_min}` : `${fila.reps_min}–${fila.reps_max}`
   const carga = fila.porcentaje_rm != null
     ? ` · ${fila.porcentaje_rm} % del RM${fila.rm_referencia_kg ? ` (${fila.rm_referencia_kg} kg)` : ''}`
     : fila.peso_inicial_kg != null ? ` · ${fila.peso_inicial_kg} kg` : ''
@@ -614,7 +615,7 @@ export default function AsistenteRutina() {
             </div>
           </Seccion>}
 
-          {paso === 4 && <Seccion titulo="Ejercicios específicos" ayuda={`Incluir (hasta ${MAX_INCLUIDOS}) fuerza un ejercicio en el primer día que trabaje su músculo (opción A). Excluir hace que nunca se elija. Los isométricos y de halterofilia no aplican aquí.`}>
+          {paso === 4 && <Seccion titulo="Ejercicios específicos" ayuda={`Incluir (hasta ${MAX_INCLUIDOS}) fuerza un ejercicio en el primer día que trabaje su músculo (opción A). Excluir hace que nunca se elija. Los de halterofilia no aplican aquí; los isométricos se agregan con «Añadir ejercicio» en la vista previa.`}>
             {[
               { modo: 'incluir', titulo: 'Incluir', vacio: 'Ninguno: el asistente elige solo.', boton: 'Elegir ejercicio a incluir', tope: f.incluir.length >= MAX_INCLUIDOS },
               { modo: 'excluir', titulo: 'Excluir', vacio: 'Ninguno.', boton: 'Elegir ejercicio a excluir', tope: false },
@@ -838,7 +839,7 @@ export default function AsistenteRutina() {
                         </ul>
                         {agregando === `${i}|${op}` ? (
                           <SelectorEjercicio
-                            listaNegra={new Set(datos.listaNegra)} esIsometrico={false} avisarRestringidos={false}
+                            listaNegra={new Set(datos.listaNegra)} avisarRestringidos={false}
                             titulo="Añadir ejercicio" textoBoton="Añadir"
                             onElegir={(ej) => anadirFila(i, op, ej)} onCerrar={() => setAgregando(null)}
                           />
@@ -865,6 +866,12 @@ export default function AsistenteRutina() {
                 {avisos.map((a, i) => <li key={i}>{a}</li>)}
               </ul>
             </section>
+          )}
+
+          {!rutina.dias.some((d) => d.ejercicios.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
+            <p className="rounded-xl border border-borde p-3 text-sm text-suave">
+              ¿Buscas el «Plan por semanas»? Aparece cuando algún ejercicio usa la progresión de fuerza o halterofilia: en ese ejercicio toca «Ajustar» y cambia «Progresión».
+            </p>
           )}
 
           {rutina.dias.some((d) => d.ejercicios.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (

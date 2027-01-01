@@ -12,10 +12,12 @@ import { motoresDisponibles } from './motores/valoresPorMotor.js'
 // =====================================================================
 import { aNumero } from './numeros'
 import { saltoDeImplemento } from './implementos'
+import { TIEMPO_MAX_SEG, TIEMPO_MIN_SEG } from './isometricos'
 
 export const MIN_SERIES_FUERZA = 4 // el motor de fuerza necesita 4 series o más
 export const MAX_DESCANSO_SEG = 900 // criterio propio: 15 min; la base solo exige >= 0
 export const MOTORES_PROPUESTA = ['hipertrofia', 'fuerza', 'halterofilia', 'ninguna'] // «triple» ya no se ofrece al crear
+export const TIEMPO_NUEVO_SEG = 30 // mismo valor de partida que el trigger de la migración 46
 
 // Cambia el motor de una fila (muta `f`, que es una copia). Respeta las reglas de motoresDisponibles.
 function aplicarMotor(f, motor, ej, nombre, errores) {
@@ -85,6 +87,20 @@ export function aplicarAjuste(fila, ajuste, porId) {
   const ejActual = porId.get(f.exercise_id)
   const nombre = ejActual?.nombre ?? 'Ejercicio'
 
+  // Isométrico: series y segundos; sin repeticiones ni motores (la base solo admite 'carga' o 'ninguna').
+  if (f.tiempo_seg != null) {
+    const s = leer(ajuste.series, { min: 1, max: 20, entero: true }, `${nombre}, series`, errores)
+    if (s !== undefined) f.series = s
+    const t = leer(ajuste.tiempo, { min: TIEMPO_MIN_SEG, max: TIEMPO_MAX_SEG, entero: true }, `${nombre}, segundos`, errores)
+    if (t !== undefined) f.tiempo_seg = t
+    const d = leer(ajuste.descanso, { min: 0, max: MAX_DESCANSO_SEG, entero: true }, `${nombre}, descanso`, errores)
+    if (d !== undefined) f.descanso_seg = d
+    const kg = leer(ajuste.peso, { min: 0, max: 1000 }, `${nombre}, peso`, errores)
+    if (kg !== undefined) f.peso_sugerido_kg = kg
+    if (ajuste.progresion !== undefined) f.progresion_tipo = ajuste.progresion === 'carga' ? 'carga' : 'ninguna'
+    return { fila: f, errores }
+  }
+
   // El motor se decide primero: de él dependen las series mínimas y el esquema.
   if (ajuste.progresion !== undefined && ajuste.progresion !== f.progresion_tipo) aplicarMotor(f, ajuste.progresion, ejActual, nombre, errores)
 
@@ -131,6 +147,13 @@ const SERIES_NUEVO = 3, REPS_NUEVO = [8, 12], DESCANSO_NUEVO = 90
 
 function filaNueva(ej, opcion) {
   const sinCarga = ej.implemento == null || ej.implemento === 'peso_corporal'
+  if (ej.es_isometrico) {
+    return {
+      exercise_id: ej.id, bloque: 'musculacion', opcion, series: SERIES_NUEVO, reps_min: null, reps_max: null,
+      tiempo_seg: TIEMPO_NUEVO_SEG, rpe_objetivo: null, pide_rpe: false, descanso_seg: DESCANSO_NUEVO,
+      progresion_tipo: 'ninguna', incremento_kg: saltoDeImplemento(ej.implemento), peso_sugerido_kg: null,
+    }
+  }
   return {
     exercise_id: ej.id, bloque: 'musculacion', opcion, series: SERIES_NUEVO, reps_min: REPS_NUEVO[0], reps_max: REPS_NUEVO[1],
     rpe_objetivo: null, pide_rpe: false, descanso_seg: DESCANSO_NUEVO,

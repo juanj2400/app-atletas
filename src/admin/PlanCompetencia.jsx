@@ -1,12 +1,9 @@
 // Plan de competencia de una rutina: fecha, porcentajes editables por semana y gráficas que cambian al instante.
 // IMPORTA Recharts: cargar siempre con React.lazy (ver EditorRutina).
 import { useMemo, useState } from 'react'
-import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import { supabase } from '../lib/supabase'
-import CajaGrafico from '../components/CajaGrafico'
+import CurvasCompetencia from './CurvasCompetencia'
 import SeguimientoPlan from './SeguimientoPlan'
-import { COLOR } from '../lib/coloresGrafico'
-import { TICK, REJILLA, CAJA, CURSOR } from '../lib/estiloGrafico'
 import { BOTON, BOTON_SEC, CAMPO } from '../lib/estilos'
 import { fechaLocalISO, formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { prepararDias } from '../lib/proyeccion'
@@ -54,22 +51,6 @@ export default function PlanCompetencia({ rutina, aplicar }) {
     setGuardando(false)
   }
 
-  const grafica = (sufijo, titulo, unidad) => (
-    <>
-      <p className="text-sm font-semibold">{titulo}</p>
-      <CajaGrafico etiqueta={titulo} altura={160}>
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={datos} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid {...REJILLA} /><XAxis dataKey="semana" tick={TICK} stroke={COLOR.rejilla} />
-            <YAxis width={46} tick={TICK} stroke={COLOR.rejilla} unit={unidad} domain={sufijo === 'pct' ? [(min) => Math.floor(min / 10) * 10, (max) => Math.ceil(max / 10) * 10] : [0, 'auto']} />
-            <Tooltip cursor={CURSOR} contentStyle={CAJA} labelFormatter={(n) => `Semana ${n} · ${datos[n - 1]?.fase ?? ''}`} />
-            {categorias.map((c) => <Line key={c.clave} dataKey={`${c.clave}_${sufijo}`} name={c.etiqueta} unit={unidad} stroke={c.color} strokeWidth={2} dot connectNulls />)}
-          </ComposedChart>
-        </ResponsiveContainer>
-      </CajaGrafico>
-    </>
-  )
-
   if (!gobernables) return <p className="text-sm text-suave">Esta rutina no tiene halterofilia ni sentadilla con progresión de fuerza.</p>
 
   return (
@@ -88,9 +69,7 @@ export default function PlanCompetencia({ rutina, aplicar }) {
 
       {plan && (
         <>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{categorias.map((c) => <span key={c.clave}><span style={{ background: c.color }} className="mr-1 inline-block h-2 w-2 rounded-sm" />{c.etiqueta}</span>)}</div>
-          {grafica('pct', 'Intensidad por semana (% del 1RM)', ' %')}
-          {grafica('reps', 'Repeticiones por semana', '')}
+          <CurvasCompetencia datos={datos} categorias={categorias} />
           {haltero.length > 0 && (
             <div className="flex flex-col gap-2 border-t border-borde pt-2">
               <p className="text-sm font-semibold">Marcas y papel de cada ejercicio</p>

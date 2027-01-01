@@ -1,10 +1,10 @@
 // =====================================================================
 // AsistenteRutina — creación guiada de una rutina BASE para un atleta (solo entrenador, pensado para escritorio).
 //
-// Una sola pantalla: a la izquierda las respuestas (días, prioridad, músculos, halterofilia, fuerza base,
-// cardio, opciones A/B, ejercicios por día, implementos y ejercicios incluidos/excluidos) y a la derecha la vista previa EN VIVO que calcula `generarRutina` (lib/generadorRutina.js,
-// puro). Nada se guarda hasta pulsar «Crear rutina»: entonces la RPC `crear_rutina_guiada` (migración 42) crea
-// todo en una sola operación, en BORRADOR, y se abre el editor de siempre para ajustarla.
+// Paso a paso: a la izquierda una pregunta a la vez y al lado la vista previa EN VIVO que calcula
+// `generarRutina` (lib/generadorRutina.js, puro). Sin atleta se arma una base (7 pasos); con atleta se le
+// asigna una base (AsignarBase: datos guardados, competencia, revisar). Nada se guarda hasta pulsar
+// «Crear rutina»: la RPC `crear_rutina_guiada` (migración 42) crea todo en BORRADOR y se abre el editor.
 // Nivel, articulaciones y cardio se precargan y se guardan por atleta (migración 57); si eso falla,
 // el asistente sigue funcionando.
 // =====================================================================
@@ -13,12 +13,12 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
-import { CAMPO, BOTON, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
+import { CAMPO, BOTON_SEC, TARJETA, CONTENIDO_ADMIN } from '../lib/estilos'
 import { aNumero } from '../lib/numeros'
 import { MODALIDADES } from '../lib/cardio'
 import { IMPACTOS_CARDIO, MAX_DIAS_CARDIO, MOMENTOS_CARDIO, OBJETIVOS_CARDIO } from '../lib/planCardio'
 import { edadEnFecha } from '../lib/cumpleanos'
-import { fechaLocalISO } from '../lib/fechas'
+import { fechaLocalISO, inicioSemanaISO, sumarDiasISO } from '../lib/fechas'
 import { cargaMediaEn, zonasDeLesiones } from '../lib/restricciones'
 import { umbralesDe } from '../lib/umbralesVolumen'
 import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
@@ -32,7 +32,11 @@ import { calcularVolumen } from '../lib/volumen'
 const ProyeccionRutina = lazy(() => import('../components/ProyeccionRutina'))
 const PlanSemanas = lazy(() => import('./PlanSemanas'))
 import PlantillasRutina from './PlantillasRutina'
-import PlanLargo from './PlanLargo'
+import AsignarBase from './AsignarBase'
+import { Pasos, BotonesPaso } from './Pasos'
+import { CATEGORIAS, categoriaPlan, generarPlanCompetencia, proyectarPlan } from '../lib/planCompetencia'
+import { marcasDeRecords } from '../lib/marcasCompetencia'
+import { prepararDias } from '../lib/proyeccion'
 import { planParaGuardar, validarPlanLargo } from '../lib/planLargo'
 import { usarPlantilla } from '../lib/plantillas'
 import { useAuth } from '../auth/AuthProvider'
@@ -54,6 +58,8 @@ const ENFASIS = [
   { valor: 'envion', etiqueta: 'Envión' },
   { valor: 'ambos', etiqueta: 'Ambos' },
 ]
+
+const PASOS_BASE = ['Base', 'Semana', 'Enfoque', 'Volumen', 'Equipo', 'Extras', 'Revisar']
 
 // Supabase devuelve como máximo 1000 filas por consulta: se pide por páginas.
 async function traerTodo(construir) {
@@ -166,6 +172,8 @@ export default function AsistenteRutina() {
     porDia: [], implementos: [], incluir: [], excluir: [],
   })
   const [planLargo, setPlanLargo] = useState(null) // plan por semanas (mesociclos y descargas), se aplica al crear
+  const [paso, setPaso] = useState(0)
+  const [comp, setComp] = useState({ compite: null, fecha: '', semana: 0, arranque: '', envion: '' })
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
   const [variacion, setVariacion] = useState({ descartados: [], fijados: [] }) // «Regenerar»: ejercicios que el generador evita
   const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
@@ -189,7 +197,7 @@ export default function AsistenteRutina() {
           if (!cancelado) setDatos({ estadoPreferencias: 'error', atleta: null, biblioteca: ejercicios.map((e) => ({ ...conArticulaciones(e, articulaciones), musculos: porEj.get(e.id) ?? [] })), grupos: grupos.data, listaNegra: [], inventario: [], lesiones: [] })
           return
         }
-        const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones, preferencias] = await Promise.all([
+        const [atleta, ejercicios, musculos, grupos, negra, equipo, lesiones, preferencias, records] = await Promise.all([
           supabase.from('profiles').select('id, nombre_completo, email, fecha_nacimiento').eq('id', atletaId).maybeSingle(),
           traerTodo(() => supabase.from('exercises').select('id, nombre, grupo_muscular, tipo_ejercicio, implemento, basico_de, restringido, eliminado, es_isometrico, variante_de_id, articulaciones_revisadas').order('nombre')).then((l) => l.map((e) => ({ ...e, restringido: e.restringido || e.eliminado }))),
           traerTodo(() => supabase.from('exercise_muscles').select('exercise_id, muscle, factor').order('exercise_id')),
@@ -199,6 +207,8 @@ export default function AsistenteRutina() {
           supabase.from('athlete_injuries').select('zona, fecha_fin').eq('user_id', atletaId).is('fecha_fin', null),
           // Opcional: si falla (p. ej. falta la migración 57) se sigue con los valores por defecto.
           supabase.from('athlete_assistant_prefs').select(COLUMNAS_PREFERENCIAS).eq('user_id', atletaId).maybeSingle(),
+          // Opcional: solo precarga las marcas de arranque y envión.
+          supabase.from('v_athlete_prs').select('ejercicio, peso_kg, repeticiones, e1rm_kg, fecha_pr, con_pausa').eq('user_id', atletaId),
         ])
         if (atleta.error || grupos.error || negra.error || equipo.error || lesiones.error || !atleta.data) throw new Error('carga')
         const articulaciones = await cargarArticulaciones()
@@ -209,6 +219,8 @@ export default function AsistenteRutina() {
           porEjercicio.set(m.exercise_id, lista)
         }
         if (cancelado) return
+        const marcas = records.error ? null : marcasDeRecords(records.data)
+        setComp((x) => ({ ...x, arranque: marcas?.arranque ? String(marcas.arranque.kg) : '', envion: marcas?.envion ? String(marcas.envion.kg) : '' }))
         if (!preferencias.error) setF((x) => ({ ...x, ...formularioDePreferencias(preferencias.data, lesiones.data) }))
         setDatos({
           estadoPreferencias: preferencias.error ? 'error' : preferencias.data ? 'cargadas' : 'vacias',
@@ -218,6 +230,7 @@ export default function AsistenteRutina() {
           listaNegra: negra.data.map((x) => x.exercise_id),
           inventario: equipo.data,
           lesiones: lesiones.data,
+          marcas,
         })
       } catch {
         if (!cancelado) setErrorCarga('No se pudo cargar la biblioteca de ejercicios o el atleta.')
@@ -394,8 +407,28 @@ export default function AsistenteRutina() {
   }
   const quitarEspecifico = (modo, id) => setF((x) => ({ ...x, [modo]: x[modo].filter((i) => i !== id) }))
 
+  // Plan de competencia: mismas funciones que el editor (lib/planCompetencia.js).
+  const filasPlan = ajustada
+    ? prepararDias(ajustada.rutina.dias.map((d, i) => ({
+      id: `d${i}`,
+      routine_exercises: d.ejercicios.map((x, k) => ({ ...x, id: ajustada.claves[i][k], orden: k, exercises: { nombre: nombres.get(x.exercise_id) ?? 'Ejercicio' } })),
+    })), 'routine_exercises').flatMap((d, i) => d.routine_exercises.map((x) => ({ ...x, diaOrden: i }))).filter((x) => (x.opcion ?? 'A') === 'A')
+    : []
+  const gobernable = filasPlan.some((x) => x.progresion_tipo === 'halterofilia' || categoriaPlan(x) === 'sentadilla')
+  const propuestaPlan = comp.compite && gobernable && comp.fecha
+    ? generarPlanCompetencia(sumarDiasISO(inicioSemanaISO(), comp.semana * 7), comp.fecha)
+    : null
+  const planCompetencia = propuestaPlan?.plan
+    ? { ...propuestaPlan.plan, creado: fechaLocalISO(), ejercicios: {}, marcas: { arranque: marca(comp.arranque) > 0 ? marca(comp.arranque) : null, envion: marca(comp.envion) > 0 ? marca(comp.envion) : null } }
+    : null
+  // Un solo plan con fechas: si compite, el plan de duración no se aplica.
+  const planDuracion = comp.compite === false ? planLargo : null
+  const puedeCrear = !modoBase && Boolean(ajustada) && ajustada.errores.length === 0 && !creando && !sinGuardar
+    && comp.compite !== null && (!comp.compite || Boolean(planCompetencia))
+    && !(planDuracion && validarPlanLargo(planDuracion).length > 0)
+
   async function crear() {
-    if (modoBase || !ajustada || ajustada.errores.length > 0 || (planLargo && validarPlanLargo(planLargo).length > 0) || creando || sinGuardar) return
+    if (!puedeCrear) return
     setCreando(true)
     setError('')
     const { data, error: errorRpc } = await supabase.rpc('crear_rutina_guiada', { p_user: atletaId, p_rutina: ajustada.rutina })
@@ -404,9 +437,13 @@ export default function AsistenteRutina() {
       return setError(`No se pudo crear la rutina${errorRpc?.message ? `: ${errorRpc.message}` : '.'}`)
     }
     const fallos = []
-    if (planLargo) {
+    if (planCompetencia) {
+      const guardado = await supabase.from('routines').update({ plan_competencia: planCompetencia }).eq('id', data).select('id')
+      if (guardado.error || !guardado.data?.length) fallos.push('el plan de competencia (la rutina sí se creó: genéralo en el editor)')
+    }
+    if (planDuracion) {
       // Plan largo: la RPC crea mesociclos y descargas y guarda también el vínculo con la base (todo o nada).
-      const aplicado = await supabase.rpc('aplicar_plan_largo', { p_user: atletaId, p_routine: data, p_template: plantilla?.id ?? null, p_plan: planParaGuardar(planLargo) })
+      const aplicado = await supabase.rpc('aplicar_plan_largo', { p_user: atletaId, p_routine: data, p_template: plantilla?.id ?? null, p_plan: planParaGuardar(planDuracion) })
       if (aplicado.error) fallos.push(`el plan largo (${aplicado.error.code === 'P0001' ? aplicado.error.message : 'error al aplicarlo'}); la rutina sí se creó: crea los ciclos a mano en la ficha`)
     } else if (plantilla) {
       const vinculo = await supabase.from('routine_assignments').insert({ template_id: plantilla.id, user_id: atletaId, routine_id: data }).select('id')
@@ -453,10 +490,19 @@ export default function AsistenteRutina() {
   return (
     <MarcoAdmin>
       <Encabezado titulo={modoBase ? 'Nueva rutina base' : `Asignar «${plantilla.nombre}» · ${datos.atleta.nombre_completo || datos.atleta.email}`} volverA={volverA} textoVolver={textoVolverA} />
-      <main className={`${CONTENIDO_ADMIN} grid gap-4 ${modoBase ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:max-w-[100rem] xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_minmax(0,21rem)]' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]'}`}>
+      <main className={`${CONTENIDO_ADMIN} grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:max-w-[100rem] xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_minmax(0,21rem)]`}>
         {/* ------------------ Zona 1: respuestas ------------------ */}
+        {!modoBase && (
+          <AsignarBase paso={paso} onPaso={setPaso} atletaId={atletaId} datos={datos} rutina={rutina} nombreBase={plantilla.nombre}
+            comp={comp} onComp={(c) => { setComp((x) => ({ ...x, ...c })); setError('') }} plan={planCompetencia} errorPlan={propuestaPlan?.error} gobernable={gobernable}
+            curvas={planCompetencia && { datos: proyectarPlan(planCompetencia, filasPlan), categorias: CATEGORIAS.filter((c) => filasPlan.some((x) => categoriaPlan(x, planCompetencia) === c.clave)) }}
+            planLargo={planLargo} onPlanLargo={setPlanLargo} objetivoPlanLargo={{ fuerza: 'fuerza', halterofilia: 'halterofilia' }[f.prioridad] ?? 'hipertrofia'}
+            onCrear={crear} puedeCrear={puedeCrear} textoCrear={creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'} />
+        )}
         {modoBase && <div className="flex flex-col gap-4">
-          <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
+          <Pasos pasos={PASOS_BASE} actual={paso} onCambio={setPaso} />
+          {plantilla && <p role="status" className="text-sm text-suave">Estás usando la plantilla «{plantilla.nombre}»: las respuestas no cambian sus ejercicios, solo el nombre.</p>}
+          {paso === 0 && <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
             <label htmlFor="asist-nombre" className="text-sm text-suave">Nombre (opcional)</label>
             <input id="asist-nombre" value={f.nombre} maxLength={80} onChange={(e) => poner('nombre', e.target.value)} placeholder={rutina.nombre} className={CAMPO} />
             <p className="text-sm text-suave">Días de entrenamiento por semana</p>
@@ -471,9 +517,9 @@ export default function AsistenteRutina() {
                 <button key={p.valor} type="button" aria-pressed={f.prioridad === p.valor} onClick={() => { poner('prioridad', p.valor); if (p.valor === 'halterofilia') poner('haltActiva', true) }} className={claseToggle(f.prioridad === p.valor)}>{p.etiqueta}</button>
               ))}
             </div>
-          </Seccion>
+          </Seccion>}
 
-          {!plantilla && (
+          {paso === 1 && !plantilla && (
             <Seccion titulo="Orden de los días" ayuda="Elige qué se entrena cada día y súbelo o bájalo. La propuesta cambia al instante.">
               <ol className="flex flex-col gap-2">
                 {tiposDia.map((tipo, i) => (
@@ -491,7 +537,7 @@ export default function AsistenteRutina() {
           )}
 
 
-          <Seccion titulo="Series por grupo muscular" ayuda={`Elige cómo quieres cada músculo. Auto = ${porDefecto} series por semana (según el objetivo). Mantener y Crecer fijan un rango (referencia de tu nivel) que puedes editar. El asistente completa o recorta para quedar dentro del rango.`}>
+          {paso === 3 && <Seccion titulo="Series por grupo muscular" ayuda={`Elige cómo quieres cada músculo. Auto = ${porDefecto} series por semana (según el objetivo). Mantener y Crecer fijan un rango (referencia de tu nivel) que puedes editar. El asistente completa o recorta para quedar dentro del rango.`}>
             <ul className="flex flex-col gap-3">
               {datos.grupos.map((g) => {
                 const o = f.objetivos[g.codigo]
@@ -527,9 +573,9 @@ export default function AsistenteRutina() {
             {Object.keys(f.objetivos).length > 0 && (
               <button type="button" onClick={() => setF((x) => ({ ...x, objetivos: {} }))} className="min-h-11 self-start text-sm font-semibold text-enlace">Volver todo a Auto</button>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Ejercicios por día" ayuda="Cuántos ejercicios genera cada día, sin contar el cardio. Auto usa la plantilla del día.">
+          {paso === 1 && <Seccion titulo="Ejercicios por día" ayuda="Cuántos ejercicios genera cada día, sin contar el cardio. Auto usa la plantilla del día.">
             <ul className="flex flex-col gap-2">
               {tiposDia.map((tipo, i) => (
                 <li key={i} className="flex items-center gap-2">
@@ -544,17 +590,17 @@ export default function AsistenteRutina() {
                 </li>
               ))}
             </ul>
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Implementos disponibles" ayuda="Solo para la opción A (gimnasio). Sin marcar ninguno se usa el inventario de gimnasio del atleta (o todos si no tiene). Los ejercicios sin implemento clasificado no se eligen si filtras.">
+          {paso === 4 && <Seccion titulo="Implementos disponibles" ayuda="Solo para la opción A (gimnasio). Sin marcar ninguno se usa el inventario de gimnasio del atleta (o todos si no tiene). Los ejercicios sin implemento clasificado no se eligen si filtras.">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Implementos disponibles">
               {IMPLEMENTOS.map((i) => (
                 <button key={i.valor} type="button" aria-pressed={f.implementos.includes(i.valor)} onClick={() => alternarImplemento(i.valor)} className={claseToggle(f.implementos.includes(i.valor))}>{i.etiqueta}</button>
               ))}
             </div>
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Ejercicios específicos" ayuda={`Incluir (hasta ${MAX_INCLUIDOS}) fuerza un ejercicio en el primer día que trabaje su músculo (opción A). Excluir hace que nunca se elija. Los isométricos y de halterofilia no aplican aquí.`}>
+          {paso === 4 && <Seccion titulo="Ejercicios específicos" ayuda={`Incluir (hasta ${MAX_INCLUIDOS}) fuerza un ejercicio en el primer día que trabaje su músculo (opción A). Excluir hace que nunca se elija. Los isométricos y de halterofilia no aplican aquí.`}>
             {[
               { modo: 'incluir', titulo: 'Incluir', vacio: 'Ninguno: el asistente elige solo.', boton: 'Elegir ejercicio a incluir', tope: f.incluir.length >= MAX_INCLUIDOS },
               { modo: 'excluir', titulo: 'Excluir', vacio: 'Ninguno.', boton: 'Elegir ejercicio a excluir', tope: false },
@@ -582,9 +628,9 @@ export default function AsistenteRutina() {
                 )}
               </div>
             ))}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Halterofilia" ayuda="Activa el modo híbrido: bloque de halterofilia antes de la musculación, con % del RM.">
+          {paso === 2 && <Seccion titulo="Halterofilia" ayuda="Activa el modo híbrido: bloque de halterofilia antes de la musculación, con % del RM.">
             <Interruptor activo={f.haltActiva} onCambio={(v) => poner('haltActiva', v)} etiqueta="Incluir halterofilia" />
             {f.haltActiva && (
               <>
@@ -606,9 +652,9 @@ export default function AsistenteRutina() {
                 </div>
               </>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Fuerza base" ayuda="Sentadilla, press de banca y peso muerto como ejercicios principales, con peso inicial según su marca.">
+          {paso === 2 && <Seccion titulo="Fuerza base" ayuda="Sentadilla, press de banca y peso muerto como ejercicios principales, con peso inicial según su marca.">
             <Interruptor activo={f.baseActiva} onCambio={(v) => poner('baseActiva', v)} etiqueta="Incluir fuerza base" />
             {f.baseActiva && (
               <div className="grid grid-cols-3 gap-2">
@@ -617,9 +663,9 @@ export default function AsistenteRutina() {
                 <CampoMarca id="m-pm" etiqueta="RM peso muerto" valor={f.marcaPesoMuerto} onCambio={(v) => poner('marcaPesoMuerto', v)} />
               </div>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Cardio" ayuda="Va aparte de las pesas. Lo exigente nunca se pone antes de pierna pesada o halterofilia.">
+          {paso === 5 && <Seccion titulo="Cardio" ayuda="Va aparte de las pesas. Lo exigente nunca se pone antes de pierna pesada o halterofilia.">
             <p className="text-sm text-suave">Días con cardio</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Días con cardio">
               {Array.from({ length: MAX_DIAS_CARDIO + 1 }, (_, n) => n).map((n) => (
@@ -657,9 +703,9 @@ export default function AsistenteRutina() {
                 </div>
               </>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Opciones A y B" ayuda="Cada día con dos variantes (por ejemplo gimnasio y casa con mancuernas y bandas). El atleta elige cuál hace.">
+          {paso === 5 && <Seccion titulo="Opciones A y B" ayuda="Cada día con dos variantes (por ejemplo gimnasio y casa con mancuernas y bandas). El atleta elige cuál hace.">
             <Interruptor activo={f.opcionesActiva} onCambio={(v) => poner('opcionesActiva', v)} etiqueta="Crear opciones A y B" />
             {f.opcionesActiva && (
               <div className="grid grid-cols-2 gap-2">
@@ -673,11 +719,32 @@ export default function AsistenteRutina() {
                 </div>
               </div>
             )}
-          </Seccion>
+          </Seccion>}
+
+          {paso === 6 && (
+            <Seccion titulo="Revisar" ayuda="Si todo está bien, guárdala abajo de la vista previa en «Mis plantillas».">
+              <ul className="flex flex-col gap-2 text-sm">
+                {[
+                  ['Base', 0, `${f.diasSemana} días · ${PRIORIDADES.find((p) => p.valor === f.prioridad)?.etiqueta}`],
+                  ['Semana', 1, tiposDia.map((t, i) => `${TIPOS_DIA.find((x) => x.valor === t)?.etiqueta}${f.porDia[i] ? ` (${f.porDia[i]})` : ''}`).join(' · ')],
+                  ['Enfoque', 2, [f.haltActiva && `Halterofilia ${Math.min(f.haltSesiones, f.diasSemana)} por semana`, f.baseActiva && 'Fuerza base'].filter(Boolean).join(' · ') || 'Solo musculación'],
+                  ['Volumen', 3, Object.keys(f.objetivos).length ? `${Object.keys(f.objetivos).length} músculo(s) con rango propio` : 'Automático'],
+                  ['Equipo', 4, `${f.implementos.length ? `${f.implementos.length} implemento(s)` : 'Todos los implementos'} · ${f.incluir.length} incluido(s) · ${f.excluir.length} excluido(s)`],
+                  ['Extras', 5, `${f.cardioDias ? `Cardio ${f.cardioDias} día(s)` : 'Sin cardio'} · ${f.opcionesActiva ? 'Opciones A y B' : 'Una sola opción'}`],
+                ].map(([titulo, destino, texto]) => (
+                  <li key={titulo} className="flex items-center justify-between gap-2 border-t border-borde pt-2">
+                    <span className="min-w-0"><span className="font-semibold">{titulo}</span><span className="block text-suave">{texto}</span></span>
+                    <button type="button" onClick={() => setPaso(destino)} aria-label={`Cambiar ${titulo}`} className="min-h-11 shrink-0 text-sm font-semibold text-enlace">Cambiar</button>
+                  </li>
+                ))}
+              </ul>
+            </Seccion>
+          )}
+          <BotonesPaso pasos={PASOS_BASE} actual={paso} onCambio={setPaso} />
         </div>}
 
         {/* ------------------ Zonas 2 y 3: vista previa y avisos ------------------ */}
-        <div className={`flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start ${modoBase ? 'xl:static' : ''}`}>
+        <div className="flex flex-col gap-4 lg:self-start">
           <section className={`${TARJETA} flex flex-col gap-3`} aria-label="Vista previa de la rutina">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -686,7 +753,6 @@ export default function AsistenteRutina() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {!plantilla && <button type="button" onClick={regenerar} className={BOTON_SEC}>{hayFijados ? 'Regenerar lo no fijado' : 'Regenerar propuesta'}</button>}
-                {!modoBase && <button type="button" onClick={crear} disabled={creando || Boolean(sinGuardar) || errores.length > 0 || Boolean(planLargo && validarPlanLargo(planLargo).length > 0)} className={BOTON}>{creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'}</button>}
               </div>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
@@ -750,10 +816,6 @@ export default function AsistenteRutina() {
             </ol>
           </section>
 
-          {!modoBase && (
-            <PlanLargo objetivoInicial={{ fuerza: 'fuerza', halterofilia: 'halterofilia' }[f.prioridad] ?? 'hipertrofia'} plan={planLargo} onCambio={setPlanLargo} />
-          )}
-
           {modoBase && <PlantillasRutina rutina={rutina} hayErrores={errores.length > 0} activa={plantilla} onUsar={usar} onQuitar={quitarPlantilla} />}
 
           {avisos.length > 0 && (
@@ -790,7 +852,7 @@ export default function AsistenteRutina() {
         </div>
 
         {/* ------------------ Volumen y proyección: a un lado y siempre a la vista en pantallas anchas ------------------ */}
-        <div className={`flex flex-col gap-4 xl:sticky xl:top-4 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto ${modoBase ? 'lg:col-start-2 xl:col-start-3' : 'xl:col-start-2'}`}>
+        <div className={`flex flex-col gap-4 xl:sticky xl:top-4 xl:row-start-1 xl:max-h-[calc(100dvh-2rem)] xl:self-start xl:overflow-y-auto lg:col-start-2 xl:col-start-3`}>
           <section className={`${TARJETA} flex flex-col gap-2`} aria-label="Volumen semanal">
             <h2 className="font-bold">Series por músculo (opción A)</h2>
             <ul className="flex flex-col gap-1 text-sm">
@@ -819,13 +881,17 @@ export default function AsistenteRutina() {
             </ul>
             <p className="text-xs text-suave">Real / objetivo. Los compuestos reparten su volumen entre varios músculos (las indirectas cuentan la mitad). Se actualiza al cambiar series, ejercicios o reemplazos. Es una guía de partida: tu criterio manda.</p>
           </section>
-          <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando proyección…</p>}>
-            <ProyeccionRutina
-              dias={rutina.dias}
-              musculos={datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m })))}
-              grupos={datos.grupos}
-            />
-          </Suspense>
+          {planCompetencia ? (
+            <p className="text-sm text-suave">Con plan de competencia, las curvas que valen son las del paso 3.</p>
+          ) : (
+            <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando proyección…</p>}>
+              <ProyeccionRutina
+                dias={rutina.dias}
+                musculos={datos.biblioteca.flatMap((e) => e.musculos.map((m) => ({ exercise_id: e.id, ...m })))}
+                grupos={datos.grupos}
+              />
+            </Suspense>
+          )}
           <button type="button" onClick={() => navigate(volverA)} className={BOTON_SEC}>Cancelar</button>
         </div>
       </main>

@@ -4,6 +4,9 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2026-12-31 — Asistente paso a paso
+- `feat`: la rutina base se arma en 7 pasos (base, semana, enfoque, volumen, equipo, extras, revisar), con vista previa al lado y sin perder respuestas al volver. Al asignar una base hay 3 pasos: confirmar los datos guardados del atleta, «¿va a competir?» (fecha y RM de arranque y envión, precargados de sus récords, con curvas antes de crear) y crear. Si compite no se aplica el plan de duración: queda un solo plan con fechas. Sin SQL.
+
 ## 2026-12-30 — Seguimiento del plan de competencia
 - `feat`: planeado contra hecho (sesiones, repeticiones, intensidad y fallos por semana) y aviso de sesiones perdidas (menos de 2/3 la semana anterior) con tres opciones: seguir, repetir la semana o bajar 5 puntos. Aparece también en la lista de atletas. Sin SQL.
 

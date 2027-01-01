@@ -25,6 +25,8 @@ import { aplicarRm, ejerciciosConRm } from '../lib/rmFuerza'
 import { FUERZA_BASE, LEVANTAMIENTOS, MAX_DIAS, MAX_EJERCICIOS_DIA, MAX_EJERCICIOS_HALT, MAX_INCLUIDOS, MAX_SERIES_OBJETIVO, MIN_DIAS, MIN_EJERCICIOS_DIA, SERIES_SEMANALES, TIPOS_DIA, generarRutina, tiposPorDefecto } from '../lib/generadorRutina'
 import { IMPLEMENTOS } from '../lib/implementos'
 import SelectorEjercicio from './SelectorEjercicio'
+import PerfilEjercicios from './PerfilEjercicios'
+import { aplicarRangos, bibliotecaDePerfil } from '../lib/perfilEjercicios'
 import { textoTiempo } from '../lib/isometricos'
 import FilaPropuesta from './FilaPropuesta'
 import { aplicarAjustes, claveExtra } from '../lib/ajustesAsistente'
@@ -183,6 +185,7 @@ export default function AsistenteRutina() {
   const [variacion, setVariacion] = useState({ descartados: [], fijados: [] }) // «Regenerar»: ejercicios que el generador evita
   const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
   const [selector, setSelector] = useState(null) // null | 'incluir' | 'excluir': qué lista está eligiendo ejercicio
+  const [perfilEj, setPerfilEj] = useState(null) // perfil de ejercicios (solo rutina base)
   const poner = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setVariacion((v) => ({ ...v, descartados: [] })); setError('') }
 
   useEffect(() => {
@@ -258,10 +261,16 @@ export default function AsistenteRutina() {
     return () => { cancelado = true }
   }, [plantillaId, datos, modoBase])
 
+  // Con perfil, el generador, los añadidos y las alternativas solo ven sus ejercicios (y sus repeticiones).
+  const conPerfil = modoBase && Boolean(perfilEj?.ejercicios.length)
+  const biblioteca = useMemo(() => (conPerfil ? bibliotecaDePerfil(datos?.biblioteca ?? [], perfilEj.ejercicios) : datos?.biblioteca ?? []), [datos, conPerfil, perfilEj])
+  const soloIds = conPerfil ? new Set(biblioteca.map((e) => e.id)) : null
+
   const resultado = useMemo(() => {
     if (!datos) return null
-    return generarRutina(entradaGenerador(f, datos, variacion), datos.biblioteca, datos.grupos)
-  }, [datos, f, variacion])
+    const r = generarRutina({ ...entradaGenerador(f, datos, variacion), soloPerfil: conPerfil }, biblioteca, datos.grupos)
+    return conPerfil ? { ...r, rutina: aplicarRangos(r.rutina, biblioteca) } : r
+  }, [datos, f, variacion, biblioteca, conPerfil])
 
   const nombres = useMemo(() => new Map((datos?.biblioteca ?? []).map((e) => [e.id, e.nombre])), [datos])
   const zonas = f.articulaciones ?? (datos ? zonasDeLesiones(datos.lesiones) : [])
@@ -276,7 +285,7 @@ export default function AsistenteRutina() {
   // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
   const ajustada = (() => {
     if (!propuesta) return null
-    const ajustado = aplicarAjustes(propuesta.rutina, ajustes, datos.biblioteca)
+    const ajustado = aplicarAjustes(propuesta.rutina, ajustes, plantilla ? datos.biblioteca : biblioteca)
     const { claves } = ajustado
     const kilos = modoBase ? {} : Object.fromEntries(Object.entries(rms).map(([id, t]) => [id, marca(t)]))
     const rutina = aplicarRm(ajustado.rutina, kilos)
@@ -293,6 +302,17 @@ export default function AsistenteRutina() {
 
   const usar = (p) => { setPlantilla(p); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }
   const quitarPlantilla = () => { setPlantilla(null); setAjustes({}); setVariacion({ descartados: [], fijados: [] }); setError('') }
+
+  // Cambiar de perfil o su lista arma otra propuesta; el nombre o las repeticiones no mueven ejercicios.
+  function cambiarPerfil(nuevo) {
+    const lista = (p) => (p?.ejercicios ?? []).map((x) => x.exercise_id).join()
+    if (lista(nuevo) !== lista(perfilEj)) {
+      if (Object.keys(ajustes).length > 0 && !window.confirm('Se perderán los cambios que hiciste a mano en los ejercicios. ¿Continuar?')) return
+      setAjustes({})
+      setVariacion({ descartados: [], fijados: [] })
+    }
+    setPerfilEj(nuevo)
+  }
 
   // Cambiar los días o su tipo arma otra propuesta: los ajustes van por posición, así que se descartan.
   function cambiarDias(cambio) {
@@ -500,6 +520,8 @@ export default function AsistenteRutina() {
   // Objetivo de partida de cada músculo cuando el entrenador no escribe uno (igual que el generador).
   const porDefecto = umbrales ? Math.min(metaSeries.base, umbrales.mav) : metaSeries.base
   const conOpciones = rutina.usa_opciones
+  const puestos = new Set(rutina.dias.flatMap((d) => d.ejercicios.map((x) => x.exercise_id)))
+  const sinEntrar = conPerfil && !plantilla ? biblioteca.filter((e) => !puestos.has(e.id)).map((e) => e.nombre) : []
 
   return (
     <MarcoAdmin>
@@ -518,6 +540,7 @@ export default function AsistenteRutina() {
           <Pasos pasos={PASOS_BASE} actual={paso} onCambio={setPaso} />
           {plantilla && <p role="status" className="text-sm text-suave">Estás usando la plantilla «{plantilla.nombre}»: las respuestas no cambian sus ejercicios, solo el nombre.</p>}
           {paso === 0 && <Seccion titulo="Base" ayuda="Se crea en borrador y la ajustas después en el editor.">
+            {!plantilla && <PerfilEjercicios valor={perfilEj} onCambiar={cambiarPerfil} nombres={nombres} />}
             <label htmlFor="asist-nombre" className="text-sm text-suave">Nombre (opcional)</label>
             <input id="asist-nombre" value={f.nombre} maxLength={80} onChange={(e) => poner('nombre', e.target.value)} placeholder={rutina.nombre} className={CAMPO} />
             <p className="text-sm text-suave">Días de entrenamiento por semana</p>
@@ -793,7 +816,7 @@ export default function AsistenteRutina() {
                 <p className="text-sm text-suave">{modoBase && 'Rutina base (sin atleta): guárdala abajo en «Mis plantillas». '}{rutina.dias.length} días{rutina.modo_hibrido && ' · híbrida'}{conOpciones && ' · con opciones A/B'} · borrador</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {!plantilla && <button type="button" onClick={regenerar} className={BOTON_SEC}>{hayFijados ? 'Regenerar lo no fijado' : 'Regenerar propuesta'}</button>}
+                {!plantilla && !conPerfil && <button type="button" onClick={regenerar} className={BOTON_SEC}>{hayFijados ? 'Regenerar lo no fijado' : 'Regenerar propuesta'}</button>}
               </div>
             </div>
             {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
@@ -828,18 +851,18 @@ export default function AsistenteRutina() {
                               puedeSubir={pos > 0} puedeBajar={pos < filas.length - 1}
                               onQuitar={() => quitarFila(clave)} onFijar={() => fijarFila(clave)} esHalterofilia={x.bloque === 'halterofilia' || datos.biblioteca.find((e) => e.id === x.exercise_id)?.tipo_ejercicio === 'halterofilia'} onMover={(dir) => moverFila(i, clave, filas[pos + dir].clave)} id={`aj-${clave}`} fila={x} texto={textoFila(x, nombres)} ajuste={ajustes[clave]}
                               listaNegra={new Set(datos.listaNegra)}
-                              sugeridos={alternativas(x, datos.biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id), grupos: datos.grupos })}
+                              sugeridos={alternativas(x, biblioteca, { listaNegra: datos.listaNegra, zonas, inventario: datos.inventario, usados: filas.map((o) => o.x.exercise_id), grupos: datos.grupos })}
                               avisoArticular={(() => { const m = cargaMediaEn(datos.biblioteca.find((e) => e.id === x.exercise_id), zonas); return m.length ? `carga media en ${m.join(', ').toLowerCase()}` : '' })()}
                               onListaNegra={modoBase ? null : () => noOfrecerAlAtleta(x.exercise_id)} enListaNegra={datos.listaNegra.includes(x.exercise_id)}
                               repetidas={repeticionesDe(x, ajustada.rutina)} onReemplazarTodas={(ejId) => reemplazarEnTodos(x, ajustada, ejId)}
-                              onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} />
+                              onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} soloIds={soloIds} />
                           ))}
                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
                           {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}
                         </ul>
                         {agregando === `${i}|${op}` ? (
                           <SelectorEjercicio
-                            listaNegra={new Set(datos.listaNegra)} avisarRestringidos={false}
+                            listaNegra={new Set(datos.listaNegra)} soloIds={soloIds} avisarRestringidos={false}
                             titulo="Añadir ejercicio" textoBoton="Añadir"
                             onElegir={(ej) => anadirFila(i, op, ej)} onCerrar={() => setAgregando(null)}
                           />
@@ -858,6 +881,12 @@ export default function AsistenteRutina() {
           </section>
 
           {modoBase && <PlantillasRutina rutina={rutina} hayErrores={errores.length > 0} activa={plantilla} onUsar={usar} onQuitar={quitarPlantilla} />}
+
+          {sinEntrar.length > 0 && (
+            <p role="status" className="rounded-xl border border-borde p-3 text-sm text-suave">
+              Del perfil no entraron: {sinEntrar.join(', ')}. Usa «Añadir ejercicio» en el día que quieras (los isométricos y de halterofilia no siempre se eligen solos).
+            </p>
+          )}
 
           {avisos.length > 0 && (
             <section className={`${TARJETA} flex flex-col gap-1`} aria-label="Avisos">

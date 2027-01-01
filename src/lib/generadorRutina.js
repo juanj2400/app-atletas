@@ -334,7 +334,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   // Opción A: el filtro marcado a mano manda; sin él, lo que haya en el inventario del gimnasio.
   const filtroManual = Array.isArray(entrada.implementos) && entrada.implementos.length > 0 ? entrada.implementos : null
   const permitidos = filtroManual ? new Set(filtroManual) : gimnasio ? new Set([...gimnasio.keys(), 'peso_corporal']) : null
-  const elegir = (args) => elegirEjercicio({ ...args, permitidos, gimnasio, casa })
+  // Con un perfil de ejercicios (lista corta) no se repite dentro del día y, si no hay del tipo pedido
+  // (aislado o compuesto), vale el otro. Sin perfil el resultado no cambia.
+  const conPerfil = Boolean(entrada.soloPerfil)
+  const sinRepetir = (base, ids) => (conPerfil ? new Set([...base, ...ids]) : base)
+  const elegir = (args) => {
+    const probar = (rol) => elegirEjercicio({ ...args, rol, permitidos, gimnasio, casa })
+    return probar(args.rol) ?? (conPerfil ? probar(args.rol === 'aislado' ? 'secundario' : 'aislado') : null)
+  }
   // Los ejercicios que se buscan por nombre (fuerza base, halterofilia) también respetan la seguridad.
   const seguroEnGimnasio = (ej) => {
     if (!ej || cumpleRequisitos(ej, gimnasio)) return true
@@ -522,7 +529,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
         ej = esp.forzado
         if (!cumpleRequisitos(ej, gimnasio)) avisos.push(`Incluiste «${ej.nombre}», pero pide equipo que no está en el inventario del gimnasio.`)
       }
-      if (!ej) ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rol, opcion: 'A', usados, prohibidos, patrones: patronesA })
+      if (!ej) ej = elegir({ biblioteca, musculo: esp.musculo, rol: esp.rol, opcion: 'A', usados, prohibidos: sinRepetir(prohibidos, [...ejercicios, ...filas.map((x) => x.fila)].map((x) => x.exercise_id)), patrones: patronesA })
       if (!ej) { avisos.push(`Sin ejercicio disponible para ${esp.musculo} (${esp.rol}) en «${tpl.nombre}».`); continue }
       usados.add(ej.id)
       anotarPatron(patronesA, porId.get(ej.id))
@@ -545,10 +552,10 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       const usadosB = new Set()
       for (const f of filas) {
         let rol = f.espacio.rol
-        let ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos, patrones: patronesB })
+        let ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos: sinRepetir(prohibidos, usadosB), patrones: patronesB })
         if (!ejB && casa) { // con poco equipo puede no haber compuesto (o aislado): se usa el otro tipo
           rol = rol === 'aislado' ? 'secundario' : 'aislado'
-          ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos, patrones: patronesB })
+          ejB = elegir({ biblioteca, musculo: f.espacio.musculo, rol, opcion: 'B', usados: usadosB, prohibidos: sinRepetir(prohibidos, usadosB), patrones: patronesB })
         }
         if (!ejB) { avisos.push(`Opción B: sin ejercicio de casa para ${f.espacio.musculo} en «${tpl.nombre}» (día ${idx + 1}).`); continue }
         usadosB.add(ejB.id)
@@ -609,7 +616,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       const i = diasSalida.findIndex((d, k) => k < dias && !yaConM.has(k) && d.ejercicios.filter((x) => (x.opcion ?? 'A') === 'A' && (cantidades[k] != null ? !deHalterofilia.has(x) : x.bloque !== 'halterofilia')).length < topeDe(k))
       if (i < 0) break
       yaConM.add(i)
-      const ej = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'A', usados, prohibidos })
+      const ej = elegir({ biblioteca, musculo: m, rol: 'aislado', opcion: 'A', usados, prohibidos: sinRepetir(prohibidos, diasSalida[i].ejercicios.map((x) => x.exercise_id)) })
       if (!ej) break
       usados.add(ej.id)
       const extra = { ...filaMusculacion(ej, presc.aislado), opcion: 'A' }

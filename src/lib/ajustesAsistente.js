@@ -157,6 +157,7 @@ function filaNueva(ej, opcion) {
   return {
     exercise_id: ej.id, bloque: 'musculacion', opcion, series: SERIES_NUEVO, reps_min: REPS_NUEVO[0], reps_max: REPS_NUEVO[1],
     rpe_objetivo: null, pide_rpe: false, descanso_seg: DESCANSO_NUEVO,
+    ...(ej.rango ? { reps_min: ej.rango[0], reps_max: ej.rango[1] } : {}), // rango del perfil de ejercicios
     progresion_tipo: sinCarga ? 'ninguna' : 'hipertrofia', incremento_kg: saltoDeImplemento(ej.implemento), peso_inicial_kg: null,
   }
 }

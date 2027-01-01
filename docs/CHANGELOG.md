@@ -3,6 +3,10 @@
 Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`, `refactor`, `db`, `docs`, `chore`).
 
 ---
+## 2027-01-01 — Perfiles de ejercicios para rutinas base
+- `feat`: en el primer paso de «Nueva rutina base» se elige o crea un perfil: la lista de ejercicios que usará el generador, con rango de repeticiones opcional por ejercicio. «Añadir», «Buscar otro» y las alternativas se limitan al perfil; se avisa qué no entró. Con perfil no se ofrece «Regenerar».
+- `db`: tabla `exercise_profiles` (solo admin). **SQL: `migracion_85_perfiles_ejercicios.sql` antes del código.**
+
 ## 2027-01-01 — Isométricos en el asistente y parámetros de comidas
 - `fix`: «Añadir ejercicio» del asistente ofrece isométricos; aviso para activar el plan por semanas. Sin SQL.
 - `feat`: generador de comidas con 2 a 6 comidas, alimentos obligatorios y prohibidos y restricciones por nombre. Sin SQL.

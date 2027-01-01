@@ -21,7 +21,7 @@ function Campo({ id, etiqueta, valor, actual, onCambio }) {
   )
 }
 
-export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, onListaNegra = null, enListaNegra = false, avisoArticular = '', onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false }) {
+export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sugeridos, onCambiar, onReemplazarTodas, repetidas = 0, onListaNegra = null, enListaNegra = false, avisoArticular = '', onDeshacer, onQuitar, onMover, onFijar, esHalterofilia = false, puedeSubir = false, puedeBajar = false, esExtra = false, soloIds = null }) {
   const [abierto, setAbierto] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
   const porcentual = fila.porcentaje_rm != null
@@ -137,7 +137,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
           {enListaNegra && <p className="text-xs text-alerta">Este ejercicio quedó en la lista negra del atleta: ya no se le ofrece. Reemplázalo en esta propuesta.</p>}
           {eligiendo && (
             <SelectorEjercicio
-              listaNegra={listaNegra} esIsometrico={false} excluirId={fila.exercise_id}
+              listaNegra={listaNegra} soloIds={soloIds} esIsometrico={false} excluirId={fila.exercise_id}
               titulo="Reemplazar por" textoBoton="Usar" pregunta="¿Usarlo de todos modos?"
               onElegir={(ej) => reemplazar(ej.id)}
               onCerrar={() => setEligiendo(false)}

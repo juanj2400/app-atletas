@@ -23,6 +23,7 @@ export default function SelectorEjercicio({
   grupoInicial = '', excluirId = null, pregunta = '¿Agregarlo de todos modos?',
   // Al reemplazar: true = solo isométricos, false = solo NO isométricos (la base no deja mezclarlos); null = todos.
   esIsometrico = null,
+  soloIds = null, // Set: si se pasa, solo se ofrecen esos ejercicios (perfil de la rutina base)
 }) {
   const [ejercicios, setEjercicios] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -59,7 +60,7 @@ export default function SelectorEjercicio({
   // Lista de grupos sin repetir: Set elimina duplicados; filter(Boolean) quita los vacíos.
   const grupos = [...new Set(ejercicios.map((e) => e.grupo_muscular).filter(Boolean))].sort()
   // Lo que este selector puede ofrecer (antes de buscar); las cuentas de las categorías salen de aquí.
-  const disponibles = ejercicios.filter((e) => e.id !== excluirId && (esIsometrico === null || Boolean(e.es_isometrico) === esIsometrico))
+  const disponibles = ejercicios.filter((e) => e.id !== excluirId && (soloIds === null || soloIds.has(e.id)) && (esIsometrico === null || Boolean(e.es_isometrico) === esIsometrico))
   const coincidencias = disponibles
     .filter((e) => enCategoria(e, categoria) && trabajaMusculo(e.exercise_muscles, musculo) && (!grupo || e.grupo_muscular === grupo) && coincideNombre(e.nombre, busqueda))
   const resultados = coincidencias.slice(0, limite)

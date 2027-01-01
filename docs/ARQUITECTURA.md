@@ -206,3 +206,6 @@ RM de fuerza (migración 84, `lib/rmFuerza.js`): en «Datos del atleta» se pide
 ## Cronómetro de descanso (2027-01-01)
 
 `EntrenarDia` guarda el descanso en curso (y una copia en `localStorage` por usuario y día). `lib/descansoSeries.js` (puro) calcula con la hora de fin, no contando ticks; `components/CronometroDescanso.jsx` lo muestra y usa Wake Lock y vibración si existen. `lib/pitido.js`: el audio se prepara en el toque de «Guardar serie» (exigencia de los teléfonos). No hay notificaciones: con la app en segundo plano el aviso no está garantizado.
+
+## Perfiles de ejercicios (migración 85)
+`exercise_profiles` (solo admin): `ejercicios` = `[{exercise_id, reps_min, reps_max}]`. En la rutina base (`AsistenteRutina`) se filtra la biblioteca con `lib/perfilEjercicios.js` antes de `generarRutina` (`soloPerfil`: no repite en el día y permite aislado/compuesto indistinto) y se aplican los rangos. No afecta fuerza ni halterofilia ni la asignación de una base ya guardada.

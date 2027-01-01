@@ -4,15 +4,22 @@ import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import CurvasCompetencia from './CurvasCompetencia'
 import SeguimientoPlan from './SeguimientoPlan'
+import MetodoPlan from './MetodoPlan'
+import { CONDICIONES_POR_DEFECTO, generarPlanMetodo } from '../lib/metodologias'
 import { BOTON, BOTON_SEC, CAMPO } from '../lib/estilos'
 import { fechaLocalISO, formatearFechaCorta, inicioSemanaISO } from '../lib/fechas'
 import { prepararDias } from '../lib/proyeccion'
 import { opcionDe } from '../lib/opcionesRutina'
-import { CATEGORIAS, PAPELES, REFERENCIAS, ajusteFila, auxiliarFuera, categoriaPlan, fechaDeSemana, generarPlanCompetencia, papelPorDefecto, prescripcionFila, proyectarPlan, seriesAccesorio, validarPlanCompetencia } from '../lib/planCompetencia'
+import { CATEGORIAS, PAPELES, REFERENCIAS, ajusteFila, auxiliarFuera, categoriaPlan, fechaDeSemana, papelPorDefecto, prescripcionFila, proyectarPlan, seriesAccesorio, validarPlanCompetencia } from '../lib/planCompetencia'
 
 export default function PlanCompetencia({ rutina, aplicar }) {
   const [plan, setPlan] = useState(rutina.plan_competencia ?? null)
-  const [fecha, setFecha] = useState(rutina.plan_competencia?.competencia ?? '')
+  const guardado = rutina.plan_competencia
+  const [fecha, setFecha] = useState(guardado && guardado.compite !== false ? guardado.competencia : '')
+  const [metodo, setMetodo] = useState(guardado?.metodo ?? 'estandar')
+  const [condiciones, setCondiciones] = useState({ ...CONDICIONES_POR_DEFECTO, ...guardado?.condiciones })
+  const [semanas, setSemanas] = useState(guardado?.semanas?.length ?? 8)
+  const [avisos, setAvisos] = useState([])
   const [W, setW] = useState(0)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -29,9 +36,10 @@ export default function PlanCompetencia({ rutina, aplicar }) {
 
   function generar() {
     if (plan && !window.confirm('Se reemplazan los porcentajes que ves. ¿Continuar?')) return
-    const r = generarPlanCompetencia(inicioSemanaISO(), fecha)
+    const r = generarPlanMetodo({ metodo, inicio: inicioSemanaISO(), competencia: fecha, semanas, condiciones })
     if (r.error) { setError(r.error); return }
     setError('')
+    setAvisos(r.avisos)
     setW(0)
     // Marcas de partida: el RM escrito en las filas del snatch y del clean & jerk. Se conservan las ya puestas.
     const marcaDe = (patron) => Number(haltero.find((f) => papelPorDefecto(f) === 'competitivo' && patron.test((f.exercises?.nombre ?? '').toLowerCase()))?.rm_referencia_kg) || null
@@ -51,17 +59,28 @@ export default function PlanCompetencia({ rutina, aplicar }) {
     setGuardando(false)
   }
 
-  if (!gobernables) return <p className="text-sm text-suave">Esta rutina no tiene halterofilia ni sentadilla con progresión de fuerza.</p>
+  if (!gobernables) return <p className="text-sm text-suave">Esta rutina no tiene halterofilia ni sentadilla o peso muerto con progresión.</p>
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-suave">Desde esta semana hasta la competencia, estos porcentajes mandan sobre el bloque de 4 semanas y las descargas. Los accesorios bajan sus series.</p>
+      <p className="text-sm text-suave">Desde esta semana y mientras dure el plan, estos porcentajes mandan sobre el bloque de 4 semanas y las descargas. Los accesorios bajan sus series.</p>
+      <MetodoPlan id="comp" metodo={metodo} onMetodo={setMetodo} condiciones={condiciones} onCondiciones={setCondiciones} />
       <div>
-        <label htmlFor="comp-fecha" className="text-xs text-suave">Fecha de la competencia</label>
+        <label htmlFor="comp-fecha" className="text-xs text-suave">Fecha de la competencia (vacía si no compite)</label>
         <input id="comp-fecha" type="date" value={fecha} min={inicioSemanaISO()} onChange={(e) => setFecha(e.target.value)} className={CAMPO} />
       </div>
+      {!fecha && (
+        <div>
+          <label htmlFor="comp-semanas" className="text-xs text-suave">Duración</label>
+          <select id="comp-semanas" value={semanas} onChange={(e) => setSemanas(Number(e.target.value))} className={CAMPO}>
+            {Array.from({ length: 14 }, (_, i) => i + 3).map((n) => <option key={n} value={n}>{n} semanas</option>)}
+          </select>
+        </div>
+      )}
       <button type="button" onClick={generar} className={BOTON_SEC}>{plan ? 'Volver a generar' : 'Generar propuesta'}</button>
       {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
+      {avisos.map((a) => <p key={a} role="status" className="text-sm text-alerta">{a}</p>)}
+      <p className="text-xs text-suave">Cambiar la metodología o las condiciones no altera el plan hasta pulsar «{plan ? 'Volver a generar' : 'Generar propuesta'}».</p>
 
       {rutina.plan_competencia && rutina.user_id && (
         <SeguimientoPlan rutina={rutina} filas={todas} bloqueado={sucio || guardando} onDecidir={guardar} />

@@ -14,7 +14,7 @@ export const MAX_SEMANAS_COMPETENCIA = 16
 export const CATEGORIAS = [
   { clave: 'olimpicos', etiqueta: 'Arranque y envión', color: 'var(--color-enlace)' },
   { clave: 'tirones', etiqueta: 'Despegues y tirones', color: 'var(--color-texto)' },
-  { clave: 'sentadilla', etiqueta: 'Sentadilla', color: '#f47230' },
+  { clave: 'sentadilla', etiqueta: 'Sentadilla y peso muerto', color: '#f47230' },
 ]
 
 // `total` (solo arranque/envión): tope de repeticiones de la SEMANA, repartido entre competitivos y variantes.
@@ -103,13 +103,19 @@ export function referenciaFila(fila, plan) {
   return marca > 0 ? { marca, factor, referencia } : { marca: null, factor: 100, referencia: 'propia' }
 }
 
+// Levantamientos de fuerza que el plan toma aunque su fila esté en hipertrofia o triple progresión.
+const SENTADILLA_BASE = /^sentadilla (trasera|frontal) \(/
+const PESO_MUERTO_BASE = /^peso muerto (convencional|sumo)$/
+
 // Qué parte del plan gobierna una fila (null = accesorio: sigue su progresión de siempre).
 export function categoriaPlan(fila, plan) {
   if (fila?.progresion_tipo === 'halterofilia') {
     const { papel } = ajusteFila(fila, plan)
     return papel === 'auxiliar' ? null : papel === 'tiron' ? 'tirones' : 'olimpicos'
   }
-  if (fila?.progresion_tipo === 'fuerza' && /sentadilla|squat/.test(nombreDe(fila))) return 'sentadilla'
+  const n = nombreDe(fila)
+  if (fila?.progresion_tipo === 'fuerza' && /sentadilla|squat/.test(n)) return 'sentadilla'
+  if (['fuerza', 'hipertrofia', 'triple'].includes(fila?.progresion_tipo) && (SENTADILLA_BASE.test(n) || PESO_MUERTO_BASE.test(n))) return 'sentadilla'
   return null
 }
 
@@ -155,7 +161,8 @@ export function prescripcionFila(sem, fila, plan, filas, rol) {
   const q = prescripcionPlan(sem, categoria, rol)
   const series = categoria === 'olimpicos'
     ? repartirSeries(sem, filas.filter((f) => (f.opcion ?? 'A') === (fila.opcion ?? 'A')), plan).get(fila.id) ?? q.series
-    : q.series
+    // El peso muerto sigue el % y las repeticiones de la sentadilla con la mitad de series: ya hay tirones en el plan.
+    : PESO_MUERTO_BASE.test(nombreDe(fila)) ? Math.ceil(q.series / 2) : q.series
   return { ...q, ...referenciaFila(fila, plan), categoria, series, omitido: series === 0 }
 }
 

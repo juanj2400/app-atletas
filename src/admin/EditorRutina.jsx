@@ -1564,7 +1564,7 @@ export default function EditorRutina() {
               )}
 
               {rutina.routine_days.some((d) => d.routine_exercises.some((f) => ['fuerza', 'halterofilia'].includes(f.progresion_tipo))) && (
-                <Plegable titulo="Plan de competencia" resumen="Porcentajes de halterofilia y sentadilla hasta una fecha">
+                <Plegable titulo="Metodología y competencia" resumen="Estilo, condiciones y porcentajes por semana">
                   <Suspense fallback={<p role="status" className="text-sm text-suave">Cargando plan…</p>}>
                     <PlanCompetencia key={`${rutina.id}-${version}`} rutina={rutina} aplicar={aplicar} />
                   </Suspense>

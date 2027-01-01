@@ -4,6 +4,11 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 
 ---
 
+## 2027-01-01 — Metodologías de halterofilia
+- `feat`: estilos ruso, búlgaro, chino, clásico y estándar (`lib/metodologias.js`), con condiciones del entrenador: máximo de repeticiones (olímpicos, tirones, sentadilla), % máximo, series máximas, accesorios, volumen y frecuencia de descarga. Al bajar repeticiones suben las series para conservar el volumen. Se puede planificar sin competencia (3–16 semanas). El asistente elige los ejercicios de cada sesión según el estilo y añade la sentadilla. Son estilos propios, no tablas oficiales. Sin SQL.
+- `feat`: guía «¿Cuál elijo?» antes de elegir: para quién es cada estilo, cuándo evitarlo, qué ejercicios pone y un ejemplo de 6 semanas con las condiciones puestas.
+- `feat`: con un plan vigente, la sentadilla trasera y frontal y el peso muerto convencional o sumo siguen el plan aunque estén en hipertrofia o triple (el peso muerto con la mitad de series). Rango de repeticiones mínimo–máximo para sentadilla y tirones: al cambiar las repeticiones la carga se mueve 2,5 % por cada una.
+
 ## 2027-01-01 — Cronómetro de descanso
 - `feat`: al guardar una serie arranca el descanso del ejercicio (no tras la última). Barra abajo con −15 s, +30 s y Saltar; se minimiza al tocar fuera; vibra (no en iPhone) y pita al terminar, con opción de silenciar; mantiene la pantalla encendida donde se puede. Con el teléfono bloqueado no se garantiza el aviso. Sin SQL.
 

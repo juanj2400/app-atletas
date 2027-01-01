@@ -109,6 +109,21 @@ export const TIRONES = {
   envion: { nombre: 'Despegue de cargada (Clean Deadlift)', series: 4, reps: 3, pct: 90, descanso: 150 },
 }
 
+// Ejercicios de cada sesión según la metodología (lib/metodologias.js). Sin ella: levantamiento + despegue, como siempre.
+const NOMBRES = {
+  potencia: { arranque: 'Arranque de potencia (Power Snatch)', envion: 'Cargada de potencia (Power Clean)' },
+  colgante: { arranque: 'Arranque colgante (Hang Snatch)', envion: 'Cargada colgante (Hang Clean)' },
+  tiron: { arranque: 'Tirón de arranque (Snatch Pull)', envion: 'Tirón de cargada (Clean Pull)' },
+  sentadilla: ['Sentadilla trasera (Back Squat)', 'Sentadilla frontal (Front Squat)'],
+}
+const fijo = (nombre, series, reps, pct, descanso) => ({ nombre, series, reps, pct, descanso })
+export const SESIONES_METODO = {
+  ruso: { levantamientos: null, extras: (t) => [fijo(NOMBRES.potencia[t], 4, 3, 70, 120), fijo(NOMBRES.tiron[t], 4, 3, 90, 150)], sentadillas: [0, 1] },
+  bulgaro: { levantamientos: ['arranque', 'envion'], extras: () => [], sentadillas: [1, 0] },
+  chino: { levantamientos: null, extras: (t) => [fijo(NOMBRES.tiron[t], 5, 3, 100, 150), fijo(TIRONES[t].nombre, TIRONES[t].series, TIRONES[t].reps, TIRONES[t].pct, TIRONES[t].descanso)], sentadillas: [0, 1] },
+  clasico: { levantamientos: null, extras: (t) => [fijo(NOMBRES.colgante[t], 4, 3, 70, 120), fijo(NOMBRES.tiron[t], 4, 3, 95, 150)], sentadillas: [0, 1] },
+}
+
 // Plantillas de días de musculación. Cada espacio: músculo y rol ('principal' | 'secundario' | 'aislado').
 const e = (musculo, rol) => ({ musculo, rol })
 const EMPUJE = { nombre: 'Empuje', espacios: [e('pecho', 'principal'), e('hombro_frontal', 'secundario'), e('pecho', 'aislado'), e('hombro_lateral', 'aislado'), e('triceps', 'aislado')] }
@@ -378,6 +393,8 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
   const patronesB = nuevaCuenta()
   const porId = new Map(biblioteca.map((e) => [e.id, e]))
 
+  const metodo = halt ? SESIONES_METODO[halt.metodo] ?? null : null
+  let sesionMetodo = 0
   const diasSalida = plantilla.map((tpl, idx) => {
     patronesA.dia.clear()
     patronesB.dia.clear()
@@ -386,7 +403,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
 
     // --- Bloque de halterofilia ---
     if (tipoHalt) {
-      const lista = tipoHalt === 'ambos' ? ['arranque', 'envion'] : [tipoHalt]
+      const lista = metodo?.levantamientos ?? (tipoHalt === 'ambos' ? ['arranque', 'envion'] : [tipoHalt])
       for (const clave of lista) {
         const lev = LEVANTAMIENTOS[clave]
         const ej = buscarPorNombre(biblioteca, lev.nombre, prohibidos)
@@ -399,11 +416,14 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
           porcentaje_rm: lev.pct, rm_referencia_kg: rm,
         })
       }
-      const claveTiron = tipoHalt === 'ambos' ? 'arranque' : tipoHalt
-      const tir = TIRONES[claveTiron]
-      const ejT = buscarPorNombre(biblioteca, tir.nombre, prohibidos)
+      // Con metodología y énfasis en ambos, la asistencia alterna entre arranque y envión.
+      const claveTiron = tipoHalt !== 'ambos' ? tipoHalt : metodo ? ['arranque', 'envion'][sesionMetodo % 2] : 'arranque'
+      const asistencia = metodo ? metodo.extras(claveTiron) : [TIRONES[claveTiron]]
       const rmT = marcaValida(marcasHalt[LEVANTAMIENTOS[claveTiron].marca]) ? Number(marcasHalt[LEVANTAMIENTOS[claveTiron].marca]) : null
-      if (ejT && !(gimnasio && !gimnasio.has('barra'))) {
+      for (const tir of asistencia) {
+        const ejT = buscarPorNombre(biblioteca, tir.nombre, prohibidos)
+        if (!ejT && metodo) avisos.push(`«${tir.nombre}» no está disponible (no existe o está excluido): la sesión quedó sin él.`)
+        if (!ejT || (gimnasio && !gimnasio.has('barra'))) continue
         ejercicios.push({
           exercise_id: ejT.id, bloque: 'halterofilia', series: tir.series, reps_min: tir.reps, reps_max: tir.reps,
           rpe_objetivo: null, pide_rpe: false, descanso_seg: tir.descanso, progresion_tipo: 'halterofilia',
@@ -412,8 +432,23 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
       }
     }
 
+    // Sentadilla de la metodología: con el motor de fuerza, para que el plan por semanas la gobierne.
+    let conSentadilla = false
+    if (tipoHalt && metodo) {
+      const nombre = NOMBRES.sentadilla[metodo.sentadillas[sesionMetodo++ % metodo.sentadillas.length]]
+      const ej = buscarPorNombre(biblioteca, nombre, prohibidos)
+      if (ej && seguroEnGimnasio(ej)) {
+        const fila = { ...filaMusculacion(ej, { series: 4, repsMin: 3, repsMax: 5, descanso: 180 }), progresion_tipo: 'fuerza', opcion: 'A' }
+        rangos.set(fila, 0)
+        ejercicios.push(fila)
+        usados.add(ej.id)
+        conSentadilla = true
+      } else if (!ej) avisos.push(`«${nombre}» no está disponible (no existe o está excluido): un día quedó sin la sentadilla de la metodología.`)
+    }
+
     // --- Musculación (con fuerza base primero) ---
-    const espacios = [...espaciosPorDia[idx]]
+    // Ese día la sentadilla ya está: no se repite otro principal de cuádriceps.
+    const espacios = espaciosPorDia[idx].filter((x) => !(conSentadilla && x.musculo === 'cuadriceps' && x.rol === 'principal' && !x.forzado))
     const filas = []
     const espaciosAUsar = []
     for (const esp of espacios) {
@@ -657,6 +692,7 @@ export function generarRutina(entrada, biblioteca, grupos = []) {
     notas: 'Creada con el asistente. Es una base: revisa y ajusta ejercicios, series y cargas.',
     modo_hibrido: Boolean(halt && sesionesHalt > 0),
     usa_opciones: usaOpciones,
+    ...(halt && sesionesHalt > 0 && SESIONES_METODO[halt.metodo] ? { metodo: halt.metodo } : {}),
     opcion_a_nombre: usaOpciones ? (entrada.opciones.nombreA?.trim() || 'Gimnasio') : null,
     opcion_b_nombre: usaOpciones ? (entrada.opciones.nombreB?.trim() || 'Casa') : null,
     objetivos_volumen: objetivosVolumen,

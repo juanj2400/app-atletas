@@ -137,7 +137,7 @@ export function metaDelDia(fila, ultimaVez, descarga) {
     }
     if (!(sem.accesorios_pct < 100)) return normal
     const series = seriesAccesorio(normal?.series ?? fila.series, sem.accesorios_pct)
-    const nota = `Semana de ${sem.fase.toLowerCase()} antes de competir: hoy haces menos series.`
+    const nota = `Semana de ${sem.fase.toLowerCase()} ${fila.plan_competencia.compite === false ? 'del plan' : 'antes de competir'}: hoy haces menos series.`
     return normal
       ? { ...normal, series, motivo: 'motor', nota, enPlan: true }
       : { sistema: 'plan', motivo: 'motor', enPlan: true, series, reps: fila.reps_max ?? fila.reps_min ?? null, tiempo_seg: fila.tiempo_seg ?? null, peso_kg: null, nota }

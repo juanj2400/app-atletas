@@ -33,8 +33,10 @@ const ProyeccionRutina = lazy(() => import('../components/ProyeccionRutina'))
 const PlanSemanas = lazy(() => import('./PlanSemanas'))
 import PlantillasRutina from './PlantillasRutina'
 import AsignarBase from './AsignarBase'
+import GuiaMetodos from './GuiaMetodos'
+import { CONDICIONES_POR_DEFECTO, METODOS, generarPlanMetodo } from '../lib/metodologias'
 import { Pasos, BotonesPaso } from './Pasos'
-import { CATEGORIAS, categoriaPlan, generarPlanCompetencia, proyectarPlan } from '../lib/planCompetencia'
+import { CATEGORIAS, categoriaPlan, proyectarPlan } from '../lib/planCompetencia'
 import { marcasDeRecords } from '../lib/marcasCompetencia'
 import { prepararDias } from '../lib/proyeccion'
 import { planParaGuardar, validarPlanLargo } from '../lib/planLargo'
@@ -136,7 +138,7 @@ function entradaGenerador(f, datos, variacion) {
       objetivosSeries: objetivosDe(f.objetivos),
       cardio: f.cardioDias > 0 ? { dias: f.cardioDias, objetivo: f.cardioObjetivo, impacto: f.cardioImpacto, momento: f.cardioMomento, maquina: f.cardioModalidad, minutos: marca(f.cardioMinutos) } : null,
       edad: datos.atleta?.fecha_nacimiento ? edadEnFecha(datos.atleta.fecha_nacimiento, fechaLocalISO()) : null,
-      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
+      halterofilia: f.haltActiva ? { activa: true, sesiones: f.haltSesiones, enfasis: f.haltEnfasis, metodo: f.metodo, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } } : null,
       fuerzaBase: f.baseActiva ? { activa: true, marcas: { sentadilla: marca(f.marcaSentadilla), banca: marca(f.marcaBanca), peso_muerto: marca(f.marcaPesoMuerto) } } : null,
       opciones: f.opcionesActiva ? { activa: true, nombreA: f.nombreA, nombreB: f.nombreB } : null,
       listaNegra: datos.listaNegra,
@@ -165,7 +167,7 @@ export default function AsistenteRutina() {
 
   const [f, setF] = useState({
     nombre: '', diasSemana: 4, tiposDia: null, prioridad: 'equilibrado', objetivos: {}, nivel: 'intermedio', articulaciones: null,
-    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', marcaArranque: '', marcaEnvion: '',
+    haltActiva: false, haltSesiones: 2, haltEnfasis: 'ambos', metodo: 'estandar', marcaArranque: '', marcaEnvion: '',
     baseActiva: false, marcaSentadilla: '', marcaBanca: '', marcaPesoMuerto: '',
     cardioDias: 0, cardioModalidad: 'caminadora', cardioMinutos: '', cardioObjetivo: 'salud', cardioImpacto: 'bajo', cardioMomento: 'despues',
     opcionesActiva: false, nombreA: 'Gimnasio', nombreB: 'Casa',
@@ -173,7 +175,7 @@ export default function AsistenteRutina() {
   })
   const [planLargo, setPlanLargo] = useState(null) // plan por semanas (mesociclos y descargas), se aplica al crear
   const [paso, setPaso] = useState(0)
-  const [comp, setComp] = useState({ compite: null, fecha: '', semana: 0, arranque: '', envion: '' })
+  const [comp, setComp] = useState({ compite: null, fecha: '', semana: 0, arranque: '', envion: '', metodo: 'estandar', usaMetodo: false, semanas: 8, condiciones: CONDICIONES_POR_DEFECTO })
   const [ajustes, setAjustes] = useState({}) // cambios a mano sobre la propuesta
   const [variacion, setVariacion] = useState({ descartados: [], fijados: [] }) // «Regenerar»: ejercicios que el generador evita
   const [plantilla, setPlantilla] = useState(null) // plantilla propia en uso (sustituye a la propuesta)
@@ -248,6 +250,7 @@ export default function AsistenteRutina() {
       if (cancelado) return
       if (e || !data) return setError('No se encontró la rutina base elegida.')
       setPlantilla(data)
+      if (data.rutina?.metodo) setComp((x) => ({ ...x, metodo: data.rutina.metodo }))
     })
     return () => { cancelado = true }
   }, [plantillaId, datos, modoBase])
@@ -415,16 +418,18 @@ export default function AsistenteRutina() {
     })), 'routine_exercises').flatMap((d, i) => d.routine_exercises.map((x) => ({ ...x, diaOrden: i }))).filter((x) => (x.opcion ?? 'A') === 'A')
     : []
   const gobernable = filasPlan.some((x) => x.progresion_tipo === 'halterofilia' || categoriaPlan(x) === 'sentadilla')
-  const propuestaPlan = comp.compite && gobernable && comp.fecha
-    ? generarPlanCompetencia(sumarDiasISO(inicioSemanaISO(), comp.semana * 7), comp.fecha)
+  const conPlan = gobernable && ((comp.compite && comp.fecha) || (comp.compite === false && comp.usaMetodo))
+  const propuestaPlan = conPlan
+    ? generarPlanMetodo({ metodo: comp.metodo, inicio: sumarDiasISO(inicioSemanaISO(), comp.semana * 7), competencia: comp.compite ? comp.fecha : '', semanas: comp.semanas, condiciones: comp.condiciones })
     : null
   const planCompetencia = propuestaPlan?.plan
     ? { ...propuestaPlan.plan, creado: fechaLocalISO(), ejercicios: {}, marcas: { arranque: marca(comp.arranque) > 0 ? marca(comp.arranque) : null, envion: marca(comp.envion) > 0 ? marca(comp.envion) : null } }
     : null
   // Un solo plan con fechas: si compite, el plan de duración no se aplica.
-  const planDuracion = comp.compite === false ? planLargo : null
+  const usaMetodo = comp.compite === false && comp.usaMetodo && gobernable
+  const planDuracion = comp.compite === false && !usaMetodo ? planLargo : null
   const puedeCrear = !modoBase && Boolean(ajustada) && ajustada.errores.length === 0 && !creando && !sinGuardar
-    && comp.compite !== null && (!comp.compite || Boolean(planCompetencia))
+    && comp.compite !== null && (!(comp.compite || usaMetodo) || Boolean(planCompetencia))
     && !(planDuracion && validarPlanLargo(planDuracion).length > 0)
 
   async function crear() {
@@ -494,7 +499,7 @@ export default function AsistenteRutina() {
         {/* ------------------ Zona 1: respuestas ------------------ */}
         {!modoBase && (
           <AsignarBase paso={paso} onPaso={setPaso} atletaId={atletaId} datos={datos} rutina={rutina} nombreBase={plantilla.nombre}
-            comp={comp} onComp={(c) => { setComp((x) => ({ ...x, ...c })); setError('') }} plan={planCompetencia} errorPlan={propuestaPlan?.error} gobernable={gobernable}
+            comp={comp} onComp={(c) => { setComp((x) => ({ ...x, ...c })); setError('') }} avisosPlan={propuestaPlan?.avisos ?? []} plan={planCompetencia} errorPlan={propuestaPlan?.error} gobernable={gobernable}
             curvas={planCompetencia && { datos: proyectarPlan(planCompetencia, filasPlan), categorias: CATEGORIAS.filter((c) => filasPlan.some((x) => categoriaPlan(x, planCompetencia) === c.clave)) }}
             planLargo={planLargo} onPlanLargo={setPlanLargo} objetivoPlanLargo={{ fuerza: 'fuerza', halterofilia: 'halterofilia' }[f.prioridad] ?? 'hipertrofia'}
             onCrear={crear} puedeCrear={puedeCrear} textoCrear={creando ? 'Creando...' : sinGuardar ? 'Rutina creada' : 'Crear rutina'} />
@@ -640,6 +645,14 @@ export default function AsistenteRutina() {
                     <button key={n} type="button" disabled={n > f.diasSemana} aria-pressed={f.haltSesiones === n} onClick={() => poner('haltSesiones', n)} className={`${claseToggle(f.haltSesiones === n)} disabled:opacity-50`}>{n}</button>
                   ))}
                 </div>
+                <div>
+                  <label htmlFor="asist-metodo" className="text-xs text-suave">Metodología</label>
+                  <select id="asist-metodo" value={f.metodo} onChange={(e) => poner('metodo', e.target.value)} className={CAMPO}>
+                    {METODOS.map((m) => <option key={m.clave} value={m.clave}>{m.etiqueta}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-suave">Elige los ejercicios de cada sesión. Las semanas y tus condiciones se fijan al asignarla a un atleta.</p>
+                </div>
+                <GuiaMetodos elegido={f.metodo} onElegir={(m) => poner('metodo', m)} />
                 <p className="text-sm text-suave">Qué mejorar</p>
                 <div className="grid grid-cols-3 gap-2" role="group" aria-label="Énfasis">
                   {ENFASIS.map((x) => (
@@ -727,7 +740,7 @@ export default function AsistenteRutina() {
                 {[
                   ['Base', 0, `${f.diasSemana} días · ${PRIORIDADES.find((p) => p.valor === f.prioridad)?.etiqueta}`],
                   ['Semana', 1, tiposDia.map((t, i) => `${TIPOS_DIA.find((x) => x.valor === t)?.etiqueta}${f.porDia[i] ? ` (${f.porDia[i]})` : ''}`).join(' · ')],
-                  ['Enfoque', 2, [f.haltActiva && `Halterofilia ${Math.min(f.haltSesiones, f.diasSemana)} por semana`, f.baseActiva && 'Fuerza base'].filter(Boolean).join(' · ') || 'Solo musculación'],
+                  ['Enfoque', 2, [f.haltActiva && `Halterofilia ${Math.min(f.haltSesiones, f.diasSemana)} por semana (${METODOS.find((m) => m.clave === f.metodo)?.etiqueta})`, f.baseActiva && 'Fuerza base'].filter(Boolean).join(' · ') || 'Solo musculación'],
                   ['Volumen', 3, Object.keys(f.objetivos).length ? `${Object.keys(f.objetivos).length} músculo(s) con rango propio` : 'Automático'],
                   ['Equipo', 4, `${f.implementos.length ? `${f.implementos.length} implemento(s)` : 'Todos los implementos'} · ${f.incluir.length} incluido(s) · ${f.excluir.length} excluido(s)`],
                   ['Extras', 5, `${f.cardioDias ? `Cardio ${f.cardioDias} día(s)` : 'Sin cardio'} · ${f.opcionesActiva ? 'Opciones A y B' : 'Una sola opción'}`],

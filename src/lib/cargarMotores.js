@@ -4,6 +4,7 @@
 // Fuerza en varios días (migración 62): si el mismo ejercicio está en más de un día de la rutina, cada fila
 // recibe `fuerzaFrecuencia` (su papel: pesado, medio o ligero) y los datos del día que manda (`autoridad`).
 // =====================================================================
+import { categoriaPlan } from './planCompetencia'
 import { supabase } from './supabase'
 import { topeEnCasa } from './equipo'
 import { baseDelMotor, esFilaConMotor } from './motores/metaMotor'
@@ -65,7 +66,8 @@ async function cargarBaseMotores(usuarioId, filas, antes, bloqueInicio = null, r
 
   // Fuerza y halterofilia necesitan un 1RM de partida (migración 51, calculado desde las series)
   const conRM = [...new Set([
-    ...conMotor.filter((f) => f.progresion_tipo !== 'hipertrofia').map((f) => f.id),
+    // (y la sentadilla o peso muerto en hipertrofia que gobierna un plan)
+    ...conMotor.filter((f) => f.progresion_tipo !== 'hipertrofia' || (f.plan_competencia && categoriaPlan(f, f.plan_competencia))).map((f) => f.id),
     ...autoridades.keys(),
   ])]
   // Filas de casa (opción B) con motor de hipertrofia: respetan el peso máximo del inventario

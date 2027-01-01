@@ -269,23 +269,36 @@ function maximoPropio(fila, previa) {
     : numero(previa?.estado?.estimado_1rm_kg) ?? numero(fila.rm_referencia_kg) ?? numero(fila.motorDatos?.base?.estimado_1rm_kg)
 }
 
+// La fila como estaba al empezar el plan. La sentadilla y el peso muerto que el plan toma desde hipertrofia se
+// leen como fuerza para sacar su 1RM; la fila guardada no cambia y al terminar el plan vuelve a su progresión.
+function previaDelPlan(fila, ultimaVez) {
+  const comoFuerza = categoriaPlan(fila, fila.plan_competencia) === 'sentadilla'
+  return calcularMetaMotor({ ...fila, plan_competencia: null, ...(comoFuerza ? { progresion_tipo: 'fuerza' } : {}) }, ultimaVez, fila.plan_competencia.inicio)
+}
+
 // 1RM propio de una fila al empezar su plan (para medir la intensidad hecha).
 export function rmDelPlan(fila) {
-  return maximoPropio(fila, calcularMetaMotor({ ...fila, plan_competencia: null }, undefined, fila.plan_competencia.inicio))
+  return maximoPropio(fila, previaDelPlan(fila))
 }
 
 function metaCompetencia(fila, ultimaVez, hoy, sem) {
   const plan = fila.plan_competencia
   const q = prescripcionFila(sem, fila, plan, fila.filasPlan ?? [fila], fila.fuerzaFrecuencia?.rol)
-  const previa = calcularMetaMotor({ ...fila, plan_competencia: null }, ultimaVez, plan.inicio)
+  const previa = previaDelPlan(fila, ultimaVez)
   const estado = { ...previa?.estado, exercise_id: fila.exercise_id }
-  const cabecera = `Semana ${sem.indice + 1} de ${sem.total} para competir (${sem.fase})`
+  const compite = plan.compite !== false // sin fecha de competencia es un plan por metodología
+  const cabecera = `Semana ${sem.indice + 1} de ${sem.total}${compite ? ' para competir' : ' del plan'} (${sem.fase})`
   if (q.omitido) return meta(fila, { series: 0, reps: null, peso_kg: null, enPlan: true, omitido: true, estado, nota: `${cabecera}: este ejercicio no se hace.` })
   const propio = maximoPropio(fila, previa)
   const rm = q.marca != null ? (q.marca * q.factor) / 100 : propio
   const peso = rm == null ? null : redondearACarga((rm * q.pct) / 100, Number(fila.incremento_kg) || 2.5)
   const faltan = diasEntre(hoy, plan.competencia)
-  const aviso = faltan === 0 ? ' Hoy es la competencia.' : faltan <= 2 ? ' A 2 días o menos: descansa o haz solo movilidad.' : ''
+  const deCompetencia = !compite ? '' : faltan === 0 ? ' Hoy es la competencia.' : faltan <= 2 ? ' A 2 días o menos: descansa o haz solo movilidad.' : ''
+  // Máximo del día: en arranque, envión y sentadillas; no en tirones ni peso muerto.
+  const alMaximo = q.categoria === 'olimpicos' || /sentadilla|squat/i.test(fila.exercises?.nombre ?? '')
+  const delDia = plan.metodo === 'bulgaro' && alMaximo && !['Descarga', 'Competencia'].includes(sem.fase)
+    ? ` Sube hasta el máximo del día para ${q.reps === 1 ? '1 repetición' : `${q.reps} repeticiones`} sin fallar; este peso es tu referencia.` : ''
+  const aviso = `${delDia}${deCompetencia}`
   const base = q.marca != null
     ? `${formatearKg(q.factor)} % de tu RM de ${q.referencia === 'envion' ? 'envión' : 'arranque'} (${formatearKg(q.marca)} kg)`
     : `tu RM (${formatearKg(redondearACarga(rm ?? 0, 0.5))} kg)`

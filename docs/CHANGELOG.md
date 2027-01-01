@@ -3,10 +3,9 @@
 Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`, `refactor`, `db`, `docs`, `chore`).
 
 ---
-## 2027-01-01 — Parámetros del generador de comidas
-- `feat`: comidas al día (2 a 6, con meriendas), «Usar sí o sí» (hasta 10), «No usar», palabras a evitar y restricciones rápidas. Sin SQL.
-- **Límites:** los parámetros no se guardan; las restricciones se deducen del nombre (no garantizan alergias) y no limitan los reemplazos del atleta.
-- **Sin verificar:** pantallas en navegador ni catálogo real.
+## 2027-01-01 — Isométricos en el asistente y parámetros de comidas
+- `fix`: «Añadir ejercicio» del asistente ofrece isométricos; aviso para activar el plan por semanas. Sin SQL.
+- `feat`: generador de comidas con 2 a 6 comidas, alimentos obligatorios y prohibidos y restricciones por nombre. Sin SQL.
 
 ## 2027-01-01 — Sentadillas con pausa en las metodologías
 - `feat`: en el asistente se elige «con pausa» o «sin pausa» para la sentadilla trasera y la frontal de la metodología, por separado. Sin SQL.

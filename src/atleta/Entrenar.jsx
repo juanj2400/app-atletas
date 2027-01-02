@@ -61,7 +61,7 @@ export default function Entrenar({ atleta = null }) {
       const [res, comp, des, log] = await Promise.all([
         supabase
           .from('routines')
-          .select('id, nombre, objetivo, notas, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque, opcion ), routine_cardio ( id, opcion ) )')
+          .select('id, nombre, objetivo, notas, modo_hibrido, usa_opciones, opcion_a_nombre, opcion_b_nombre, routine_days ( id, orden, nombre, notas, routine_exercises ( id, bloque, opcion, exercises ( nombre, grupo_muscular, tipo_ejercicio ) ), routine_cardio ( id, opcion ) )')
           .eq('user_id', usuarioId)
           .eq('estado', 'activa')
           .maybeSingle(),

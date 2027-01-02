@@ -28,6 +28,7 @@ import { useDatosCardio } from '../lib/cargarDatosCardio'
 import { aNumero } from '../lib/numeros'
 import { GRUPOS_RANGOS_REPS, claveRango, claveRangoDe, etiquetaRango, rangoDeClave } from '../lib/rangosReps'
 import { BLOQUES, bloqueDe, textoBloques } from '../lib/bloques'
+import { SECCIONES, seccionDe, seccionDeFila } from '../lib/secciones'
 import { motorSugerido } from '../lib/motores/metaMotor'
 import { MOTORES, completarPorMotor, motoresDisponibles } from '../lib/motores/valoresPorMotor'
 import { configFuerza, seriesMaxEsquema } from '../lib/motores/fuerza'
@@ -634,6 +635,7 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
             pregunta="¿Usarlo de todos modos?"
             grupoInicial={fila.exercises.grupo_muscular || ''}
             excluirId={fila.exercise_id}
+            seccion={seccionDe(fila.exercises)}
             esIsometrico={esIso}
             listaNegra={listaNegra}
             onElegir={reemplazar}
@@ -1044,16 +1046,24 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
         )}
 
         {/* Rutina normal: una sola lista. Híbrida: un bloque de halterofilia y otro de musculación. */}
-        {(hibrido ? BLOQUES : [{ valor: 'musculacion', titulo: null }]).map((b) => {
-          const filas = hibrido ? ejerciciosOpcion.filter((f) => bloqueDe(f) === b.valor) : ejerciciosOpcion
+        {/* Pliometría y estiramientos van aparte (lib/secciones.js); se guardan con el bloque de musculación. */}
+        {[
+          { valor: 'pliometria', seccion: 'pliometria', titulo: SECCIONES[1].titulo },
+          ...(hibrido ? BLOQUES : [{ valor: 'musculacion', titulo: null }]).map((x) => ({ ...x, seccion: 'principal' })),
+          { valor: 'estiramientos', seccion: 'estiramientos', titulo: SECCIONES[2].titulo },
+        ].map((b) => {
+          const aparte = b.seccion !== 'principal'
+          const bloque = aparte ? 'musculacion' : b.valor
+          const filas = ejerciciosOpcion.filter((f) => seccionDeFila(f) === b.seccion && (aparte || !hibrido || bloqueDe(f) === b.valor))
           return (
             <div key={b.valor} className="flex flex-col gap-3">
-              {hibrido && (
+              {aparte && <h4 className="border-l-4 border-borde pl-3 font-bold">{b.titulo} ({filas.length})</h4>}
+              {hibrido && !aparte && (
                 <h4 className={`border-l-4 pl-3 font-bold ${b.valor === 'halterofilia' ? 'border-primario' : 'border-enlace'}`}>
                   Bloque de {b.titulo.toLowerCase()} ({filas.length})
                 </h4>
               )}
-              {filas.length === 0 && (
+              {filas.length === 0 && !aparte && (
                 <p className="text-sm text-suave">
                   {hibrido
                     ? `Sin ejercicios de ${b.titulo.toLowerCase()} en ${conOpciones ? `la ${etiquetaOpcion(rutina, opcion)}` : 'este día'}.`
@@ -1087,11 +1097,11 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                   />
                 )}
               />
-              {eligiendo === b.valor && pendiente?.bloque === b.valor ? (
+              {eligiendo === b.valor && pendiente?.bloque === bloque ? (
                 <ConfigurarEjercicioNuevo
                   key={pendiente.ejercicio.id}
                   ejercicio={pendiente.ejercicio}
-                  bloque={b.valor}
+                  bloque={bloque}
                   hibrido={hibrido}
                   opcion={opcion}
                   hermanasFuerza={filasFuerza.filter((x) => x.exercise_id === pendiente.ejercicio.id && (x.opcion ?? 'A') === opcion)}
@@ -1099,18 +1109,18 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                   diaOrden={dia.orden}
                   enviando={agregando}
                   error={errorAlta}
-                  onConfirmar={(config) => agregarEjercicio(pendiente.ejercicio, b.valor, config)}
+                  onConfirmar={(config) => agregarEjercicio(pendiente.ejercicio, bloque, config)}
                   onCancelar={() => { setPendiente(null); setErrorAlta('') }}
                 />
               ) : eligiendo === b.valor ? (
                 <>
                   {/* Atajo de básicos (fuerza, hipertrofia, resistencia): van al bloque de musculación. */}
-                  {b.valor === 'musculacion' && <BasicosRapidos listaNegra={listaNegra} onElegir={(e) => { setErrorAlta(''); setPendiente({ ejercicio: e, bloque: b.valor }) }} />}
-                  <SelectorEjercicio listaNegra={listaNegra} onElegir={(e) => { setErrorAlta(''); setPendiente({ ejercicio: e, bloque: b.valor }) }} onCerrar={() => setEligiendo(null)} />
+                  {b.valor === 'musculacion' && <BasicosRapidos listaNegra={listaNegra} onElegir={(e) => { setErrorAlta(''); setPendiente({ ejercicio: e, bloque }) }} />}
+                  <SelectorEjercicio seccion={b.seccion} listaNegra={listaNegra} onElegir={(e) => { setErrorAlta(''); setPendiente({ ejercicio: e, bloque }) }} onCerrar={() => setEligiendo(null)} />
                 </>
               ) : (
-                <button type="button" onClick={() => setEligiendo(b.valor)} className={BOTON}>
-                  {hibrido ? `Agregar ejercicio de ${b.titulo.toLowerCase()}` : 'Agregar ejercicio'}
+                <button type="button" onClick={() => { setPendiente(null); setEligiendo(b.valor) }} className={aparte ? BOTON_SEC : BOTON}>
+                  {aparte ? `Agregar a ${b.titulo.toLowerCase()}` : hibrido ? `Agregar ejercicio de ${b.titulo.toLowerCase()}` : 'Agregar ejercicio'}
                 </button>
               )}
             </div>

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { BOTON, BOTON_SEC, CAMPO } from '../lib/estilos'
+import { coincideNombre } from '../lib/buscarEjercicios'
 import { paraEditar, paraGuardar, rangoIncorrecto } from '../lib/perfilEjercicios'
 import SelectorEjercicio from './SelectorEjercicio'
 
@@ -15,6 +16,8 @@ const NUEVO = { id: null, nombre: '', ejercicios: [] }
 export default function PerfilEjercicios({ valor, onCambiar, nombres }) {
   const [perfiles, setPerfiles] = useState([])
   const [agregando, setAgregando] = useState(false)
+  const [verLista, setVerLista] = useState(false) // plegada: una lista larga no empuja el resto del asistente
+  const [filtro, setFiltro] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
@@ -35,6 +38,8 @@ export default function PerfilEjercicios({ valor, onCambiar, nombres }) {
   function elegir(id) {
     limpiar()
     setAgregando(false)
+    setVerLista(false)
+    setFiltro('')
     if (id === '') return onCambiar(null)
     if (id === 'nuevo') return onCambiar(NUEVO)
     const p = perfiles.find((x) => x.id === id)
@@ -74,6 +79,8 @@ export default function PerfilEjercicios({ valor, onCambiar, nombres }) {
     setVersion((v) => v + 1)
   }
 
+  const conError = valor?.ejercicios.filter(rangoIncorrecto).length ?? 0
+
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-borde p-3">
       <div>
@@ -94,11 +101,23 @@ export default function PerfilEjercicios({ valor, onCambiar, nombres }) {
           <p className="text-sm text-suave">
             La rutina solo usará estos {valor.ejercicios.length} ejercicios. Las repeticiones son opcionales (no cambian las progresiones de fuerza ni halterofilia).
           </p>
-          <ul className="flex flex-col gap-2">
-            {valor.ejercicios.map((x) => {
+          {conError > 0 && <p role="alert" className="text-xs text-alerta">{conError} con repeticiones incompletas: abre la lista para corregirlas.</p>}
+          {valor.ejercicios.length > 0 && (
+            <div>
+              <button type="button" aria-expanded={verLista} onClick={() => setVerLista(!verLista)} className={BOTON_SEC}>
+                {verLista ? 'Ocultar la lista' : `Ver la lista (${valor.ejercicios.length})`}
+              </button>
+            </div>
+          )}
+          {verLista && valor.ejercicios.length > 6 && (
+            <input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Filtrar la lista..." aria-label="Filtrar los ejercicios del perfil" className={CAMPO} />
+          )}
+          {verLista && (
+          <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+            {valor.ejercicios.filter((x) => coincideNombre(nombres.get(x.exercise_id) ?? '', filtro)).map((x) => {
               const nombre = nombres.get(x.exercise_id) ?? 'Ejercicio no disponible'
               return (
-                <li key={x.exercise_id} className="flex flex-col gap-1 rounded-xl bg-hundido p-2">
+                <li key={x.exercise_id} className="flex shrink-0 flex-col gap-1 rounded-xl bg-hundido p-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold">{nombre}</span>
                     <button type="button" aria-label={`Quitar ${nombre}`} onClick={() => ponerEjercicios(valor.ejercicios.filter((o) => o.exercise_id !== x.exercise_id))}
@@ -113,9 +132,10 @@ export default function PerfilEjercicios({ valor, onCambiar, nombres }) {
               )
             })}
           </ul>
+          )}
           {agregando ? (
             <SelectorEjercicio listaNegra={SIN_LISTA_NEGRA} titulo="Añadir al perfil" textoBoton="Añadir" pregunta="¿Añadirlo de todos modos?"
-              onElegir={agregar} onCerrar={() => setAgregando(false)} />
+              elegidos={new Set(valor.ejercicios.map((x) => x.exercise_id))} onElegir={agregar} onCerrar={() => setAgregando(false)} />
           ) : (
             <div><button type="button" onClick={() => setAgregando(true)} className={BOTON_SEC}>+ Añadir ejercicios</button></div>
           )}

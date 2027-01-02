@@ -40,7 +40,7 @@ import DosZonas from '../components/DosZonas'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import NotaDatosGuardados from '../components/NotaDatosGuardados'
 import BotonVideoEjercicio from '../components/BotonVideoEjercicio'
-import { agruparPorBloque, textoBloques } from '../lib/bloques'
+import { agruparDia, textoBloques } from '../lib/bloques'
 import {
   conteoOpcion, etiquetaOpcion, filasDeOpcion, opcionConSeries, opcionDe, opcionesDelDia, opcionVigente,
   textoConteo, textoOpcionHecha, usaOpciones,
@@ -721,7 +721,7 @@ export default function EntrenarDia({ atleta = null }) {
   })
   const resumen = resumenRutinaDia(estados, cardioDia.length)
   // El primero sin completar ni finalizar, en el orden en que se muestran (por bloques).
-  const actualId = agruparPorBloque(filasDia, Boolean(dia.routines?.modo_hibrido))
+  const actualId = agruparDia(filasDia, Boolean(dia.routines?.modo_hibrido))
     .flatMap((g) => g.filas)
     .find((fila) => {
       const hechas = logsHoy.filter((l) => l.routine_exercise_id === fila.id).length
@@ -730,7 +730,7 @@ export default function EntrenarDia({ atleta = null }) {
     })?.id
   // Rutina híbrida: los ejercicios se muestran en dos bloques (halterofilia y musculación)
   const hibrido = Boolean(dia.routines?.modo_hibrido)
-  const grupos = agruparPorBloque(filasDia, hibrido)
+  const grupos = agruparDia(filasDia, hibrido)
 
   // Cierra el día: queda registrado como realizado en esta semana y se bloquea repetirlo.
   async function terminarRutina() {
@@ -911,10 +911,10 @@ export default function EntrenarDia({ atleta = null }) {
       )}
 
       {grupos.map((grupo) => (
-        <section key={grupo.valor ?? 'unico'} className="flex flex-col gap-3" aria-label={grupo.titulo ?? undefined}>
-          {grupo.titulo && (
+        <section key={grupo.valor ?? 'unico'} className="flex flex-col gap-3" aria-label={grupo.encabezado ?? undefined}>
+          {grupo.encabezado && (
             <h3 className={`border-l-4 pl-3 text-lg font-bold ${grupo.valor === 'halterofilia' ? 'border-halterofilia' : 'border-musculacion'}`}>
-              Bloque de {grupo.titulo.toLowerCase()}
+              {grupo.encabezado}
               <span className="ml-2 text-sm font-normal text-suave">
                 {grupo.filas.length} {grupo.filas.length === 1 ? 'ejercicio' : 'ejercicios'}
               </span>
@@ -926,7 +926,7 @@ export default function EntrenarDia({ atleta = null }) {
                 key={fila.id}
                 fila={fila}
                 esActual={fila.id === actualId}
-                bloque={hibrido ? grupo.valor : null}
+                bloque={hibrido ? grupo.bloque : null}
                 seriesHoy={logsHoy.filter((l) => l.routine_exercise_id === fila.id)}
                 ultimaVez={ultimaVez[fila.exercise_id]}
                 cierre={cierresHoy.find((c) => c.routine_exercise_id === fila.id)}

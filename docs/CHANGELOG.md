@@ -3,6 +3,10 @@
 Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`, `refactor`, `db`, `docs`, `chore`).
 
 ---
+## 2027-01-01 — Nutrición del atleta por pasos
+- `feat`: la pestaña Nutrición de la ficha queda en 3 pasos (Objetivo, Menú, Seguimiento) con el detalle plegado.
+- `feat`: «Proponer menú» en la ficha: la app escoge los alimentos del catálogo y arma las comidas; elegirlos a mano es opcional. Sin SQL.
+
 ## 2027-01-01 — Secciones de pliometría y estiramientos, buscador y perfiles
 - `feat`: el día tiene secciones aparte para pliometría (al principio) y estiramientos (al final), en el editor y en el entrenamiento. El buscador de ejercicios ya no los mezcla. Sin SQL: la sección sale del ejercicio (`lib/secciones.js`).
 - `fix`: al reemplazar, buscar por nombre ya no se limita al grupo del ejercicio actual y explica por qué un resultado no se puede usar. Acepta «y»/«i» y «and»/«&» («clean and jerk»). Sin SQL.

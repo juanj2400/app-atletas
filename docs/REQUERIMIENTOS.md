@@ -52,6 +52,7 @@ Barra inferior con 3 pestañas: **Entrenar**, **Nutrición**, **Mis datos**.
 
 - **Cardio confirmado e intervalos (2026-12-17):** el atleta marca «completo», «no lo hice» o los minutos reales (también sin señal; se corrige borrando y anotando de nuevo). El entrenador lo ve en «Entrenamientos recientes». El cardio puede ser continuo o por intervalos (segundos fuertes, suaves y rondas), con cronómetro.
 - **Estiramiento y movilidad (2026-12-17):** estáticos por series y segundos; dinámicos por series y repeticiones. No suman volumen ni los elige el asistente.
+- **Nutrición de la ficha por pasos (2027-01-01):** 1) objetivo, 2) menú (se propone con un botón o se arma a mano), 3) seguimiento. El detalle queda plegado.
 - **Secciones del día (2027-01-01):** pliometría (al principio) y estiramientos/movilidad (al final) van separados de musculación y halterofilia, en el editor y en el entrenamiento. El buscador los ofrece solo en su sección. Siguen contando para completar el día.
 - **Rango a la vista (2026-12-17):** cada ejercicio muestra el rango de repeticiones del entrenador junto a la meta.
 - **Pausa en máximo estiramiento (2026-12-17):** ya no se ofrece activarla; solo quitarla donde exista.

@@ -30,7 +30,7 @@ function ListaElegidos({ titulo, alimentos, onQuitar, onAgregar, lleno = false }
   )
 }
 
-export default function ParametrosComidas({ parametros, onCambiar }) {
+export default function ParametrosComidas({ parametros, onCambiar, sinComidas = false }) {
   const [buscando, setBuscando] = useState(null) // 'obligatorios' | 'prohibidos' | null
   const poner = (campo, valor) => onCambiar({ ...parametros, [campo]: valor })
 
@@ -49,14 +49,14 @@ export default function ParametrosComidas({ parametros, onCambiar }) {
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-borde p-3">
-      <div>
+      {!sinComidas && <div>
         <label htmlFor="pc-comidas" className="text-sm font-semibold">Comidas al día</label>
         <select id="pc-comidas" value={parametros.numComidas} onChange={(e) => poner('numComidas', Number(e.target.value))} className={CAMPO}>
           {Object.entries(REPARTOS).map(([n, comidas]) => (
             <option key={n} value={n}>{n}: {comidas.map((c) => c.nombre.toLowerCase()).join(', ')}</option>
           ))}
         </select>
-      </div>
+      </div>}
 
       <ListaElegidos titulo="Usar sí o sí" alimentos={parametros.obligatorios} onQuitar={quitar('obligatorios')}
         onAgregar={() => setBuscando('obligatorios')} lleno={parametros.obligatorios.length >= MAX_OBLIGATORIOS} />

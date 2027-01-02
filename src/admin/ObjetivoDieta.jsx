@@ -37,20 +37,12 @@ export default function ObjetivoDieta({
 
   return (
     <div className={`${TARJETA} flex flex-col gap-3`}>
-      <div>
-        <h4 className="font-semibold">Objetivo del día (Plan nutricional)</h4>
-        <p className="text-sm text-suave">
-          Las comidas se calculan con el plan nutricional del atleta. Para cambiar calorías o macros, edita el
-          «Plan nutricional» (arriba) y las comidas se reajustan solas.
-        </p>
-      </div>
-
       {cargandoPlan && <p role="status" className="text-sm text-suave">Leyendo el plan nutricional...</p>}
       {errorPlan && <p role="alert" className="text-sm text-alerta">{errorPlan}</p>}
 
       {!cargandoPlan && !errorPlan && !plan && (
         <p role="status" className="rounded-xl bg-hundido p-3 text-sm text-alerta">
-          Este atleta aún no tiene plan nutricional. Defínelo en «Plan nutricional» (arriba) para poder calcular los gramos.
+          Este atleta aún no tiene plan nutricional. Defínelo en «1. Objetivo» para poder calcular los gramos.
         </p>
       )}
       {!cargandoPlan && !errorPlan && plan && !objetivo && (
@@ -62,6 +54,43 @@ export default function ObjetivoDieta({
 
       {objetivo && (
         <>
+          {/* Lo que llevan las comidas frente al plan, en vivo */}
+          <div className="rounded-xl bg-hundido p-3">
+            <p className="text-sm font-semibold">Total del día (en vivo)</p>
+            <p className="text-lg font-bold">
+              {numero(totales.calorias)} <span className="text-sm font-normal text-suave">/ {numero(plan.calorias_objetivo)} kcal</span>
+            </p>
+            <ul className="mt-1 grid grid-cols-3 gap-2 text-center">
+              {diferencias.map((d) => (
+                <li key={d.clave}>
+                  <p className="text-xs text-suave">{d.etiqueta}</p>
+                  <p className="font-bold">{numero(d.actual)} / {numero(d.objetivo)} g</p>
+                  <p className={`text-xs ${dentroDeTolerancia(d) ? 'text-suave' : 'text-alerta'}`}>
+                    {d.diferencia === 0 ? 'justo' : `${d.diferencia > 0 ? '+' : ''}${numero(d.diferencia)} g`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {desviado && comidasConCatalogo.length > 0 && (
+              <p role="status" className="mt-2 text-xs text-alerta">
+                El menú se desvía del plan. {auto ? 'Revisa los avisos de arriba (por ejemplo, un macro sin alimento que lo cubra).' : 'Pulsa «Reajustar al plan».'}
+              </p>
+            )}
+            {totales.sinMacros > 0 && (
+              <p className="mt-1 text-xs text-suave">
+                {totales.sinMacros} {totales.sinMacros === 1 ? 'alimento manual no suma' : 'alimentos manuales no suman'} (sin macros).
+              </p>
+            )}
+          </div>
+          {avisos.length > 0 && (
+            <ul role="status" className="list-disc pl-5 text-sm text-alerta">
+              {avisos.map((a) => <li key={a}>{a}</li>)}
+            </ul>
+          )}
+
+          <details className="rounded-xl bg-hundido p-3">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Avanzado</summary>
+            <div className="mt-2 flex flex-col gap-3">
           <div className="rounded-xl bg-hundido p-3">
             <p className="text-lg font-bold">
               {numero(plan.calorias_objetivo)} kcal
@@ -120,40 +149,8 @@ export default function ObjetivoDieta({
             )}
           </details>
 
-          {avisos.length > 0 && (
-            <ul role="status" className="list-disc pl-5 text-sm text-alerta">
-              {avisos.map((a) => <li key={a}>{a}</li>)}
-            </ul>
-          )}
-
-          {/* Lo que llevan las comidas frente al plan, en vivo */}
-          <div className="rounded-xl bg-hundido p-3">
-            <p className="text-sm font-semibold">Total del día (en vivo)</p>
-            <p className="text-lg font-bold">
-              {numero(totales.calorias)} <span className="text-sm font-normal text-suave">/ {numero(plan.calorias_objetivo)} kcal</span>
-            </p>
-            <ul className="mt-1 grid grid-cols-3 gap-2 text-center">
-              {diferencias.map((d) => (
-                <li key={d.clave}>
-                  <p className="text-xs text-suave">{d.etiqueta}</p>
-                  <p className="font-bold">{numero(d.actual)} / {numero(d.objetivo)} g</p>
-                  <p className={`text-xs ${dentroDeTolerancia(d) ? 'text-suave' : 'text-alerta'}`}>
-                    {d.diferencia === 0 ? 'justo' : `${d.diferencia > 0 ? '+' : ''}${numero(d.diferencia)} g`}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            {desviado && comidasConCatalogo.length > 0 && (
-              <p role="status" className="mt-2 text-xs text-alerta">
-                El menú se desvía del plan. {auto ? 'Revisa los avisos de arriba (por ejemplo, un macro sin alimento que lo cubra).' : 'Pulsa «Reajustar al plan».'}
-              </p>
-            )}
-            {totales.sinMacros > 0 && (
-              <p className="mt-1 text-xs text-suave">
-                {totales.sinMacros} {totales.sinMacros === 1 ? 'alimento manual no suma' : 'alimentos manuales no suman'} (sin macros).
-              </p>
-            )}
-          </div>
+            </div>
+          </details>
         </>
       )}
     </div>

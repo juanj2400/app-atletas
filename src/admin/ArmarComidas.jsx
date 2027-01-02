@@ -20,7 +20,7 @@ import BuscadorAlimentos from './BuscadorAlimentos'
 import ArmarPorCantidades from './ArmarPorCantidades'
 import Plegable from '../components/Plegable'
 
-export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onAplicar }) {
+export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onAplicar, titulo = 'Armar comidas automáticamente' }) {
   const [modo, setModo] = useState('lista') // 'lista' | 'cantidades'
   const [lista, setLista] = useState([]) // alimentos elegidos (filas de `foods`)
   const [buscando, setBuscando] = useState(false)
@@ -83,7 +83,7 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
   }
 
   return (
-    <Plegable titulo="Armar comidas automáticamente" resumen={modo === 'lista' && lista.length > 0 ? `${lista.length} alimentos en tu lista` : `Propone ${parametros.numComidas} comidas al día`}>
+    <Plegable titulo={titulo} resumen={modo === 'lista' && lista.length > 0 ? `${lista.length} alimentos en tu lista` : `Propone ${parametros.numComidas} comidas al día`}>
       <div className="flex flex-col gap-3">
         <ParametrosComidas parametros={parametros} onCambiar={cambiarParametros} />
 
@@ -94,7 +94,7 @@ export default function ArmarComidas({ plan, cargandoPlan, hayComidas, paso, onA
 
         {sinPlan && (
           <p role="status" className="text-sm text-alerta">
-            Este atleta aún no tiene un Plan nutricional con calorías y macros. Guárdalo primero (arriba): de ahí salen los
+            Este atleta aún no tiene un Plan nutricional con calorías y macros. Guárdalo primero en «1. Objetivo»: de ahí salen los
             objetivos del día.
           </p>
         )}

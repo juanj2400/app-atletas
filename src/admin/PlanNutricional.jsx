@@ -17,6 +17,7 @@ import { fechaCortaDeTimestamp } from '../lib/records'
 import { BOTON_SEC, TARJETA } from '../lib/estilos'
 import PlanNutricionalCard from '../components/PlanNutricionalCard'
 import ConfiguradorPlan from './ConfiguradorPlan'
+import Plegable from '../components/Plegable'
 
 const COLUMNAS = 'id, calorias_objetivo, proteina_g, carbohidratos_g, grasas_g, objetivo_calorico, origen, vigente_desde, vigente_hasta, notas, objetivo_fisico, intensidad, tipo_dieta, tmb_kcal, gasto_kcal, peso_base_kg, dias_entrena, dias_trabaja, reduccion_dias_libres_pct'
 const etiqueta = (lista, valor) => lista.find((o) => o.valor === valor)?.etiqueta
@@ -86,16 +87,12 @@ export default function PlanNutricional({ atletaId, fechaNacimiento = null, esta
       {!cargando && !errorCarga && (
         <>
           <PlanNutricionalCard plan={activo} />
-          {activo && (
-            <button type="button" onClick={finalizar} className={`${BOTON_SEC} text-alerta`}>
-              Finalizar plan actual
-            </button>
-          )}
           {mensaje && (
             <p role={mensaje.tipo === 'error' ? 'alert' : 'status'} className={colorMensaje[mensaje.tipo]}>{mensaje.texto}</p>
           )}
 
-          {/* key: al guardar un plan nuevo el formulario arranca de nuevo con sus valores */}
+          {/* Sin plan nace abierto. key: al guardar un plan nuevo el formulario arranca de nuevo con sus valores */}
+          <Plegable key={`plegable-${activo?.id ?? 'sin-plan'}`} titulo={activo ? 'Cambiar plan' : 'Definir plan'} abiertoInicial={!activo} etiquetaAbrir="Abrir">
           <ConfiguradorPlan
             key={activo?.id ?? 'sin-plan'}
             atletaId={atletaId}
@@ -104,10 +101,15 @@ export default function PlanNutricional({ atletaId, fechaNacimiento = null, esta
             perfil={perfil && estaturaCm !== undefined ? { ...perfil, estatura_cm: estaturaCm } : perfil}
             onGuardado={alGuardar}
           />
+          {activo && (
+            <button type="button" onClick={finalizar} className={`${BOTON_SEC} text-alerta`}>
+              Finalizar plan actual
+            </button>
+          )}
+          </Plegable>
 
           {anteriores.length > 0 && (
-            <div>
-              <h4 className="mb-2 font-semibold">Planes anteriores</h4>
+            <Plegable titulo={`Planes anteriores (${anteriores.length})`} etiquetaAbrir="Ver">
               <ul className="flex flex-col gap-2">
                 {anteriores.map((a) => (
                   <li key={a.id} className={TARJETA}>
@@ -132,7 +134,7 @@ export default function PlanNutricional({ atletaId, fechaNacimiento = null, esta
                   </li>
                 ))}
               </ul>
-            </div>
+            </Plegable>
           )}
         </>
       )}

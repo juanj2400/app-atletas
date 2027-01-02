@@ -32,8 +32,7 @@ import { useMediaQuery } from '../lib/useMediaQuery'
 import { useHoy } from '../lib/useHoy'
 import { edadEnFecha } from '../lib/cumpleanos'
 import Mediciones from './Mediciones'
-import PlanNutricional from './PlanNutricional'
-import PlanComidas from './PlanComidas'
+import NutricionAtleta from './NutricionAtleta'
 import RutinasAtleta from './RutinasAtleta'
 import DescargaAtleta from './DescargaAtleta'
 import InformeAtleta from './InformeAtleta'
@@ -49,7 +48,6 @@ import HistorialBloques from './HistorialBloques'
 import FechaNacimientoAtleta from './FechaNacimientoAtleta'
 import PerfilFisicoAtleta from './PerfilFisicoAtleta'
 import LesionesAtleta from './LesionesAtleta'
-import CaloriasSemana from '../components/CaloriasSemana'
 import RecordsAtleta from '../components/RecordsAtleta'
 import GestionRecordsAtleta from './GestionRecordsAtleta'
 import PanelAtleta from './PanelAtleta'
@@ -90,11 +88,6 @@ const INDICE = {
     { id: 'seccion-mediciones', texto: 'Mediciones' },
     { id: 'seccion-bloques', texto: 'Bloques' },
     { id: 'seccion-periodos', texto: 'Periodos' },
-  ],
-  nutricion: [
-    { id: 'seccion-plan', texto: 'Plan nutricional' },
-    { id: 'seccion-comidas', texto: 'Comidas' },
-    { id: 'seccion-calorias', texto: 'Calorías' },
   ],
   ficha: [
     { id: 'seccion-datos', texto: 'Datos' },
@@ -462,25 +455,15 @@ export default function DetalleAtleta() {
             )}
 
             {pestana === 'nutricion' && (
-              <>
-                <IndiceSecciones items={INDICE.nutricion} onIr={irA} pestana="nutricion" />
-                <SeccionPlegable id="seccion-plan" titulo="Plan nutricional" resumen="Calorías y macros objetivo" destino={destino} sinEncabezado>
-                <div>
-                  <PlanNutricional atletaId={atleta.id} fechaNacimiento={atleta.fecha_nacimiento} estaturaCm={atleta.estatura_cm} onCambio={() => setVersionPlan((v) => v + 1)} />
-                </div>
-                </SeccionPlegable>
-                <SeccionPlegable id="seccion-comidas" titulo="Comidas del día" resumen="Menú del atleta y sus cambios" destino={destino} sinEncabezado>
-                <div>
-                  <PlanComidas key={atleta.id} atletaId={atleta.id} nombreAtleta={atleta.nombre_completo} versionPlan={versionPlan} onCambiosSinGuardar={marcarComidasSinGuardar} />
-                </div>
-                </SeccionPlegable>
-                {/* Componente autónomo: solo necesita saber de qué atleta es. */}
-                <SeccionPlegable id="seccion-calorias" titulo="Calorías de la semana" resumen="Lo anotado frente al plan" destino={destino} sinEncabezado>
-                <div>
-                  <CaloriasSemana atletaId={atleta.id} />
-                </div>
-                </SeccionPlegable>
-              </>
+              <NutricionAtleta
+                key={atleta.id}
+                atleta={atleta}
+                seccion={destino?.seccion ?? vistaElegida}
+                salto={destino?.n ?? 0}
+                versionPlan={versionPlan}
+                onPlanCambio={() => setVersionPlan((v) => v + 1)}
+                onCambiosSinGuardar={marcarComidasSinGuardar}
+              />
             )}
 
             {pestana === 'ficha' && (

@@ -22,6 +22,7 @@ import {
   calcularPlan, tablaSemana, estadoCaloricoDe, kcalDeMacrosG, leerNumeroPlan, porcentajes, reequilibrar,
 } from '../lib/planNutricional'
 import { CAMPO, BOTON, BOTON_SEC, TARJETA } from '../lib/estilos'
+import Plegable from '../components/Plegable'
 
 const MACROS_UI = [
   { clave: 'proteina', etiqueta: 'Proteína' },
@@ -287,16 +288,9 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
 
   return (
     <form onSubmit={guardar} className={`${TARJETA} flex flex-col gap-4`}>
-      <div>
-        <h4 className="font-semibold">{activo ? 'Cambiar plan' : 'Definir plan'}</h4>
-        <p className="text-sm text-suave">
-          Elige el objetivo y el sistema calcula calorías y macros con los datos del atleta. Puedes editar cualquier valor.
-        </p>
-      </div>
-
       {/* 1. Datos del atleta */}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-semibold">1. Datos del atleta</legend>
+      <Plegable titulo="Datos del atleta" etiquetaAbrir="Revisar"
+        abiertoInicial={edad === null || !perfil?.sexo || !perfil?.estatura_cm || !perfil?.nivel_actividad}>
         <p className="text-sm">
           Edad:{' '}
           {edad === null
@@ -339,11 +333,11 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
         {datos.actividad && (
           <p className="text-xs text-suave">{NIVELES_ACTIVIDAD.find((n) => n.valor === datos.actividad)?.descripcion}</p>
         )}
-      </fieldset>
+      </Plegable>
 
       {/* 2. Objetivo */}
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-semibold">2. Objetivo</legend>
+        <legend className="text-sm font-semibold">Objetivo</legend>
         <Opciones titulo="Objetivo físico" lista={OBJETIVOS} valor={config.objetivo} onElegir={(v) => cambiarConfig('objetivo', v)} />
         <Opciones titulo="Intensidad" lista={INTENSIDADES} valor={config.intensidad} onElegir={(v) => cambiarConfig('intensidad', v)} />
         <Opciones titulo="Tipo de dieta" lista={TIPOS_DIETA} valor={config.dieta} onElegir={(v) => cambiarConfig('dieta', v)} />
@@ -381,8 +375,14 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
       )}
 
       {/* 4. Calorías y macros editables */}
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-semibold">3. Calorías y macros (editables)</legend>
+      {/* Resultado a la vista; el detalle, plegado (abierto si no hay cálculo automático) */}
+      {valores.kcal > 0 && (
+        <p className="rounded-xl bg-hundido p-3 text-sm">
+          <span className="text-lg font-bold">{formato(valores.kcal)} kcal</span>
+          <span className="text-suave"> · P {formato(valores.proteina)} · C {formato(valores.carbohidratos)} · G {formato(valores.grasas)} g</span>
+        </p>
+      )}
+      <Plegable titulo="Ajustar calorías y macros" abiertoInicial={!completo && !activo}>
         <CampoNumero id="cfg-kcal" etiqueta="Calorías objetivo (por día)" valor={valores.kcal} onValor={(n) => editar('kcal', n)}
           ayuda="Al cambiarlas, los macros no fijados se reparten para cuadrar." />
         <div className="flex flex-col gap-2">
@@ -421,11 +421,10 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
         {completo && (
           <button type="button" onClick={() => aplicarCalculo()} className={BOTON_SEC}>Restablecer a lo calculado</button>
         )}
-      </fieldset>
+      </Plegable>
 
       {/* 4. Días del atleta y reducción opcional en los días libres */}
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-semibold">4. Días de entreno y trabajo (opcional)</legend>
+      <Plegable titulo="Días de entreno y trabajo (opcional)" etiquetaAbrir="Abrir">
         {[
           { titulo: '¿Qué días entrena?', lista: diasEntrena, set: setDiasEntrena, id: 'entrena' },
           { titulo: '¿Qué días trabaja?', lista: diasTrabaja, set: setDiasTrabaja, id: 'trabaja' },
@@ -476,7 +475,7 @@ export default function ConfiguradorPlan({ atletaId, fechaNacimiento, activo, pe
         <p className="text-xs text-suave">
           Es solo el objetivo del día que ve el atleta y con el que se mide su semana; el menú de «Comidas del día» sigue siendo uno solo.
         </p>
-      </fieldset>
+      </Plegable>
 
       <div>
         <label htmlFor="cfg-notas" className="text-sm text-suave">Notas para el atleta (opcional)</label>

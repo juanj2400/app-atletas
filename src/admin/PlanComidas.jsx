@@ -47,8 +47,8 @@ import BuscadorAlimentos from './BuscadorAlimentos'
 import BarraMicros from '../components/BarraMicros'
 import ObjetivoDieta from './ObjetivoDieta'
 import Plegable from '../components/Plegable'
-import ReemplazosAtleta from './ReemplazosAtleta'
 import ArmarComidas from './ArmarComidas'
+import ProponerMenu from './ProponerMenu'
 import { borrarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
 
 const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 1 })
@@ -57,6 +57,7 @@ const numero = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits:
 // "fijar gramos", macros en vivo y botones de intercambio. Si es manual: como siempre.
 function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuitar, onIntercambiar }) {
   const [buscando, setBuscando] = useState(false)
+  const [abrir, setAbrir] = useState(0) // «Cambiar» en el encabezado abre la fila con el buscador
   const [aviso, setAviso] = useState('')
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
   const catalogo = esDeCatalogo(a)
@@ -96,7 +97,13 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
       titulo={titulo}
       resumen={resumen}
       abiertoInicial={!catalogo && a.alimento.trim() === ''}
+      abrirSenal={abrir}
       acciones={(
+        <>
+        {catalogo && (
+          <button type="button" onClick={() => { setBuscando(true); setAbrir((n) => n + 1) }} aria-label={`Cambiar ${a.alimento}`}
+            className="min-h-11 px-2 text-sm font-semibold text-enlace">Cambiar</button>
+        )}
         <button
           type="button"
           onClick={onQuitar}
@@ -105,12 +112,12 @@ function FilaAlimento({ alimento: a, numero: n, nombreComida, onCambiar, onQuita
         >
           Quitar
         </button>
+        </>
       )}
      >
       {catalogo ? (
         <div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setBuscando((b) => !b)} className={BOTON_SEC}>Cambiar alimento</button>
             {otroEstado && (
               <button type="button" onClick={pasarAOtroEstado} disabled={cambiandoEstado} className={BOTON_SEC}>
                 {cambiandoEstado ? 'Buscando...' : `Pasar a ${otroEstado}`}
@@ -340,6 +347,7 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
   const [auto, setAuto] = useState(true)
   const [paso, setPaso] = useState(1)
   const [avisos, setAvisos] = useState([])
+  const [propuestas, setPropuestas] = useState(0) // cada propuesta pliega el generador para dejar ver el menú
   const [copiadoDe, setCopiadoDe] = useState(null) // nombre del atleta de origen si el borrador es una copia sin guardar
   const navigate = useNavigate()
   const [plantillaOrigen, setPlantillaOrigen] = useState(null) // id de la dieta base de la que viene el borrador copiado
@@ -572,19 +580,13 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
   }
 
   const lleno = borrador.length >= MAX_COMIDAS
+  const hayComidas = borrador.some((c) => c.alimentos.length > 0)
+  const aplicarPropuesta = (r) => { setMensaje(null); setBorrador(r.comidas); setAvisos(r.avisos); setPropuestas((n) => n + 1) }
   const colorMensaje = { error: 'text-alerta', ok: 'text-enlace' }
 
   return (
     <section className="flex flex-col gap-3">
-      <div>
-        <h3 className="text-lg font-bold">Comidas del día</h3>
-        <p className="text-sm text-suave">
-          Arma el menú del atleta: cada comida con sus alimentos. Con alimentos del catálogo (se eligen en crudo; usa «Pasar a
-          cocido» si el menú es cocinado) los gramos se calculan solos para cumplir el Plan nutricional. Cada comida
-          tiene una sola opción: desde su sección Nutrición el atleta puede cambiar un alimento (pasarlo a cocido o
-          reemplazarlo por otro) solo por un día o de ahí en adelante, y aquí ves esos cambios.
-        </p>
-      </div>
+      <h3 className="text-lg font-bold">Comidas del día</h3>
 
       {cargando && <p className="text-suave">Cargando comidas...</p>}
       {errorCarga && <p role="alert" className="text-alerta">{errorCarga}</p>}
@@ -613,28 +615,24 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             onPesoComida={cambiarPesoComida}
           />
 
-          <BarraMicros comidas={borrador} atletaId={modoBase ? null : atletaId} />
+          {borrador.length > 0 && (
+            <Plegable titulo="Micronutrientes" etiquetaAbrir="Ver">
+              <BarraMicros comidas={borrador} atletaId={modoBase ? null : atletaId} />
+            </Plegable>
+          )}
           </aside>
           <div className="flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-start-1">
 
-          {modoBase && (
-            <div className={TARJETA}>
-              <ArmarComidas
-                plan={plan}
-                cargandoPlan={cargandoPlan}
-                hayComidas={borrador.some((c) => c.alimentos.length > 0)}
-                paso={paso}
-                // La propuesta entra como borrador SIN GUARDAR (los gramos ya vienen calculados con el plan).
-                onAplicar={(r) => { setMensaje(null); setBorrador(r.comidas); setAvisos(r.avisos) }}
-              />
-            </div>
-          )}
-
-          {borrador.length === 0 && (
-            <div className={TARJETA}>
-              <p className="text-sm text-suave">{modoBase ? 'Aún no hay comidas. Agrega la primera con los botones de abajo o usa el generador.' : 'Este atleta aún no tiene menú. Asígnale una dieta desde «Dietas base» (se ajusta a su plan); aquí la modificas.'}</p>
-            </div>
-          )}
+          {/* Ficha: un botón propone el menú. Dieta base: armado con lista propia. Lo propuesto es un borrador. */}
+          <div className={TARJETA}>
+            {modoBase ? (
+              <ArmarComidas plan={plan} cargandoPlan={cargandoPlan} hayComidas={hayComidas} paso={paso} onAplicar={aplicarPropuesta} />
+            ) : (
+              <Plegable titulo={hayComidas ? 'Proponer otro menú' : 'Proponer menú'} abiertoInicial={!hayComidas} cerrarSenal={propuestas} etiquetaAbrir="Abrir">
+                <ProponerMenu plan={plan} cargandoPlan={cargandoPlan} hayComidas={hayComidas} paso={paso} onAplicar={aplicarPropuesta} />
+              </Plegable>
+            )}
+          </div>
 
           {borrador.map((comida, i) => (
             <TarjetaComida
@@ -653,8 +651,8 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
             />
           ))}
 
-          <div className={`${TARJETA} flex flex-col gap-2`}>
-            <p className="text-sm text-suave">Agregar una comida</p>
+          <div className={TARJETA}>
+           <Plegable titulo="Agregar una comida a mano" etiquetaAbrir="Abrir">
             <div className="flex flex-wrap gap-2">
               {COMIDAS_SUGERIDAS.map((nombre) => (
                 <button key={nombre} type="button" onClick={() => agregarComida(nombre)} disabled={lleno} className={BOTON_SEC}>
@@ -666,6 +664,7 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
               </button>
             </div>
             {lleno && <p className="text-xs text-suave">Llegaste al máximo de {MAX_COMIDAS} comidas por día.</p>}
+           </Plegable>
           </div>
 
           {copiadoDe && (
@@ -683,7 +682,7 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
           )}
           {sucio && <p role="status" className="text-sm text-alerta">Tienes cambios sin guardar.</p>}
 
-          <div className="flex gap-2">
+          <div className={`flex gap-2 ${sucio ? 'sticky bottom-2 z-10 rounded-2xl border border-borde bg-superficie p-2' : ''}`}>
             <button type="button" onClick={guardar} disabled={guardando || !sucio} className={`${BOTON} flex-1`}>
               {guardando ? 'Guardando...' : modoBase ? 'Guardar dieta base' : 'Guardar comidas'}
             </button>
@@ -691,8 +690,6 @@ export default function PlanComidas({ atletaId, nombreAtleta = '', versionPlan =
               <button type="button" onClick={descartar} className={BOTON_SEC}>Descartar</button>
             )}
           </div>
-          {!modoBase && <ReemplazosAtleta atletaId={atletaId} version={version} />}
-
           {!modoBase && <p className="text-xs text-suave">
             Al guardar, el menú anterior se reemplaza por este y el atleta ve el nuevo al instante. Se guardan los macros
             de cada alimento tal como están ahora: si luego cambias el catálogo, este menú no se modifica.

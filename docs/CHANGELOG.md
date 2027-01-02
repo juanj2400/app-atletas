@@ -3,6 +3,9 @@
 Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`, `refactor`, `db`, `docs`, `chore`).
 
 ---
+## 2027-01-01 — Cambiar ejercicios desde el paso Halterofilia
+- `feat`: el paso «Halterofilia» del asistente muestra los ejercicios de cada sesión (y su sentadilla) con botón «Cambiar». Sin SQL.
+
 ## 2027-01-01 — Cambiar ejercicios de halterofilia adapta la carga
 - `fix`: al reemplazar un ejercicio de halterofilia (asistente y editor), series, repeticiones, % del RM, descanso y plan por semanas se adaptan al nuevo (p. ej. tirón 4×3 al 90 % → Envión 5×2 al 72 %). Antes heredaba los del anterior. Motores sin cambios. Sin SQL.
 

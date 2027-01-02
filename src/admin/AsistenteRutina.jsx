@@ -29,6 +29,7 @@ import PerfilEjercicios from './PerfilEjercicios'
 import { aplicarRangos, bibliotecaDePerfil } from '../lib/perfilEjercicios'
 import { textoTiempo } from '../lib/isometricos'
 import FilaPropuesta from './FilaPropuesta'
+import EjerciciosHalterofilia from './EjerciciosHalterofilia'
 import { aplicarAjustes, claveExtra } from '../lib/ajustesAsistente'
 import { adaptarPlanSemanas, prescripcionHalterofilia } from '../lib/cambioHalterofilia'
 import { contarEjercicios, filasFijadas, idsADescartar, reubicarFijados } from '../lib/regenerarPropuesta'
@@ -728,6 +729,11 @@ export default function AsistenteRutina() {
                   <CampoMarca id="m-arranque" etiqueta={`RM ${LEVANTAMIENTOS.arranque.etiqueta.toLowerCase()}`} valor={f.marcaArranque} onCambio={(v) => poner('marcaArranque', v)} />
                   <CampoMarca id="m-envion" etiqueta={`RM ${LEVANTAMIENTOS.envion.etiqueta.toLowerCase()}`} valor={f.marcaEnvion} onCambio={(v) => poner('marcaEnvion', v)} />
                 </div>
+                {ajustada && (
+                  <EjerciciosHalterofilia dias={ajustada.rutina.dias} claves={ajustada.claves} nombres={nombres} errores={ajustada.errores}
+                    listaNegra={new Set(datos.listaNegra)} soloIds={soloIds}
+                    onCambiar={(x, clave, id) => cambiarFila(clave, alReemplazar(x, ajustes[clave], { exercise_id: id, peso: '', porcentaje: '' }))} />
+                )}
               </>
             )}
           </Seccion>}

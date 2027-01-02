@@ -13,10 +13,11 @@ import { MarcoAdmin } from '../components/MarcoApp'
 import { BOTON, BOTON_SEC, CAMPO, CONTENIDO_ADMIN, TARJETA } from '../lib/estilos'
 import { fechaLocalISO, formatearFechaCorta } from '../lib/fechas'
 import { OBJETIVOS_PLAN, inicioDeSemana } from '../lib/planLargo'
+import AccionesBase from './AccionesBase'
 
 const ESTADOS = { borrador: 'Borrador', activa: 'Activa', archivada: 'Archivada' }
 
-function TarjetaBase({ base, asignadas, atletas, avisoAsignaciones }) {
+function TarjetaBase({ base, asignadas, atletas, avisoAsignaciones, existentes, onCambio }) {
   const navigate = useNavigate()
   const [atletaId, setAtletaId] = useState('')
   const dias = base.rutina?.dias?.length ?? 0
@@ -66,6 +67,8 @@ function TarjetaBase({ base, asignadas, atletas, avisoAsignaciones }) {
         </div>
         <button type="button" disabled={!atletaId} onClick={() => navigate(`/admin/atletas/${atletaId}/asistente-rutina?plantilla=${base.id}`)} className={BOTON}>Asignar y ajustar</button>
       </div>
+      <AccionesBase tabla="routine_templates" base={base} existentes={existentes} copiar={['rutina']} editarEn={`/admin/bases/nueva?editar=${base.id}`}
+        avisoEliminar="Las rutinas de los atletas no cambian, pero se pierde la lista de a quién se asignó." onCambio={onCambio} />
     </li>
   )
 }
@@ -73,6 +76,7 @@ function TarjetaBase({ base, asignadas, atletas, avisoAsignaciones }) {
 export default function RutinasBase() {
   const [datos, setDatos] = useState(null) // { bases, asignaciones, atletas, avisoAsignaciones }
   const [error, setError] = useState('')
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelado = false
@@ -94,7 +98,7 @@ export default function RutinasBase() {
     }
     cargar()
     return () => { cancelado = true }
-  }, [])
+  }, [version])
 
   return (
     <MarcoAdmin>
@@ -110,7 +114,8 @@ export default function RutinasBase() {
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:items-start">
           {datos?.bases.map((b) => (
             <TarjetaBase key={b.id} base={b} atletas={datos.atletas} avisoAsignaciones={datos.avisoAsignaciones}
-              asignadas={datos.asignaciones.filter((a) => a.template_id === b.id)} />
+              asignadas={datos.asignaciones.filter((a) => a.template_id === b.id)}
+              existentes={datos.bases.map((x) => x.nombre)} onCambio={() => setVersion((v) => v + 1)} />
           ))}
         </ul>
       </main>

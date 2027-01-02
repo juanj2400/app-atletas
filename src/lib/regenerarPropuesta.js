@@ -74,7 +74,7 @@ const esNombreFijo = (ej) => NOMBRES_FIJOS.has(sinTildes(ej?.nombre))
 // Se conservan sus ejercicios añadidos (`__extra`) y el meta del plan; se reinician lo quitado y el orden.
 export function reubicarFijados({ nueva, fijadas, ajustesPrevios, biblioteca }) {
   const porId = new Map(biblioteca.map((e) => [e.id, e]))
-  const ajustes = { __extra: [...(ajustesPrevios.__extra ?? [])], ...(ajustesPrevios.__meta ? { __meta: ajustesPrevios.__meta } : {}) }
+  const ajustes = { __extra: [...(ajustesPrevios.__extra ?? [])], ...(ajustesPrevios.__meta ? { __meta: ajustesPrevios.__meta } : {}), ...(ajustesPrevios.__cardio ? { __cardio: ajustesPrevios.__cardio } : {}) }
   const sinUbicar = []
   const tomadas = new Set()
   for (const f of fijadas) {

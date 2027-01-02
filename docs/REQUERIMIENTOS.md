@@ -105,3 +105,4 @@ Mes calendario anterior, una vez por mes al entrar con el check-in hecho (ventan
 Calentamiento 50/70/80 %, 2 reps al 87 %, preguntas (¿completaste?, ¿técnica?, ¿cuántas más?). Fallo o técnica perdida: −5 %. Solo ejercicios principales de fuerza o halterofilia (nunca musculación), no en descarga. En halterofilia el factor ajusta la carga del día calibrado y, sin otro RM, el 1RM de la primera calibración sirve de punto de partida (el RM escrito por el entrenador sigue mandando).
 
 - **Perfil de ejercicios (2027-01-01, migración 85):** antes de generar una rutina base el entrenador puede elegir una lista guardada de ejercicios, con rango de repeticiones opcional por ejercicio; el generador solo usa esos.
+- **Rutinas y dietas base (2027-01-01):** se pueden editar, duplicar, renombrar y eliminar; cambiar una base no toca lo ya asignado. El cardio se ajusta en la vista previa.

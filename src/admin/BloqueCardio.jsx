@@ -20,14 +20,14 @@ const fallo = (res) => res.error || !res.data || res.data.length === 0
 const mini = 'text-xs text-suave'
 
 // Formulario de un bloque (nuevo o existente). `inicial` = fila de la base o null.
-function FormCardio({ inicial, datos, cargandoDatos, guardando, textoGuardar, onGuardar, onCancelar = null, onQuitar = null }) {
+export function FormCardio({ inicial, datos, cargandoDatos, guardando, textoGuardar, onGuardar, onCancelar = null, onQuitar = null, sinEstimacion = false, idNuevo = 'nuevo' }) {
   const [f, setF] = useState(() => formDeCardio(inicial))
   const [error, setError] = useState('')
   const [fotoGuardada, setFotoGuardada] = useState(() => JSON.stringify(formDeCardio(inicial)))
   const cambiar = (campo, valor) => { setF((x) => ({ ...x, [campo]: valor })); setError('') }
   const esCaminadora = f.modalidad === 'caminadora'
   const hayCambios = JSON.stringify(f) !== fotoGuardada
-  const idBase = `cardio-${inicial?.id ?? 'nuevo'}`
+  const idBase = `cardio-${inicial?.id ?? idNuevo}`
 
   // Vista previa con lo que hay escrito (aunque aún no esté guardado): así el entrenador decide con visibilidad.
   const prueba = validarCardio(f)
@@ -118,11 +118,13 @@ function FormCardio({ inicial, datos, cargandoDatos, guardando, textoGuardar, on
         Con pulsaciones la estimación es más ajustada. En caminadora, la velocidad permite que la inclinación cuente en el cálculo.
       </p>
 
-      <div className="rounded-xl border border-borde bg-hundido p-3">
-        {vista
-          ? <EstimacionCardio cardio={vista} datos={datos} cargando={cargandoDatos} />
-          : <p className="text-sm text-suave">Completa los datos para ver las calorías estimadas.</p>}
-      </div>
+      {!sinEstimacion && (
+        <div className="rounded-xl border border-borde bg-hundido p-3">
+          {vista
+            ? <EstimacionCardio cardio={vista} datos={datos} cargando={cargandoDatos} />
+            : <p className="text-sm text-suave">Completa los datos para ver las calorías estimadas.</p>}
+        </div>
+      )}
 
       {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
 

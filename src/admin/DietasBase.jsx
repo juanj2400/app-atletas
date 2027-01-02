@@ -9,11 +9,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
-import { BOTON, BOTON_SEC, CAMPO, CONTENIDO_ADMIN, TARJETA } from '../lib/estilos'
+import { BOTON, CAMPO, CONTENIDO_ADMIN, TARJETA } from '../lib/estilos'
 import { fechaLocalISO, formatearFechaCorta } from '../lib/fechas'
 import { guardarBorradorCopiado, leerBorradorCopiado } from '../lib/borradorMenuCopiado'
+import AccionesBase from './AccionesBase'
 
-function TarjetaDieta({ dieta, asignadas, atletas, onEliminar }) {
+function TarjetaDieta({ dieta, asignadas, atletas, existentes, onCambio }) {
   const navigate = useNavigate()
   const [atletaId, setAtletaId] = useState('')
   const [error, setError] = useState('')
@@ -58,10 +59,8 @@ function TarjetaDieta({ dieta, asignadas, atletas, onEliminar }) {
         <button type="button" disabled={!atletaId} onClick={asignar} className={BOTON}>Asignar y ajustar</button>
       </div>
       {error && <p role="alert" className="text-sm text-alerta">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Link to={`/admin/dietas/${dieta.id}`} className="flex min-h-11 items-center rounded-xl border border-borde px-4 text-sm font-semibold">Editar</Link>
-        <button type="button" onClick={() => onEliminar(dieta)} className={BOTON_SEC}>Eliminar</button>
-      </div>
+      <AccionesBase tabla="meal_templates" base={dieta} existentes={existentes} copiar={['comidas', 'referencia']} editarEn={`/admin/dietas/${dieta.id}`}
+        avisoEliminar="Los menús ya guardados de los atletas no cambian, pero se pierde la lista de a quién se asignó." onCambio={onCambio} />
     </li>
   )
 }
@@ -88,14 +87,6 @@ export default function DietasBase() {
     return () => { cancelado = true }
   }, [version])
 
-  async function eliminar(d) {
-    if (!window.confirm(`¿Eliminar la dieta base «${d.nombre}»? Los menús ya guardados de los atletas no cambian.`)) return
-    const { data, error: e } = await supabase.from('meal_templates').delete().eq('id', d.id).select('id')
-    if (e || !data?.length) return setError('No se pudo eliminar la dieta base.')
-    setError('')
-    setVersion((v) => v + 1)
-  }
-
   return (
     <MarcoAdmin>
       <Encabezado titulo="Dietas base" volverA="/admin" textoVolver="Atletas" />
@@ -109,7 +100,7 @@ export default function DietasBase() {
         {datos?.dietas.length === 0 && <p className="text-suave">Aún no tienes dietas base. Crea una con «Nueva dieta base» o guarda un menú de un atleta con «Guardar como base».</p>}
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:items-start">
           {datos?.dietas.map((d) => (
-            <TarjetaDieta key={d.id} dieta={d} atletas={datos.atletas} onEliminar={eliminar}
+            <TarjetaDieta key={d.id} dieta={d} atletas={datos.atletas} existentes={datos.dietas.map((x) => x.nombre)} onCambio={() => setVersion((v) => v + 1)}
               asignadas={datos.asignaciones.filter((a) => a.template_id === d.id)} />
           ))}
         </ul>

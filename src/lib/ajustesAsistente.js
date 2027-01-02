@@ -144,6 +144,7 @@ export function aplicarAjuste(fila, ajuste, porId, contexto) {
 //   __orden:  { [indiceDia]: [clave, ...] }      orden elegido del día (las claves nuevas van al final)
 //   __extra:  [{ clave, dia, opcion, exercise_id }]   ejercicios que el entrenador añadió
 //   __meta:   { fases, objetivo }                fases y objetivo del plan por semanas
+//   __cardio: { [indiceDia]: [bloques] }         cardio del día cambiado a mano (sustituye al propuesto)
 const SERIES_NUEVO = 3, REPS_NUEVO = [8, 12], DESCANSO_NUEVO = 90
 
 function filaNueva(ej, opcion) {
@@ -219,8 +220,9 @@ export function aplicarAjustes(rutina, ajustes, biblioteca, contexto) {
       if (vistos.has(clave)) errores.push(`«${porId.get(x.exercise_id)?.nombre ?? 'Ejercicio'}» está dos veces en ${d.nombre}.`)
       vistos.add(clave)
     }
-    if (ejercicios.length === 0 && (d.cardio ?? []).length === 0) errores.push(`${d.nombre} se quedó sin ejercicios: añade uno o restaura los quitados.`)
-    return { ...d, ejercicios }
+    const cardio = ajustes.__cardio?.[i] ?? d.cardio ?? []
+    if (ejercicios.length === 0 && cardio.length === 0) errores.push(`${d.nombre} se quedó sin ejercicios: añade uno o restaura los quitados.`)
+    return { ...d, ejercicios, cardio }
   })
   return { rutina: { ...rutina, dias }, errores, claves, calibrar: [...calibrar] }
 }

@@ -9,6 +9,10 @@ Registro cronológico de cambios. Agregar entradas nuevas arriba (`feat`, `fix`,
 ## 2027-01-01 — Cambiar ejercicios de halterofilia adapta la carga
 - `fix`: al reemplazar un ejercicio de halterofilia (asistente y editor), series, repeticiones, % del RM, descanso y plan por semanas se adaptan al nuevo (p. ej. tirón 4×3 al 90 % → Envión 5×2 al 72 %). Antes heredaba los del anterior. Motores sin cambios. Sin SQL.
 
+## 2027-01-01 — Cardio en la vista previa y manejo de las bases
+- `feat`: el cardio se edita, quita o añade en la vista previa (al asignar y al crear una base). «Rutinas base» y «Dietas base» tienen Editar, Duplicar, Renombrar y Eliminar.
+- `fix`: el asistente perdía los intervalos del cardio al crear la rutina. **SQL: `migracion_86_intervalos_en_asistente.sql` antes del código.**
+
 ## 2027-01-01 — El botón «Crear rutina» se quedaba en «Creando...»
 - `fix`: al asignar una base, la rutina se creaba pero la pantalla fallaba antes de abrirla (faltaba pasar `calibrar`); además no se guardaba la calibración marcada. Sin SQL.
 

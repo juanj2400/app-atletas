@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase'
 import Encabezado from '../components/Encabezado'
 import { MarcoAdmin } from '../components/MarcoApp'
 import SelectorEjercicio from './SelectorEjercicio'
+import { adaptarCambio } from '../lib/cambioHalterofilia'
 import ConfigurarEjercicioNuevo from './ConfigurarEjercicioNuevo'
 import SelectorMotor from './SelectorMotor'
 import ConfigFuerza from './ConfigFuerza'
@@ -62,7 +63,7 @@ const claseToggle = (activo) =>
 // reemplaza a las flechas ↑/↓ y la tarjeta se resalta si está marcada.
 // `ordenable` (opcional): modo «Ordenar arrastrando» del día { refLi, estilo, arrastrando, asa } (ver lib/useOrdenArrastrable.js):
 // dibuja el asa para arrastrar en lugar de las flechas. `plegarSenal`: el día lo sube en 1 para plegar la tarjeta.
-function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, mover = null, seleccion = null, ordenable = null, plegarSenal = 0 }) {
+function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, mover = null, seleccion = null, ordenable = null, plegarSenal = 0, planCompetencia = null }) {
   const [f, setF] = useState({
     series: String(fila.series),
     repsMin: String(fila.reps_min ?? ''),
@@ -295,14 +296,23 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
   // propio del ejercicio anterior (peso inicial, RM de referencia y, fuera de halterofilia, el % del RM).
   async function reemplazar(nuevo) {
     if (cambiando) return
-    const detalle = 'Se conservan el orden, el bloque, las series, las repeticiones, el descanso y las notas. '
-      + 'Se reinician el peso inicial, el RM de referencia y el % del RM (salvo en halterofilia), porque eran del ejercicio anterior.'
+    const adaptado = adaptarCambio(fila, fila.exercises, nuevo, { metodo: planCompetencia?.metodo, marcas: planCompetencia?.marcas })
+    const detalle = adaptado
+      ? `Se conservan el orden, el bloque y las notas. La prescripción se adapta al ejercicio nuevo: ${adaptado.series}×${adaptado.reps_min} al ${adaptado.porcentaje_rm} % del RM`
+        + `${adaptado.escalera ? ' (y el plan por semanas)' : ''}. Se reinicia el peso inicial.`
+      : 'Se conservan el orden, el bloque, las series, las repeticiones, el descanso y las notas. '
+        + 'Se reinician el peso inicial, el RM de referencia y el % del RM (salvo en halterofilia), porque eran del ejercicio anterior.'
     if (!window.confirm(`¿Reemplazar «${fila.exercises.nombre}» por «${nuevo.nombre}»?\n\n${detalle}`)) return
     setCambiando(true)
     const { error: errorBD } = await supabase.rpc('reemplazar_ejercicio_rutina', {
       p_routine_exercise_id: fila.id,
       p_exercise_id: nuevo.id,
     })
+    // La función conserva la prescripción anterior: en halterofilia se ajusta enseguida al ejercicio nuevo.
+    let sinAdaptar = false
+    if (!errorBD && adaptado) {
+      sinAdaptar = fallo(await supabase.from('routine_exercises').update(adaptado).eq('id', fila.id).select('id'))
+    }
     setCambiando(false)
     if (errorBD) {
       // Los mensajes de la función ya vienen redactados en español (código P0001 o 42501).
@@ -313,7 +323,9 @@ function FilaEjercicio({ fila, listaNegra, aplicar, hibrido, frecuencia = null, 
     // Se reutiliza "aplicar" solo para mostrar el aviso y recargar la rutina (la fila se vuelve a montar con el ejercicio nuevo).
     aplicar(
       Promise.resolve({ data: [{ id: fila.id }], error: null }),
-      `Ejercicio reemplazado por ${nuevo.nombre}. Revisa su peso inicial y su RM si los usabas.`,
+      sinAdaptar
+        ? `Ejercicio reemplazado por ${nuevo.nombre}, pero NO se pudo adaptar la carga: corrige series, repeticiones y % antes de que el atleta entrene.`
+        : `Ejercicio reemplazado por ${nuevo.nombre}. Revisa su peso inicial y su RM si los usabas.`,
     )
   }
 
@@ -1057,6 +1069,7 @@ function DiaRutina({ dia, numero, objetivo, listaNegra, aplicar, hibrido, rutina
                   <FilaEjercicio
                     key={`${fila.id}:${fila.exercise_id}:${fila.fuerza_esquema ?? ''}:${fila.fuerza_semana_inicial ?? ''}`}
                     fila={fila}
+                    planCompetencia={rutina.plan_competencia}
                     listaNegra={listaNegra}
                     aplicar={aplicar}
                     hibrido={hibrido}

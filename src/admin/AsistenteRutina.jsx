@@ -30,6 +30,7 @@ import { aplicarRangos, bibliotecaDePerfil } from '../lib/perfilEjercicios'
 import { textoTiempo } from '../lib/isometricos'
 import FilaPropuesta from './FilaPropuesta'
 import { aplicarAjustes, claveExtra } from '../lib/ajustesAsistente'
+import { adaptarPlanSemanas, prescripcionHalterofilia } from '../lib/cambioHalterofilia'
 import { contarEjercicios, filasFijadas, idsADescartar, reubicarFijados } from '../lib/regenerarPropuesta'
 import { MOTORES } from '../lib/motores/valoresPorMotor'
 import { calcularVolumen } from '../lib/volumen'
@@ -285,7 +286,8 @@ export default function AsistenteRutina() {
   // La propuesta con los cambios del entrenador: esto es lo que se ve y lo que se guarda.
   const ajustada = (() => {
     if (!propuesta) return null
-    const ajustado = aplicarAjustes(propuesta.rutina, ajustes, plantilla ? datos.biblioteca : biblioteca)
+    const ajustado = aplicarAjustes(propuesta.rutina, ajustes, plantilla ? datos.biblioteca : biblioteca,
+      { metodo: f.metodo, marcas: { arranque: marca(f.marcaArranque), envion: marca(f.marcaEnvion) } })
     const { claves } = ajustado
     const kilos = modoBase ? {} : Object.fromEntries(Object.entries(rms).map(([id, t]) => [id, marca(t)]))
     const rutina = aplicarRm(ajustado.rutina, kilos)
@@ -384,14 +386,26 @@ export default function AsistenteRutina() {
   }
   // Cuántos OTROS días (de la misma opción) tienen este ejercicio.
   const repeticionesDe = (x, rutinaActual) => rutinaActual.dias.filter((d) => d.ejercicios.some((o) => o.exercise_id === x.exercise_id && (o.opcion ?? 'A') === (x.opcion ?? 'A'))).length - 1
-  // Reemplaza este ejercicio por otro en todos los días donde aparece (conserva series, reps y descanso de cada fila).
+  // En halterofilia, al cambiar de ejercicio se descartan las series/reps/descanso escritos para el anterior
+  // y se adapta su plan por semanas (lib/cambioHalterofilia.js).
+  function alReemplazar(x, previo, cambio) {
+    if (!cambio.exercise_id || x.porcentaje_rm == null) return cambio
+    const porId = (id) => datos.biblioteca.find((e) => e.id === id)
+    const nuevo = porId(cambio.exercise_id)
+    if (nuevo?.tipo_ejercicio !== 'halterofilia') return cambio
+    return {
+      ...cambio, series: undefined, reps_min: undefined, reps_max: undefined, descanso: undefined,
+      plan: adaptarPlanSemanas(previo?.plan, prescripcionHalterofilia(porId(x.exercise_id), f.metodo), prescripcionHalterofilia(nuevo, f.metodo)),
+    }
+  }
+  // Reemplaza este ejercicio por otro en todos los días donde aparece (halterofilia se adapta al nuevo; el resto conserva series, reps y descanso).
   function reemplazarEnTodos(x, vista, nuevoId) {
     setAjustes((previos) => {
       const siguientes = { ...previos }
       vista.rutina.dias.forEach((d, i) => d.ejercicios.forEach((o, k) => {
         if (o.exercise_id !== x.exercise_id || (o.opcion ?? 'A') !== (x.opcion ?? 'A')) return
         const clave = vista.claves[i][k]
-        siguientes[clave] = { ...siguientes[clave], exercise_id: nuevoId, peso: '', porcentaje: '' }
+        siguientes[clave] = { ...siguientes[clave], ...alReemplazar(o, siguientes[clave], { exercise_id: nuevoId, peso: '', porcentaje: '' }) }
       }))
       return siguientes
     })
@@ -855,7 +869,7 @@ export default function AsistenteRutina() {
                               avisoArticular={(() => { const m = cargaMediaEn(datos.biblioteca.find((e) => e.id === x.exercise_id), zonas); return m.length ? `carga media en ${m.join(', ').toLowerCase()}` : '' })()}
                               onListaNegra={modoBase ? null : () => noOfrecerAlAtleta(x.exercise_id)} enListaNegra={datos.listaNegra.includes(x.exercise_id)}
                               repetidas={repeticionesDe(x, ajustada.rutina)} onReemplazarTodas={(ejId) => reemplazarEnTodos(x, ajustada, ejId)}
-                              onCambiar={(c) => cambiarFila(clave, c)} onDeshacer={() => deshacerFila(clave)} soloIds={soloIds} />
+                              onCambiar={(c) => cambiarFila(clave, alReemplazar(x, ajustes[clave], c))} onDeshacer={() => deshacerFila(clave)} soloIds={soloIds} />
                           ))}
                           {cardio.map((c, k) => <li key={`c${k}`} className="text-suave">Cardio: {c.nombre || MODALIDADES.find((m) => m.valor === c.modalidad)?.etiqueta} · {c.minutos} min</li>)}
                           {filas.length === 0 && cardio.length === 0 && <li className="text-suave">Sin elementos.</li>}

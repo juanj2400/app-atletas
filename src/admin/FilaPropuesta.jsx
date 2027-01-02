@@ -122,7 +122,7 @@ export default function FilaPropuesta({ id, texto, fila, ajuste, listaNegra, sug
               </ul>
             </div>
           )}
-          {!isometrico && <p className="text-xs text-suave">Al reemplazar se conservan series, repeticiones y descanso.</p>}
+          {!isometrico && <p className="text-xs text-suave">{porcentual ? 'En halterofilia, series, repeticiones, %, descanso y plan por semanas se adaptan al ejercicio nuevo.' : 'Al reemplazar se conservan series, repeticiones y descanso.'}</p>}
           {repetidas > 0 && (
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={enTodos} onChange={(e) => setEnTodos(e.target.checked)} />

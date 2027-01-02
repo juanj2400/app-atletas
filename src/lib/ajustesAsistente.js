@@ -1,5 +1,6 @@
 import { ESQUEMAS_FUERZA, ESQUEMA_POR_DEFECTO, SEMANA_INICIAL_POR_DEFECTO, seriesMaxEsquema } from './motores/fuerza.js'
 import { motoresDisponibles } from './motores/valoresPorMotor.js'
+import { adaptarCambio } from './cambioHalterofilia.js'
 // =====================================================================
 // src/lib/ajustesAsistente.js — cambios del entrenador sobre la propuesta del asistente, ANTES de crear la rutina.
 //
@@ -48,12 +49,12 @@ export function clavesDeDia(filas, indiceDia) {
 }
 
 // Al cambiar de ejercicio se reinicia lo que dependía del anterior (peso, RM, nota), como en el editor.
-function cambiarEjercicio(fila, ej) {
+function cambiarEjercicio(fila, ej, anterior, contexto) {
   const nueva = { ...fila, exercise_id: ej.id }
   delete nueva.notas
   if (fila.porcentaje_rm != null && ej.tipo_ejercicio === 'halterofilia') {
     nueva.rm_referencia_kg = null
-    return nueva
+    return { ...nueva, ...adaptarCambio(fila, anterior, ej, contexto) }
   }
   delete nueva.porcentaje_rm
   delete nueva.rm_referencia_kg
@@ -79,11 +80,11 @@ function leer(texto, { min, max, entero }, etiqueta, errores) {
 
 const SERIES_ESQUEMA = (e) => (e === 'cinco_x_cinco' || e === 'pesado' ? 5 : 4)
 
-export function aplicarAjuste(fila, ajuste, porId) {
+export function aplicarAjuste(fila, ajuste, porId, contexto) {
   if (!ajuste) return { fila, errores: [] }
   const errores = []
   const ej = ajuste.exercise_id && ajuste.exercise_id !== fila.exercise_id ? porId.get(ajuste.exercise_id) : null
-  const f = ej ? cambiarEjercicio(fila, ej) : { ...fila }
+  const f = ej ? cambiarEjercicio(fila, ej, porId.get(fila.exercise_id), contexto) : { ...fila }
   const ejActual = porId.get(f.exercise_id)
   const nombre = ejActual?.nombre ?? 'Ejercicio'
 
@@ -180,7 +181,7 @@ function conPlan(fila, ajuste, meta) {
   }
 }
 
-export function aplicarAjustes(rutina, ajustes, biblioteca) {
+export function aplicarAjustes(rutina, ajustes, biblioteca, contexto) {
   const porId = new Map(biblioteca.map((e) => [e.id, e]))
   const errores = []
   const quitar = ajustes.__quitar ?? {}
@@ -192,7 +193,7 @@ export function aplicarAjustes(rutina, ajustes, biblioteca) {
     const filas = []
     d.ejercicios.forEach((x, k) => {
       if (quitar[clavesBase[k]]) return
-      const r = aplicarAjuste(x, ajustes[clavesBase[k]], porId)
+      const r = aplicarAjuste(x, ajustes[clavesBase[k]], porId, contexto)
       errores.push(...r.errores)
       filas.push({ clave: clavesBase[k], fila: conPlan(r.fila, ajustes[clavesBase[k]], ajustes.__meta) })
       if (ajustes[clavesBase[k]]?.calibrar && ['fuerza', 'halterofilia'].includes(r.fila.progresion_tipo)) calibrar.add(r.fila.exercise_id)
